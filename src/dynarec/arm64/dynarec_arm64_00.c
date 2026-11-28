@@ -3503,30 +3503,33 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0xD3:
             nextop = F8;
             switch((nextop>>3)&7) {
-                case 0:
+                case 0: {
                     INST_NAME("ROL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_OF|X_CF);
                     }
                     SETFLAGS(X_OF|X_CF, SF_SUBSET);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
+                    int check_count = !MODREG;
                     UFLAG_IF {
+                        check_count = 1;
                         UFLAG_DF(x2, d_none);
                     }
+                    NEGw_REG(x3, xRCX);
+                    if (check_count) {
+                        ANDw_mask(x3, x3, 0, 4 + rex.w);
+                    }
                     GETED(0);
-                    if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                    CBZw_NEXT(x3);
+                    if (check_count) {
+                        if (!rex.w && !rex.is32bits && MODREG) {
+                            MOVw_REG(ed, ed);
+                        }
+                        CBZw_NEXT(x3);
+                    }
                     IFX2(X_OF, && !BOX64ENV(cputype)) {
                         LSRxw(x4, ed, rex.w?62:30);
                         EORw_REG_LSR(x4, x4, x4, 1);
                         BFIw(xFlags, x4, F_OF, 1);
                     }
-                    MOV64xw(x4, (rex.w?64:32));
-                    SUBx_REG(x3, x4, x3);
                     RORxw_REG(ed, ed, x3);
                     WBACK;
                     IFX2(X_OF, && BOX64ENV(cputype)) {
@@ -3537,26 +3540,31 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         BFIw(xFlags, ed, F_CF, 1);
                     }
                     break;
-                case 1:
+                }
+                case 1: {
                     INST_NAME("ROR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_OF|X_CF);
                     }
                     SETFLAGS(X_OF|X_CF, SF_SUBSET);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
+                    int check_count = !MODREG;
+                    UFLAG_IF { check_count = 1; }
+                    if (check_count) {
+                        ANDw_mask(x3, xRCX, 0, 4 + rex.w);
                     }
                     SET_DFNONE();
                     GETED(0);
-                    if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                    CBZw_NEXT(x3);
+                    if (check_count) {
+                        if (!rex.w && !rex.is32bits && MODREG) {
+                            MOVw_REG(ed, ed);
+                        }
+                        CBZw_NEXT(x3);
+                    }
                     IFX2(X_OF, && !BOX64ENV(cputype)) {
                         EORxw_REG_LSR(x4, ed, ed, rex.w?63:31);
                         BFIw(xFlags, x4, F_OF, 1);
                     }
-                    RORxw_REG(ed, ed, x3);
+                    RORxw_REG(ed, ed, xRCX);
                     WBACK;
                     IFX2(X_OF, && BOX64ENV(cputype)) {
                         LSRxw(x2, ed, rex.w?62:30); // x2 = d>>30
@@ -3567,6 +3575,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         BFXILxw(xFlags, ed, rex.w?63:31, 1);
                     }
                     break;
+                }
                 case 2:
                     INST_NAME("RCL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
@@ -3606,66 +3615,63 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     WBACK;
                     break;
                 case 4:
-                case 6:
+                case 6: {
                     INST_NAME("SHL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_shl32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_shl32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
-                case 5:
+                }
+                case 5: {
                     INST_NAME("SHR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_shr32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_shr32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
-                case 7:
+                }
+                case 7: {
                     INST_NAME("SAR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_sar32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_sar32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
+                }
             }
             break;
         case 0xD4:
