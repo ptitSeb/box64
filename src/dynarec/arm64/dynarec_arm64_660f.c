@@ -1600,6 +1600,35 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     }
                     break;
 
+                case 0x42: {
+                    INST_NAME("MPSADBW Gx, Ex, Ib");
+                    nextop = F8;
+                    GETGX(q0, 1);
+                    GETEX(q1, 0, 1);
+                    u8 = F8;
+                    const int window_start = u8 & 4;
+                    const int pattern_pair = (u8 & 3) * 2;
+                    int first_pairs = fpu_get_scratch(dyn, ninst);
+                    int last_pairs = fpu_get_scratch(dyn, ninst);
+                    int temp = fpu_get_scratch(dyn, ninst);
+                    int window = q0;
+                    if (window_start) {
+                        VEXTQ_8(first_pairs, q0, q0, window_start);
+                        window = first_pairs;
+                    }
+                    VEXTQ_8(temp, q0, q0, window_start + 1);
+                    VZIP2Q_8(last_pairs, window, temp);
+                    VZIP1Q_8(first_pairs, window, temp);
+                    VEXTQ_8(last_pairs, first_pairs, last_pairs, 4);
+                    VDUPQ_16(temp, q1, pattern_pair);
+                    UABDQ_8(first_pairs, first_pairs, temp);
+                    VDUPQ_16(temp, q1, pattern_pair + 1);
+                    UABDQ_8(last_pairs, last_pairs, temp);
+                    UADDLPQ_8(q0, first_pairs);
+                    UADALPQ_8(q0, last_pairs);
+                    break;
+                }
+
                 case 0x44: {
                     INST_NAME("PCLMULQDQ Gx, Ex, Ib");
                     nextop = F8;
@@ -3513,15 +3542,11 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(q0, 1);
             GETEX(q1, 0, 0);
-            d0 = fpu_get_scratch(dyn, ninst);
-            d1 = fpu_get_scratch(dyn, ninst);
-            VEOR(d1, d1, d1);   // is it necessary?
-            UABDL_8(d0, q0, q1);
-            UADDLVQ_16(d1, d0);
-            VMOVeD(q0, 0, d1, 0);
-            UABDL2_8(d0, q0, q1);
-            UADDLVQ_16(d1, d0);
-            VMOVeD(q0, 1, d1, 0);
+            // Pairwise widening keeps the two 8-byte sums separate.
+            UABDQ_8(q0, q0, q1);
+            UADDLPQ_8(q0, q0);
+            UADDLPQ_16(q0, q0);
+            UADDLPQ_32(q0, q0);
             break;
         case 0xF7:
             INST_NAME("MASKMOVDQU Gx, Ex");
