@@ -742,6 +742,51 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             YMM0(gd);
             break;
 
+        case 0x42: {
+            INST_NAME("VMPSADBW Gx, Vx, Ex, Ib");
+            nextop = F8;
+            int first_pairs = fpu_get_scratch(dyn, ninst);
+            int last_pairs = fpu_get_scratch(dyn, ninst);
+            int temp = fpu_get_scratch(dyn, ninst);
+            int upper_pattern = (vex.l && !MODREG) ? fpu_get_scratch(dyn, ninst) : -1;
+            GETGX_empty_VXEX(v0, v2, v1, 1);
+            u8 = F8;
+            if (upper_pattern >= 0) {
+                VLDR128_U12(upper_pattern, ed, fixedaddress + 16);
+            }
+            for (int lane = 0; lane <= vex.l; ++lane) {
+                if (lane) {
+                    if (MODREG) {
+                        GETGY_empty_VYEY(v0, v2, v1);
+                    } else {
+                        v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, -1, -1);
+                        v1 = upper_pattern;
+                        GETGY_empty(v0, vex.v, -1, -1);
+                    }
+                }
+                const int select = u8 >> (3 * lane);
+                const int window_start = select & 4;
+                const int pattern_pair = (select & 3) * 2;
+                int window = v2;
+                if (window_start) {
+                    VEXTQ_8(first_pairs, v2, v2, window_start);
+                    window = first_pairs;
+                }
+                VEXTQ_8(temp, v2, v2, window_start + 1);
+                VZIP2Q_8(last_pairs, window, temp);
+                VZIP1Q_8(first_pairs, window, temp);
+                VEXTQ_8(last_pairs, first_pairs, last_pairs, 4);
+                VDUPQ_16(temp, v1, pattern_pair);
+                UABDQ_8(first_pairs, first_pairs, temp);
+                VDUPQ_16(temp, v1, pattern_pair + 1);
+                UABDQ_8(last_pairs, last_pairs, temp);
+                UADDLPQ_8(v0, first_pairs);
+                UADALPQ_8(v0, last_pairs);
+            }
+            if (!vex.l) YMM0(gd);
+            break;
+        }
+
         case 0x44: {
             INST_NAME("VPCLMULQDQ Gx, Vx, Ex, Ib");
             nextop = F8;
