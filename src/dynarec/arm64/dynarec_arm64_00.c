@@ -1070,7 +1070,8 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             break;
         case 0x69:
-            INST_NAME("IMUL Gd, Ed, Id");
+        case 0x6B:
+            INST_NAME(opcode == 0x69 ? "IMUL Gd, Ed, Id" : "IMUL Gd, Ed, Ib");
             if (BOX64DRENV(dynarec_safeflags) > 1 && BOX64ENV(cputype)) {
                 SETFLAGS(X_OF|X_CF, SF_SET_NODF);
             } else {
@@ -1078,48 +1079,61 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             nextop = F8;
             GETGD;
-            GETED(4);
-            i64 = F32S;
-            MOV64xw(x4, i64);
-            if(rex.w) {
-                // 64bits imul
-                UFLAG_IF {
+            GETED(opcode == 0x69 ? 4 : 1);
+            i64 = (opcode == 0x69) ? F32S : F8S;
+            UFLAG_IF {
+                MOV64xw(x4, i64);
+                if (rex.w) {
                     SMULH(x3, ed, x4);
                     MULx(gd, ed, x4);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSx_REG_ASR(x3, gd, 63);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
                 } else {
-                    MULxw(gd, ed, x4);
-                }
-            } else {
-                // 32bits imul
-                UFLAG_IF {
                     SMULL(gd, ed, x4);
                     LSRx(x3, gd, 32);
                     MOVw_REG(gd, gd);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSw_REG_ASR(x3, gd, 31);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
                 }
+                SET_DFNONE();
+                IFX(X_CF | X_OF) {
+                    CMPSxw_REG_ASR(x3, gd, rex.w ? 63 : 31);
+                    CSETw(x1, cNE);
+                    IFX(X_CF) {
+                        BFIw(xFlags, x1, F_CF, 1);
+                    }
+                    IFX(X_OF) {
+                        BFIw(xFlags, x1, F_OF, 1);
+                    }
+                }
+            } else if (i64 == 0) {
+                MOVw_REG(gd, xZR);
+            } else if (i64 == 1) {
+                if (!rex.w || gd != ed) {
+                    MOVxw_REG(gd, ed);
+                }
+            } else if (i64 > 0 && !(i64 & (i64 - 1))) {
+                LSLxw(gd, ed, __builtin_ctzll(i64));
+            } else if (i64 > 0 && !((i64 - 1) & (i64 - 2))) {
+                int shift = __builtin_ctzll(i64 - 1);
+                if (rex.w) {
+                    ADDx_REG_LSL(gd, ed, ed, shift);
+                } else {
+                    ADDw_REG_LSL(gd, ed, ed, shift);
+                }
+            } else if (i64 < 0 && !((-i64) & (-i64 - 1))) {
+                int shift = __builtin_ctzll(-i64);
+                if (rex.w) {
+                    SUBx_REG_LSL(gd, xZR, ed, shift);
+                } else {
+                    SUBw_REG_LSL(gd, xZR, ed, shift);
+                }
+            } else if (i64 < 0 && !((1 - i64) & (-i64))) {
+                int shift = __builtin_ctzll(1 - i64);
+                if (rex.w) {
+                    SUBx_REG_LSL(gd, ed, ed, shift);
+                } else {
+                    SUBw_REG_LSL(gd, ed, ed, shift);
+                }
+            } else {
+                MOV64xw(x4, i64);
+                MULxw(gd, ed, x4);
             }
             IFX2(X_AF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_AF, 1);}
             IFX2(X_ZF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_ZF, 1);}
@@ -1139,66 +1153,6 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 PUSH1z(x3);
             }
             SMWRITE();
-            break;
-        case 0x6B:
-            INST_NAME("IMUL Gd, Ed, Ib");
-            if (BOX64DRENV(dynarec_safeflags) > 1 && BOX64ENV(cputype)) {
-                SETFLAGS(X_OF|X_CF, SF_SET_NODF);
-            } else {
-                SETFLAGS(X_ALL, SF_SET_NODF);
-            }
-            nextop = F8;
-            GETGD;
-            GETED(1);
-            i64 = F8S;
-            MOV64xw(x4, i64);
-            if(rex.w) {
-                // 64bits imul
-                UFLAG_IF {
-                    SMULH(x3, ed, x4);
-                    MULx(gd, ed, x4);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSx_REG_ASR(x3, gd, 63);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
-                }
-            } else {
-                // 32bits imul
-                UFLAG_IF {
-                    SMULL(gd, ed, x4);
-                    LSRx(x3, gd, 32);
-                    MOVw_REG(gd, gd);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSw_REG_ASR(x3, gd, 31);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
-                }
-            }
-            IFX2(X_AF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_AF, 1);}
-            IFX2(X_ZF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_ZF, 1);}
-            IFX2(X_SF, && !BOX64ENV(cputype)) {
-                LSRxw(x3, gd, rex.w?63:31);
-                BFIw(xFlags, x3, F_SF, 1);
-            }
-            IFX2(X_PF, && !BOX64ENV(cputype)) emit_pf(dyn, ninst, gd, x3);
             break;
         case 0x6C:
         case 0x6D:
