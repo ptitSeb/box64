@@ -52,6 +52,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
     MAYUSE(q1);
     MAYUSE(d0);
     MAYUSE(d1);
+    MAYUSE(d2);
     MAYUSE(s0);
     MAYUSE(j64);
     MAYUSE(cacheupd);
@@ -63,14 +64,15 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             INST_NAME("VPSHUFB Gx, Vx, Ex");
             nextop = F8;
             d0 = fpu_get_scratch(dyn, ninst);
+            d1 = fpu_get_scratch(dyn, ninst);
+            MOVIQ_8(d1, 0b10001111);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) {
                     GETGX_empty_VXEX(v0, v2, v1, 0);
                 } else {
                     GETGY_empty_VYEY(v0, v2, v1);
                 }
-                MOVIQ_8(d0, 0b10001111);
-                VANDQ(d0, d0, v1);  // mask the index
+                VANDQ(d0, d1, v1);  // mask the index
                 VTBLQ1_8(v0, v2, d0);
             }
             if(!vex.l) YMM0(gd);
@@ -233,20 +235,17 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             nextop = F8;
             q1 = fpu_get_scratch(dyn, ninst);
             q0 = fpu_get_scratch(dyn, ninst);
+            q2 = fpu_get_scratch(dyn, ninst);
+            d0 = fpu_get_scratch(dyn, ninst);
+            MOV32w(x3, 0x03020100);
+            VDUPQS(q1, x3);
+            MOVIQ_8(q2, 4);
+            MOVIQ_32(d0, 3);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
-                // transform u32 index in V1 to 4 u8 index in q0 for VTBL
-                MOVIQ_32(q0, 3); // index and 3
-                VANDQ(q0, v1, q0);
-                SQXTN_16(q0, q0);   // index in 16bits
-                VSHL_16(q0, q0, 1); // double the index
-                VZIP1Q_16(q0, q0, q0);   // repeat the index by pair
-                MOVIQ_32_lsl(q1, 1, 2);    // q1 as 16bits is 0 / 1
-                VADDQ_16(q0, q0, q1);
-                SQXTN_8(q0, q0);   // index in 8bits
-                VSHL_8(q0, q0, 1); // double the index
-                VZIP1Q_8(q0, q0, q0);   // repeat the index by pair
-                MOVIQ_16(q1, 1, 1);
+                // Scale each selector by four and repeat it in all four bytes.
+                VANDQ(q0, v1, d0);
+                VMULQ_32(q0, q0, q2);
                 VADDQ_8(q0, q0, q1);
                 VTBLQ1_8(v0, v2, q0);
             }
@@ -370,6 +369,8 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             d1 = d0+1;
             q1 = fpu_get_scratch(dyn, ninst);
             q0 = fpu_get_scratch(dyn, ninst);
+            q2 = fpu_get_scratch(dyn, ninst);
+            d2 = fpu_get_scratch(dyn, ninst);
             s0 = MODREG?((nextop&7)+(rex.b<<3)):-1;
             if(MODREG) {
                 v1 = sse_get_reg(dyn, ninst, x3, s0, 0);
@@ -382,6 +383,8 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             MOV32w(x3, 0x03020100);
             VDUPQS(q1, x3);
+            MOVIQ_8(q2, 4);
+            MOVIQ_32(d2, 7);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { 
                     GETVX(v2, 0);
@@ -390,16 +393,10 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, s0, -1);
                     GETGY_empty(v0, vex.v, s0, -1); 
                 }
-                // transform u32 index in V2 to 4 u8 index in q0 for VTBL
-                MOVIQ_32(q0, 7); // index and 7
-                VANDQ(q0, v2, q0);
-                SQXTN_16(q0, q0);   // index in 16bits
-                VZIP1Q_16(q0, q0, q0);   // repeat the index by pair
-                SQXTN_8(q0, q0);   // index in 8bits
-                VSHL_8(q0, q0, 2); // quadruple the indexes
-                VZIP1Q_8(q0, q0, q0);   // repeat the index by pair
+                // Scale each selector by four and repeat it in all four bytes.
+                VANDQ(q0, v2, d2);
+                VMULQ_32(q0, q0, q2);
                 VADDQ_8(q0, q0, q1);
-                // fetch the datas
                 VTBLQ2_8(v0, d0, q0);
             }
             if(!vex.l) YMM0(gd);
