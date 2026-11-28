@@ -32,6 +32,7 @@ static const float addsubps[4] = {-1.f, 1.f, -1.f, 1.f};
 static const double addsubpd[2] = {-1., 1.};
 static const float subaddps[4] = {1.f, -1.f, 1.f, -1.f};
 static const double subaddpd[2] = {1., -1.};
+static const uint32_t movmskps_shift[4] = {0, 1, 2, 3};
 
 #ifndef HAVE_TRACE
 void PrintTrace() {}
@@ -141,6 +142,7 @@ uintptr_t getConst(arm64_consts_t which)
         case const_4f_1_m1_1_m1: return (uintptr_t)&subaddps;
         case const_2d_m1_1: return (uintptr_t)&addsubpd;
         case const_2d_1_m1: return (uintptr_t)&subaddpd;
+        case const_4s_0_1_2_3: return (uintptr_t)&movmskps_shift;
 
         case const_last: dynarec_log(LOG_NONE, "Warning, const last used\n");
             return 0;
