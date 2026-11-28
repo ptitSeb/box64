@@ -938,6 +938,16 @@ int convert_bitmask(uint64_t bitmask);
 #define USHLQ_32(Vd, Vn, Vm)                EMIT(SHL_vector_vector(1, 1, 0b10, Vm, 0, 0, Vn, Vd))
 #define USHLQ_64(Vd, Vn, Vm)                EMIT(SHL_vector_vector(1, 1, 0b11, Vm, 0, 0, Vn, Vd))
 
+#define QSHL_vector(Q, U, immh, immb, Rn, Rd) ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b011101<<10 | (Rn)<<5 | (Rd))
+#define SQSHL_8(Vd, Vn, shift)              EMIT(QSHL_vector(0, 0, 0b0001, (shift)&7, Vn, Vd))
+#define SQSHL_16(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b0010 | (((shift)>>3)&1), (shift)&7, Vn, Vd))
+#define SQSHL_32(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b0100 | (((shift)>>3)&3), (shift)&7, Vn, Vd))
+#define SQSHL_64(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b1000 | (((shift)>>3)&7), (shift)&7, Vn, Vd))
+#define SQSHLQ_8(Vd, Vn, shift)             EMIT(QSHL_vector(1, 0, 0b0001, (shift)&7, Vn, Vd))
+#define SQSHLQ_16(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b0010 | (((shift)>>3)&1), (shift)&7, Vn, Vd))
+#define SQSHLQ_32(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b0100 | (((shift)>>3)&3), (shift)&7, Vn, Vd))
+#define SQSHLQ_64(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b1000 | (((shift)>>3)&7), (shift)&7, Vn, Vd))
+
 #define SHR_vector(Q, U, immh, immb, Rn, Rd)  ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b00000<<11 | 1<<10 | (Rn)<<5 | (Rd))
 #define VSHRQ_8(Vd, Vn, shift)              EMIT(SHR_vector(1, 1, 0b0001, (8-(shift))&7, Vn, Vd))
 #define VSHRQ_16(Vd, Vn, shift)             EMIT(SHR_vector(1, 1, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&7, Vn, Vd))
@@ -2050,7 +2060,14 @@ int convert_bitmask(uint64_t bitmask);
 
 //SRSHR/URSHR
 #define RSHR(Q, U, immh, immb, Rn, Rd)      ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 1<<13 | 0<<12 | 1<<10 | (Rn)<<5 | (Rd))
+#define SRSHR_8(Vd, Vn, shift)      EMIT(RSHR(0, 0, 0b0001, (8-(shift))&0b111, Vn, Vd))
+#define SRSHR_16(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&0b111, Vn, Vd))
+#define SRSHR_32(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b0100 | (((32-(shift))>>3)&0b11), (32-(shift))&0b111, Vn, Vd))
+#define SRSHR_64(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b1000 | (((64-(shift))>>3)&0b111), (64-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_8(Vd, Vn, shift)     EMIT(RSHR(1, 0, 0b0001, (8-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_16(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&0b111, Vn, Vd))
 #define SRSHRQ_32(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b0100 | (((32-(shift))>>3)&0b11), (32-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_64(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b1000 | (((64-(shift))>>3)&0b111), (64-(shift))&0b111, Vn, Vd))
 
 // QRDMULH Signed saturating (Rounding) Doubling Multiply returning High half
 #define QDMULH_vector(Q, U, size, Rm, Rn, Rd)   ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b10110<<11 | 1<<10 | (Rn)<<5 | (Rd))

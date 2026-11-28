@@ -707,12 +707,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_8(v0, q0);     // get NEG
-                    CMLT_0_8(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);  // put back positive values
-                    CMEQ_0_8(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_8(v0, q1, 7);
+                    SRSHR_8(v0, v0, 7);
+                    VMUL_8(q0, q0, v0);
                     break;
                 case 0x09:
                     INST_NAME("PSIGNW Gm,Em");
@@ -720,12 +717,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_16(v0, q0);     // get NEG
-                    CMLT_0_16(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);   // put back positive values
-                    CMEQ_0_16(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_16(v0, q1, 15);
+                    SRSHR_16(v0, v0, 15);
+                    VMUL_16(q0, q0, v0);
                     break;
                 case 0x0A:
                     INST_NAME("PSIGND Gm,Em");
@@ -733,12 +727,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_32(v0, q0);     // get NEG
-                    CMLT_0_32(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);   // put back positive values
-                    CMEQ_0_32(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_32(v0, q1, 31);
+                    SRSHR_32(v0, v0, 31);
+                    VMUL_32(q0, q0, v0);
                     break;
                 case 0x0B:
                     INST_NAME("PMULHRSW Gm,Em");

@@ -356,22 +356,15 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETEX(q1, 0, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
                     v1 = fpu_get_scratch(dyn, ninst);
-                    if(q0==q1)
-                        d0 = fpu_get_scratch(dyn, ninst);
-                    else
-                        d0 = q0;
-                    UXTL_8(v0, q0);   // this is unsigned, so 0 extended
-                    SXTL_8(v1, q1);   // this is signed
+                    UXTL_8(v0, q0);
+                    SXTL_8(v1, q1);
                     VMULQ_16(v0, v0, v1);
-                    SADDLPQ_16(v1, v0);
-                    UXTL2_8(v0, q0);   // this is unsigned
-                    SQXTN_16(d0, v1);   // SQXTN reset the vector so need to grab the high part first
-                    SXTL2_8(v1, q1);   // this is signed
-                    VMULQ_16(v0, v0, v1);
-                    SADDLPQ_16(v0, v0);
-                    SQXTN2_16(d0, v0);
-                    if(q0!=d0)
-                        VMOVQ(q0, d0);
+                    UXTL2_8(v1, q0);
+                    SXTL2_8(q0, q1);
+                    VMULQ_16(v1, v1, q0);
+                    VUZP1Q_16(q0, v0, v1);
+                    VUZP2Q_16(v0, v0, v1);
+                    SQADDQ_16(q0, q0, v0);
                     break;
                 case 0x05:
                     INST_NAME("PHSUBW Gx, Ex");
@@ -409,12 +402,9 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v1 = fpu_get_scratch(dyn, ninst);
-                    v0 = fpu_get_scratch(dyn, ninst);
-                    NEGQ_8(v0, q0);     // get NEG
-                    CMLTQ_0_8(v1, q1);  // calculate mask
-                    VBIFQ(v0, q0, v1);  // put back positive values
-                    CMEQQ_0_8(v1, q1);  // handle case where Ex is 0
-                    VBICQ(q0, v0, v1);
+                    SQSHLQ_8(v1, q1, 7);
+                    SRSHRQ_8(v1, v1, 7);
+                    VMULQ_8(q0, q0, v1);
                     break;
                 case 0x09:
                     INST_NAME("PSIGNW Gx, Ex");
@@ -422,12 +412,9 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v1 = fpu_get_scratch(dyn, ninst);
-                    v0 = fpu_get_scratch(dyn, ninst);
-                    NEGQ_16(v0, q0);     // get NEG
-                    CMLTQ_0_16(v1, q1);  // calculate mask
-                    VBIFQ(v0, q0, v1);   // put back positive values
-                    CMEQQ_0_16(v1, q1);  // handle case where Ex is 0
-                    VBICQ(q0, v0, v1);
+                    SQSHLQ_16(v1, q1, 15);
+                    SRSHRQ_16(v1, v1, 15);
+                    VMULQ_16(q0, q0, v1);
                     break;
                 case 0x0A:
                     INST_NAME("PSIGND Gx, Ex");
@@ -435,12 +422,9 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v1 = fpu_get_scratch(dyn, ninst);
-                    v0 = fpu_get_scratch(dyn, ninst);
-                    NEGQ_32(v0, q0);     // get NEG
-                    CMLTQ_0_32(v1, q1);  // calculate mask
-                    VBIFQ(v0, q0, v1);   // put back positive values
-                    CMEQQ_0_32(v1, q1);  // handle case where Ex is 0
-                    VBICQ(q0, v0, v1);
+                    SQSHLQ_32(v1, q1, 31);
+                    SRSHRQ_32(v1, v1, 31);
+                    VMULQ_32(q0, q0, v1);
                     break;
                 case 0x0B:
                     INST_NAME("PMULHRSW Gx, Ex");
@@ -449,12 +433,13 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETEX(q1, 0, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
                     v1 = fpu_get_scratch(dyn, ninst);
-                    VSMULL_16(v0, q0, q1);
-                    VSMULL2_16(v1, q0, q1);
-                    SRSHRQ_32(v0, v0, 15);
-                    SRSHRQ_32(v1, v1, 15);
-                    XTN_16(q0, v0);
-                    XTN2_16(q0, v1);
+                    v2 = fpu_get_scratch(dyn, ninst);
+                    MOVIQ_16(v0, 0x80, 1);
+                    VCMEQQ_16(v1, q0, v0);
+                    VCMEQQ_16(v2, q1, v0);
+                    SQRDMULHQ_16(q0, q0, q1);
+                    VANDQ(v2, v2, v1);
+                    VEORQ(q0, q0, v2);
                     break;
 
                 case 0x10:
