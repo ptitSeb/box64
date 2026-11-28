@@ -247,23 +247,22 @@ uintptr_t dynarec64_AVX_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, i
             }
             break;
 
-        case 0xF5:
+        case 0xF5: {
             INST_NAME("BZHI Gd, Ed, Vd");
+            const int shift_bits = rex.w ? 6 : 5;
+            MAYUSE(shift_bits);
             nextop = F8;
             SETFLAGS(X_ALL, SF_SET);
             GETGD;
             GETED(0);
             GETVD;
-            UXTBw(x5, vd);
-            CMPSw_U12(x5, rex.w ? 64 : 32);
-            CSETMxw(x2, cPL);
+            TSTw_mask(vd, 32 - shift_bits, 8 - shift_bits - 1);
+            CSETMxw(x2, cEQ);
             IFX(X_CF) {
-                BFIw(xFlags, x2, F_CF, 1);
+                CSETw(x3, cNE);
+                BFIw(xFlags, x3, F_CF, 1);
             }
-            MVNxw_REG(x2, x2); //prepare mask
-            B_MARK(cPL);
-            LSLxw_REG(x2, x2, x5);
-            MARK;
+            LSLxw_REG(x2, x2, vd);
             need_tst = 0;
             IFX(X_ZF) need_tst = 1;
             IFXNATIVE(X_SF, NF_SF) need_tst = 1;
@@ -293,36 +292,32 @@ uintptr_t dynarec64_AVX_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, i
                 IFX(X_PF) BFCw(xFlags, F_PF, 1);
             }
             break;
+        }
 
-        case 0xF7:
+        case 0xF7: {
             INST_NAME("BEXTR Gd, Ed, Vd");
+            const int shift_bits = rex.w ? 6 : 5;
+            MAYUSE(shift_bits);
             nextop = F8;
             SETFLAGS(X_ALL, SF_SET);
             GETGD;
             GETED(0);
             GETVD;
-            MOV64xw(x5, 0);
-            UXTBw(x4, vd);          // start
-            UBFXw(x3, vd, 8, 8);   // length
-            TSTw_REG(x3, x3);
-            B_MARK(cEQ);
-            CMPSw_U12(x4, rex.w?64:32);
-            B_MARK(cGE);
-            LSRxw_REG(x5, ed, x4);
-            CMPSw_U12(x3, rex.w?64:32);
-            B_MARK(cGT);
-            MOV32w(x4, rex.w?64:32);
-            SUBw_REG(x4, x4, x3);
-            LSLxw_REG(x5, x5, x4);
-            LSRxw_REG(x5, x5, x4);
-            MARK;
-            MOVxw_REG(gd, x5);
+            LSRxw_REG(x5, ed, vd);
+            UBFXw(x3, vd, 8, 8);
+            TSTw_mask(vd, 32 - 8 - shift_bits, 8 - shift_bits - 1);
+            CSETMxw(x2, cEQ);
+            TSTw_mask(vd, 32 - shift_bits, 8 - shift_bits - 1);
+            CSELxw(x5, x5, xZR, cEQ);
+            LSLxw_REG(x2, x2, x3);
             IFX(X_ZF) {
-                TSTxw_REG(x5, x5);
+                BICSxw(gd, x5, x2);
                 IFNATIVE(NF_EQ) {} else {
                     CSETw(x3, cEQ);
                     BFIw(xFlags, x3, F_ZF, 1);
                 }
+            } else {
+                BICxw(gd, x5, x2);
             }
             IFX(X_AF) BFCw(xFlags, F_AF, 1);
             IFX(X_PF) BFCw(xFlags, F_PF, 1);
@@ -330,6 +325,7 @@ uintptr_t dynarec64_AVX_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, i
             IFX(X_OF) BFCw(xFlags, F_OF, 1);
             IFX(X_SF) BFCw(xFlags, F_SF, 1);
             break;
+        }
 
         default:
             DEFAULT;
