@@ -111,8 +111,7 @@ uintptr_t dynarec64_AVX_F2_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             GETGD;
             GETED(0);
             GETVD;
-            ANDx_mask(x3, vd, 1, 0, rex.w?5:4); // mask 0x3f/0x1f
-            LSRxw_REG(gd, ed, x3);
+            LSRxw_REG(gd, ed, vd);
             break;
 
         default:

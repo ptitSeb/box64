@@ -1885,6 +1885,12 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SETFLAGS(X_ALL, SF_SET_PENDING);
             GETGD;
             GETED(0);
+            UFLAG_IF2(==0 && MODREG && ed==gd) {
+                SET_DFNONE();
+                NEGw_REG(x3, xRCX);
+                RORxw_REG(ed, ed, x3);
+                break;
+            }
             if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
             if(rex.w) {
                 ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
@@ -1975,6 +1981,11 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SETFLAGS(X_ALL, SF_SET_PENDING);
             GETGD;
             GETED(0);
+            UFLAG_IF2(==0 && MODREG && ed==gd) {
+                SET_DFNONE();
+                RORxw_REG(ed, ed, xRCX);
+                break;
+            }
             if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
             if(rex.w) {
                 ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
