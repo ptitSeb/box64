@@ -1103,23 +1103,20 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             INST_NAME("MOVMSKPS Gd, Ex");
             nextop = F8;
             GETGD;
-            MOV32w(gd, 0);
             if(MODREG) {
                 // EX is an xmm reg
                 q0 = fpu_get_scratch(dyn, ninst);
                 GETEX(v0, 0, 0);
-                SQXTN_16(q0, v0);   // reduces the 4 32bits to 4 16bits
-                VMOVQDto(x1, q0, 0);
-                LSRx(x1, x1, 15);
-                BFIx(gd, x1, 0, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 1, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 2, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 3, 1);
+                q1 = fpu_get_scratch(dyn, ninst);
+                TABLE64C(x1, const_4s_0_1_2_3);
+                VLDR128_U12(q1, x1, 0);
+                VSHRQ_32(q0, v0, 31);
+                USHLQ_32(q0, q0, q1);
+                UADDLVQ_32(q0, q0);
+                VMOVSto(gd, q0, 0);
             } else {
                 // EX is memory
+                MOV32w(gd, 0);
                 SMREAD();
                 addr = geted(dyn, addr, ninst, nextop, &ed, x2, &fixedaddress, NULL, 0x3f<<3, 7, rex, NULL, 1, 0);
                 LDPx_S7_offset(x1, x2, ed, fixedaddress);

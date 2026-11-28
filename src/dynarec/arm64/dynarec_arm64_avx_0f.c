@@ -298,25 +298,28 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
             INST_NAME("VMOVMSKPS Gd, Ex");
             nextop = F8;
             GETGD;
-            MOV32w(gd, 0);
             if(MODREG) {
                 // EX is an xmm reg
                 q0 = fpu_get_scratch(dyn, ninst);
+                q1 = fpu_get_scratch(dyn, ninst);
                 for(int l=0; l<1+vex.l; ++l) {
                     if(!l) { GETEX_Y(v0, 0, 0); } else { GETEY(v0); }
-                    SQXTN_16(q0, v0);   // reduces the 4 32bits to 4 16bits
-                    VMOVQDto(x1, q0, 0);
-                    LSRx(x1, x1, 15);
-                    BFIx(gd, x1, 0+(l*4), 1);
-                    LSRx(x1, x1, 16);
-                    BFIx(gd, x1, 1+(l*4), 1);
-                    LSRx(x1, x1, 16);
-                    BFIx(gd, x1, 2+(l*4), 1);
-                    LSRx(x1, x1, 16);
-                    BFIx(gd, x1, 3+(l*4), 1);
+                    if(!l) {
+                        TABLE64C(x1, const_4s_0_1_2_3);
+                        VLDR128_U12(q1, x1, 0);
+                    }
+                    VSHRQ_32(q0, v0, 31);
+                    USHLQ_32(q0, q0, q1);
+                    UADDLVQ_32(q0, q0);
+                    VMOVSto(x1, q0, 0);
+                    if(!l)
+                        MOVw_REG(gd, x1);
+                    else
+                        BFIx(gd, x1, 4, 4);
                 }
             } else {
                 // EX is memory
+                MOV32w(gd, 0);
                 SMREAD();
                 addr = geted(dyn, addr, ninst, nextop, &ed, x2, &fixedaddress, NULL, (0x3f<<3)-16, 7, rex, NULL, 1, 0);
                 for(int l=0; l<1+vex.l; ++l) {
