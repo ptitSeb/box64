@@ -2492,8 +2492,8 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             TSTxw_REG(ed, ed);
             B_MARK(cEQ);
             CLZxw(gd, ed);    // gd gets leading 0
-            SUBxw_U12(gd, gd, rex.w?63:31);
-            NEGxw_REG(gd, gd);   // complement
+            // For nonzero inputs, XOR with width - 1 converts CLZ to the BSR index.
+            EORxw_mask(gd, gd, rex.w?1:0, 0, rex.w?5:4);
             if (BOX64DRENV(dynarec_safeflags) && !BOX64ENV(cputype)) {
                 IFX(X_PF)
                     MOVxw_REG(x3, gd);
