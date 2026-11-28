@@ -53,14 +53,24 @@ uintptr_t dynarec64_66F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
             SETFLAGS(X_ALL, SF_SET_NODF);
             SET_DFNONE();
             nextop = F8;
-            GETGW(x2);
-            GETEW(x1, 0);
             v1 = fpu_get_scratch(dyn, ninst);
-            VEORQ(v1, v1, v1);
-            VMOVQDfrom(v1, 0, ed);
+            if (MODREG) {
+                ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                FMOVSw(v1, ed);
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff << 1, 1, rex, NULL, 0, 0);
+                if (dyn->insts[ninst].use_lrcpc) {
+                    LDH(x1, ed, fixedaddress);
+                    FMOVSw(v1, x1);
+                } else {
+                    VLD16(v1, ed, fixedaddress);
+                }
+            }
             CNT_8(v1, v1);
-            UADDLV_8(v1, v1);
-            VMOVHto(gd, v1, 0);
+            VADDP_8(v1, v1, v1);
+            gd = x2;
+            VMOVBto(gd, v1, 0);
             IFX(X_ALL) {
                 IFX(X_AF|X_PF|X_SF|X_OF|X_CF) {
                     MOV32w(x1, (1<<F_OF) | (1<<F_SF) | (1<<F_ZF) | (1<<F_AF) | (1<<F_CF) | (1<<F_PF));
@@ -91,22 +101,17 @@ uintptr_t dynarec64_66F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
             }
             SET_DFNONE();
             nextop = F8;
-            GETEW(x1, 0);
-            GETGW(x2);
-            TSTxw_REG(ed, ed);
-            IFX(X_CF) {
-                CSETw(x3, cEQ);
-                BFIw(xFlags, x3, F_CF, 1);  // CF = is source 0?
+            if(MODREG) {
+                ed = TO_NAT((nextop & 7) + (rex.b << 3));
+            } else {
+                GETEW(x1, 0);
             }
-            RBITw(x3, ed);   // reverse
-            CLZw(gd, x3);    // x2 gets leading 0 == TZCNT
-            MOV32w(x3, 16);
-            CSELw(gd, x3, gd, cEQ); // if src is zero, use bit width as res
-            IFX(X_ZF) {
-                TSTxw_REG(gd, gd);
-                CSETw(x3, cEQ);
-                BFIw(xFlags, x3, F_ZF, 1);  // ZF = is dest 0?
-            }
+            gd = x2;
+            IFX(X_ZF) BFIw(xFlags, ed, F_ZF, 1);
+            ORRw_mask(x3, ed, 16, 0);
+            RBITw(x3, x3);
+            CLZw(gd, x3);
+            IFX(X_CF) BFXILw(xFlags, gd, 4, 1);
             if (BOX64DRENV(dynarec_safeflags)) {
                 IFX(X_AF) BFCw(xFlags, F_AF, 1);
                 IFX(X_PF) BFCw(xFlags, F_PF, 1);
@@ -130,19 +135,12 @@ uintptr_t dynarec64_66F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
             SET_DFNONE();
             nextop = F8;
             GETEW(x1, 0);
-            GETGW(x2);
-            IFX(X_CF) {
-                TSTxw_REG(ed, ed);
-                CSETw(x3, cEQ);
-                BFIw(xFlags, x3, F_CF, 1);  // CF = is source 0?
-            }
+            gd = x2;
+            IFX(X_ZF) LSRw_IMM(x3, ed, 15);
             CLZw(gd, ed);
-            SUBw_U12(gd, gd, 16);   // sub zero cnt of high word
-            IFX(X_ZF) {
-                TSTxw_REG(gd, gd);
-                CSETw(x3, cEQ);
-                BFIw(xFlags, x3, F_ZF, 1);  // ZF = is dest 0?
-            }
+            SUBw_U12(gd, gd, 16);
+            IFX(X_CF) BFXILw(xFlags, gd, 4, 1);
+            IFX(X_ZF) BFIw(xFlags, x3, F_ZF, 1);
             if (BOX64DRENV(dynarec_safeflags)) {
                 IFX(X_AF) BFCw(xFlags, F_AF, 1);
                 IFX(X_PF) BFCw(xFlags, F_PF, 1);
