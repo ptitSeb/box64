@@ -504,19 +504,16 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     q0 = fpu_get_scratch(dyn, ninst);
                     IFX(X_CF) {
                         VBICQ(q0, v1, v0);
-                        CMEQQ_0_64(q0, q0);
-                        UQXTN_32(q0, q0);
-                        VMOVQDto(x2, q0, 0);
-                        ADDSx_U12(xZR, x2, 1);
-                        CSETw(x2, cEQ);
-                        BFIw(xFlags, x2, F_CF, 1);
+                        UMAXVQ_32(q0, q0);
+                        VMOVSto(x2, q0, 0);
+                        CLZw(x2, x2);
+                        BFXILw(xFlags, x2, 5, 1);
                     }
                     IFX(X_ZF) {
                         VANDQ(q0, v0, v1);
-                        CMEQQ_0_64(q0, q0);
-                        UQXTN_32(q0, q0);
-                        VMOVQDto(x2, q0, 0);
-                        ADDSx_U12(xZR, x2, 1);
+                        UMAXVQ_32(q0, q0);
+                        VMOVSto(x2, q0, 0);
+                        TSTx_REG(x2, x2);
                         IFNATIVE(NF_EQ) {} else {
                             CSETw(x2, cEQ);
                             BFIw(xFlags, x2, F_ZF, 1);

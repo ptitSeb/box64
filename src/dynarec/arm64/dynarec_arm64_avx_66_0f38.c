@@ -269,31 +269,24 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             IFX(X_CF) {
                 VBICQ(v2, v1, v0);
-                VSHRQ_32(v2, v2, 31);
                 if(vex.l) {
                     VBICQ(q2, q1, q0);
-                    VSHRQ_32(q2, q2, 31);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
-                CSETw(x2, cEQ);
-                BFIw(xFlags, x2, F_CF, 1);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                MVNw_REG(x2, x2);
+                BFXILw(xFlags, x2, 31, 1);
             }
             IFX(X_ZF) {
                 VANDQ(v2, v0, v1);
-                VSHRQ_32(v2, v2, 31);
                 if(vex.l) {
                     VANDQ(q2, q0, q1);
-                    VSHRQ_32(q2, q2, 31);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                TSTx_mask(x2, 1, 64-31, 0);
                 IFNATIVE(NF_EQ) {} else {
                     CSETw(x2, cEQ);
                     BFIw(xFlags, x2, F_ZF, 1);
@@ -320,31 +313,26 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             IFX(X_CF) {
                 VBICQ(v2, v1, v0);
-                VSHRQ_64(v2, v2, 63);
                 if(vex.l) {
                     VBICQ(q2, q1, q0);
-                    VSHRQ_64(q2, q2, 63);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
-                CSETw(x2, cEQ);
-                BFIw(xFlags, x2, F_CF, 1);
+                VUZP2Q_32(v2, v2, v2);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                MVNw_REG(x2, x2);
+                BFXILw(xFlags, x2, 31, 1);
             }
             IFX(X_ZF) {
                 VANDQ(v2, v0, v1);
-                VSHRQ_64(v2, v2, 63);
                 if(vex.l) {
                     VANDQ(q2, q0, q1);
-                    VSHRQ_64(q2, q2, 63);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
+                VUZP2Q_32(v2, v2, v2);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                TSTx_mask(x2, 1, 64-31, 0);
                 IFNATIVE(NF_EQ) {} else {
                     CSETw(x2, cEQ);
                     BFIw(xFlags, x2, F_ZF, 1);
@@ -436,12 +424,10 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     VBICQ(q2, q1, q0);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
-                CSETw(x2, cEQ);
-                BFIw(xFlags, x2, F_CF, 1);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                CLZw(x2, x2);
+                BFXILw(xFlags, x2, 5, 1);
             }
             IFX(X_ZF) {
                 VANDQ(v2, v0, v1);
@@ -449,10 +435,9 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     VANDQ(q2, q0, q1);
                     VORRQ(v2, v2, q2);
                 }
-                CMEQQ_0_64(v2, v2);
-                UQXTN_32(v2, v2);
-                VMOVQDto(x2, v2, 0);
-                ADDSx_U12(xZR, x2, 1);
+                UMAXVQ_32(v2, v2);
+                VMOVSto(x2, v2, 0);
+                TSTx_REG(x2, x2);
                 IFNATIVE(NF_EQ) {} else {
                     CSETw(x2, cEQ);
                     BFIw(xFlags, x2, F_ZF, 1);
