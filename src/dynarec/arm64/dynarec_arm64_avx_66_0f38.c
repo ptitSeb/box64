@@ -112,6 +112,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             nextop = F8;
             q0 = fpu_get_scratch(dyn, ninst);
             q1 = fpu_get_scratch(dyn, ninst);
+            q2 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
                 if(v0==v1 || v0==v2) {
@@ -121,13 +122,12 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 UXTL_8(q0, v2);   // this is unsigned, so 0 extended
                 SXTL_8(q1, v1);   // this is signed
                 VMULQ_16(q0, q0, q1);
-                SADDLPQ_16(q1, q0);
-                UXTL2_8(q0, v2);   // this is unsigned
-                SQXTN_16(d0, q1);   // SQXTN reset the vector so need to grab the high part first
-                SXTL2_8(q1, v1);   // this is signed
-                VMULQ_16(q0, q0, q1);
-                SADDLPQ_16(q0, q0);
-                SQXTN2_16(d0, q0);
+                UXTL2_8(q1, v2);   // this is unsigned
+                SXTL2_8(q2, v1);   // this is signed
+                VMULQ_16(q1, q1, q2);
+                VUZP1Q_16(q2, q0, q1);
+                VUZP2Q_16(q0, q0, q1);
+                SQADDQ_16(d0, q2, q0);
                 if(v0!=d0)
                     VMOVQ(v0, d0);
             }
@@ -173,14 +173,11 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             INST_NAME("VPSIGNB Gx, Vx, Ex");
             nextop = F8;
             v1 = fpu_get_scratch(dyn, ninst);
-            v0 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(q0, q2, q1, 0); } else { GETGY_empty_VYEY(q0, q2, q1); }
-                NEGQ_8(v0, q2);     // get NEG
-                CMLTQ_0_8(v1, q1);  // calculate mask
-                VBIFQ(v0, q2, v1);  // put back positive values
-                CMEQQ_0_8(v1, q1);  // handle case where Ex is 0
-                VBICQ(q0,v0, v1);
+                SQSHLQ_8(v1, q1, 7);
+                SRSHRQ_8(v1, v1, 7);
+                VMULQ_8(q0, q2, v1);
             }
             if(!vex.l) YMM0(gd);
             break;
@@ -188,14 +185,11 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             INST_NAME("VPSIGNW Gx, Vx, Ex");
             nextop = F8;
             v1 = fpu_get_scratch(dyn, ninst);
-            v0 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(q0, q2, q1, 0); } else { GETGY_empty_VYEY(q0, q2, q1); }
-                NEGQ_16(v0, q2);    // get NEG
-                CMLTQ_0_16(v1, q1); // calculate mask
-                VBIFQ(v0, q2, v1);  // put back positive values
-                CMEQQ_0_16(v1, q1); // handle case where Ex is 0
-                VBICQ(q0, v0, v1);
+                SQSHLQ_16(v1, q1, 15);
+                SRSHRQ_16(v1, v1, 15);
+                VMULQ_16(q0, q2, v1);
             }
             if(!vex.l) YMM0(gd);
             break;
@@ -203,14 +197,11 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             INST_NAME("VPSIGND Gx, Vx, Ex");
             nextop = F8;
             v1 = fpu_get_scratch(dyn, ninst);
-            v0 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(q0, q2, q1, 0); } else { GETGY_empty_VYEY(q0, q2, q1); }
-                NEGQ_32(v0, q2);    // get NEG
-                CMLTQ_0_32(v1, q1); // calculate mask
-                VBIFQ(v0, q2, v1);  // put back positive values
-                CMEQQ_0_32(v1, q1); // handle case where Ex is 0
-                VBICQ(q0, v0, v1);
+                SQSHLQ_32(v1, q1, 31);
+                SRSHRQ_32(v1, v1, 31);
+                VMULQ_32(q0, q2, v1);
             }
             if(!vex.l) YMM0(gd);
             break;
@@ -219,15 +210,16 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             nextop = F8;
             q0 = fpu_get_scratch(dyn, ninst);
             q1 = fpu_get_scratch(dyn, ninst);
+            q2 = fpu_get_scratch(dyn, ninst);
+            MOVIQ_16(q0, 0x80, 1);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
-                VSMULL_16(q0, v1, v2);
-                VSMULL2_16(q1, v1, v2);
-                SRSHRQ_32(q0, q0, 15);
-                SRSHRQ_32(q1, q1, 15);
-                XTN_16(v0, q0);
-                XTN2_16(v0, q1);
-        }
+                VCMEQQ_16(q1, v2, q0);
+                VCMEQQ_16(q2, v1, q0);
+                SQRDMULHQ_16(v0, v2, v1);
+                VANDQ(q2, q2, q1);
+                VEORQ(v0, v0, q2);
+            }
             if(!vex.l) YMM0(gd);
             break;
         case 0x0C:
