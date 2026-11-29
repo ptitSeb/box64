@@ -1673,6 +1673,7 @@ int avx_get_reg(dynarec_la64_t* dyn, int ninst, int s1, int a, int forwrite, int
     if (forwrite) dyn->lsx.avxcache[a].write = 1;
     dyn->lsx.avxcache[a].upper_zero_pending = 0;
     if (width == LSX_AVX_WIDTH_128 && forwrite) {
+        dyn->lsx.xmm_load |= 1 << a;
         VLD(ret, xEmu, offsetof(x64emu_t, xmm[a]));
         dyn->lsx.avxcache[a].upper_zero_pending = 1;
     } else {
