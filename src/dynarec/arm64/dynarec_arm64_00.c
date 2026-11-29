@@ -2229,6 +2229,27 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRDI, xRDI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                const int vector_fill = !rex.is67 && !rex.is32bits;
+                const int fill = vector_fill ? fpu_get_scratch(dyn, ninst) : -1;
+                if (vector_fill) {
+                    LSRx(x2, xRCX, 6);
+                    CBZx(x2, GETMARKSEG - dyn->native_size);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBNZw(x1, GETMARKF2 - dyn->native_size);
+                    VDUPQB(fill, xRAX);
+                    LSRx(x2, xRCX, 5);
+                    MARKF;
+                    VSTP128_S7_postindex(fill, fill, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, 32);
+                    SUBx_U12(x2, x2, 1);
+                    CBNZx(x2, GETMARKF - dyn->native_size);
+                    CBZx_MARKLOCK(xRCX);
+                    B(GETMARKSEG - dyn->native_size);
+                    MARKF2;
+                    LSRx(x2, xRCX, 8);
+                    CBNZx_MARK3(x2);
+                    MARKSEG;
+                }
                 IF_UNALIGNED(ip) {
                     MESSAGE(LOG_DEBUG, "\tUnaligned path");
                     // special optim for large RCX value on forward case only
@@ -2238,12 +2259,13 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     UXTBw(x3, xRAX);    // prepare x3
                     ORRw_REG_LSL(x3, x3, x3, 8);
                     ORRw_REG_LSL(x3, x3, x3, 16);   // 4bytes ready
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111110, 0b111101); // mask=0xfffffffffffffffc, so ~3LL
                     CBZx_MARK(x1);  // xRCX<4
                     STRw_S9_postindex(x3, xRDI, 4);
                     SUBx_U12(xRCX, xRCX, 4);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 } else {
                     // special optim for large RCX value on forward case only
@@ -2251,12 +2273,13 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ORRw_REG_LSL(x3, x3, x3, 8);
                     ORRw_REG_LSL(x3, x3, x3, 16);
                     ORRx_REG_LSL(x3, x3, x3, 32);   // 8 bytes...
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111101, 0b111100); // mask=0xfffffffffffffff8, so ~7LL
                     CBZx_MARK(x1);  // xRCX<8
                     STRx_S9_postindex(x3, xRDI, 8);
                     SUBx_U12(xRCX, xRCX, 8);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 }
                 MARK;   // Part with DF==0
@@ -2264,6 +2287,28 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
                 B_MARKLOCK_nocond;
+                if (vector_fill) {
+                    MARK3;
+                    VDUPQB(fill, xRAX);
+                    FMOVxD(x3, fill);
+                    TBZ(xRDI, 0, 12);
+                    STRB_S9_postindex(xRAX, xRDI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    TBZ(xRDI, 1, 12);
+                    STRH_S9_postindex(x3, xRDI, 2);
+                    SUBx_U12(xRCX, xRCX, 2);
+                    TBZ(xRDI, 2, 12);
+                    STRw_S9_postindex(x3, xRDI, 4);
+                    SUBx_U12(xRCX, xRCX, 4);
+                    TBZ(xRDI, 3, 12);
+                    STRx_S9_postindex(x3, xRDI, 8);
+                    SUBx_U12(xRCX, xRCX, 8);
+                    TBZ(xRDI, 4, 12);
+                    VSTR128_S9_postindex(fill, xRDI, 16);
+                    SUBx_U12(xRCX, xRCX, 16);
+                    LSRx(x2, xRCX, 5);
+                    B(GETMARKF - dyn->native_size);
+                }
                 MARK2;  // Part with DF==1
                 STRB_S9_postindex(xRAX, xRDI, -1);
                 SUBx_U12(xRCX, xRCX, 1);
@@ -2291,6 +2336,32 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRDI, xRDI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                if (!rex.is67 && !rex.is32bits) {
+                    const int element_shift = 2 + rex.w;
+                    const int elements_per_store = 32 >> element_shift;
+                    const int fill = fpu_get_scratch(dyn, ninst);
+                    LSRx(x2, xRCX, 6 - element_shift);
+                    CBZx_MARK(x2);
+                    ANDw_mask(x1, xRDI, 0, element_shift - 1);
+                    CBNZw_MARK(x1);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBZw_MARKSEG(x1);
+                    MARKLOCK;
+                    STRxw_S9_postindex(xRAX, xRDI, 1 << element_shift);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBNZw_MARKLOCK(x1);
+                    MARKSEG;
+                    if (rex.w) VDUPQD(fill, xRAX);
+                    else VDUPQS(fill, xRAX);
+                    LSRx(x2, xRCX, 5 - element_shift);
+                    MARKF;
+                    VSTP128_S7_postindex(fill, fill, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, elements_per_store);
+                    SUBx_U12(x2, x2, 1);
+                    CBNZx(x2, GETMARKF - dyn->native_size);
+                    CBZx_MARK3(xRCX);
+                }
                 MARK;   // Part with DF==0
                 STRxw_S9_postindex(xRAX, xRDI, rex.w?8:4);
                 SUBx_U12(xRCX, xRCX, 1);
