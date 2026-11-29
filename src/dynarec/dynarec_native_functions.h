@@ -45,6 +45,9 @@ double direct_fcos(x64emu_t* emu, double a);
 double direct_ftan(x64emu_t* emu, double a);
 double direct_fscale(x64emu_t* emu, double a, double b);
 
+extern const uint8_t shiftrows[16], invshiftrows[16];
+extern const uint8_t subbytes[256], invsubbytes[256];
+
 void native_aesd(x64emu_t* emu, int xmm);
 void native_aesd_y(x64emu_t* emu, int ymm);
 void native_aese(x64emu_t* emu, int xmm);

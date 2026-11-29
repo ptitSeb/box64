@@ -3047,6 +3047,111 @@ void doLeaveBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     MESSAGE(LOG_INFO, "-------- doLeave\n");
 }
 
+void emit_aes_mixcolumns_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, int inverse, const int scratch[4])
+{
+    int product = scratch[0];
+    int polynomial = scratch[1];
+    int column = scratch[2];
+    int adjacent = scratch[3];
+
+    MOVIQ_8(polynomial, 0x1b);
+    if (inverse) {
+        VREV32Q_16(product, src);
+        VEORQ(product, product, src);
+        for (int power = 0; power < 2; ++power) {
+            VSSHRQ_8(column, product, 7);
+            VANDQ(column, column, polynomial);
+            VADDQ_8(product, product, product);
+            VEORQ(product, product, column);
+        }
+        VEORQ(product, product, src);
+        src = product;
+    }
+    VSHRQ_32(adjacent, src, 8);
+    VSLIQ_32(adjacent, src, 24);
+    VEORQ(adjacent, adjacent, src);
+    VREV32Q_16(column, adjacent);
+    VEORQ(column, column, src);
+    VEORQ(column, column, adjacent);
+    VSSHRQ_8(product, adjacent, 7);
+    VANDQ(product, product, polynomial);
+    VADDQ_8(adjacent, adjacent, adjacent);
+    VEORQ(adjacent, adjacent, product);
+    VEORQ(dest, column, adjacent);
+}
+
+static void emit_aes_substitute_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, arm64_consts_t shuffle, int inverse, const int scratch[6])
+{
+    int table = scratch[0];
+    int indices = scratch[4];
+    int stride = scratch[5];
+
+    TABLE64C(x1, shuffle);
+    VLDR128_U12(stride, x1, 0);
+    VTBLQ1_8(indices, src, stride);
+    TABLE64C(x1, inverse ? const_aes_invsubbytes : const_aes_subbytes);
+    MOVIQ_8(stride, 64);
+    VLDP128_I7(table, table + 1, x1, 0);
+    VLDP128_I7(table + 2, table + 3, x1, 32);
+    VTBLQ4_8(dest, table, indices);
+    for (int offset = 64; offset < 256; offset += 64) {
+        VSUBQ_8(indices, indices, stride);
+        VLDP128_I7(table, table + 1, x1, offset);
+        VLDP128_I7(table + 2, table + 3, x1, offset + 32);
+        VTBXQ4_8(dest, table, indices);
+    }
+}
+
+void emit_aes_round(dynarec_arm_t* dyn, int ninst, int dest, int state, int key, int inverse, int final_round, const int scratch[7])
+{
+    if (cpuext.aes) {
+        int round = scratch[0];
+        VEORQ(round, state, key);
+        if (inverse) {
+            AESD(round, key);
+            if (!final_round) AESIMC(round, round);
+        } else {
+            AESE(round, key);
+            if (!final_round) AESMC(round, round);
+        }
+        VEORQ(dest, round, key);
+        return;
+    }
+
+    int substituted = scratch[6];
+    emit_aes_substitute_neon(dyn, ninst, substituted, state,
+                            inverse ? const_aes_invshiftrows : const_aes_shiftrows, inverse, scratch);
+    if (!final_round) emit_aes_mixcolumns_neon(dyn, ninst, substituted, substituted, inverse, scratch);
+    VEORQ(dest, substituted, key);
+}
+
+void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uint8_t round_constant)
+{
+    int constant;
+    if (cpuext.aes) {
+        constant = fpu_get_scratch(dyn, ninst);
+        int shuffle = fpu_get_scratch(dyn, ninst);
+        TABLE64C(x2, const_aeskeygen_shuffle);
+        VLDR128_U12(shuffle, x2, 0);
+        VEORQ(constant, constant, constant);
+        if (dest != src) VMOVQ(dest, src);
+        AESE(dest, constant);
+        VTBLQ1_8(dest, dest, shuffle);
+    } else {
+        int scratch[6];
+        for (int index = 0; index < 6; ++index) {
+            scratch[index] = fpu_get_scratch(dyn, ninst);
+        }
+        emit_aes_substitute_neon(dyn, ninst, dest, src, const_aeskeygen_neon_shuffle, 0, scratch);
+        constant = scratch[5];
+    }
+    if (round_constant) {
+        MOVZx_LSL(x2, round_constant, 32);
+        VDUPQD(constant, x2);
+        VEORQ(dest, dest, constant);
+    }
+}
+
 void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5])
 {
     int zero = scratch[0];

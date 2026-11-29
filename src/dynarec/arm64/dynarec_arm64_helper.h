@@ -1359,6 +1359,9 @@
 #define emit_fcomi      STEPNAME(emit_fcomi)
 #define emit_scalar_fp_to_int STEPNAME(emit_scalar_fp_to_int)
 #define emit_pclmul_neon STEPNAME(emit_pclmul_neon)
+#define emit_aes_mixcolumns_neon STEPNAME(emit_aes_mixcolumns_neon)
+#define emit_aes_round STEPNAME(emit_aes_round)
+#define emit_aes_keygenassist STEPNAME(emit_aes_keygenassist)
 
 #define x87_do_push         STEPNAME(x87_do_push)
 #define x87_do_push_empty   STEPNAME(x87_do_push_empty)
@@ -1538,6 +1541,9 @@ void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4);
 void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2);
 void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate);
 void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5]);
+void emit_aes_mixcolumns_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, int inverse, const int scratch[4]);
+void emit_aes_round(dynarec_arm_t* dyn, int ninst, int dest, int state, int key, int inverse, int final_round, const int scratch[7]);
+void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uint8_t round_constant);
 
 // x87 helper
 // cache of the local stack counter, to avoid update at every call, return old internal stack counter

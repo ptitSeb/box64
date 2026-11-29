@@ -33,6 +33,8 @@ static const double addsubpd[2] = {-1., 1.};
 static const float subaddps[4] = {1.f, -1.f, 1.f, -1.f};
 static const double subaddpd[2] = {1., -1.};
 static const uint32_t movmskps_shift[4] = {0, 1, 2, 3};
+static const uint8_t aeskeygen_shuffle[16] __attribute__((aligned(16))) = {4, 1, 14, 11, 1, 14, 11, 4, 12, 9, 6, 3, 9, 6, 3, 12};
+static const uint8_t aeskeygen_neon_shuffle[16] = {4, 5, 6, 7, 5, 6, 7, 4, 12, 13, 14, 15, 13, 14, 15, 12};
 
 #ifndef HAVE_TRACE
 void PrintTrace() {}
@@ -143,6 +145,12 @@ uintptr_t getConst(arm64_consts_t which)
         case const_2d_m1_1: return (uintptr_t)&addsubpd;
         case const_2d_1_m1: return (uintptr_t)&subaddpd;
         case const_4s_0_1_2_3: return (uintptr_t)&movmskps_shift;
+        case const_aeskeygen_shuffle: return (uintptr_t)&aeskeygen_shuffle;
+        case const_aes_shiftrows: return (uintptr_t)shiftrows;
+        case const_aes_invshiftrows: return (uintptr_t)invshiftrows;
+        case const_aes_subbytes: return (uintptr_t)subbytes;
+        case const_aes_invsubbytes: return (uintptr_t)invsubbytes;
+        case const_aeskeygen_neon_shuffle: return (uintptr_t)aeskeygen_neon_shuffle;
 
         case const_last: dynarec_log(LOG_NONE, "Warning, const last used\n");
             return 0;
