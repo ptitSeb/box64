@@ -1118,7 +1118,6 @@ static void propagateNativeFlags(dynarec_arm_t* dyn, int start)
 //printf_log(LOG_INFO, " will use:%x, carry:%d, generate inverted carry:%d\n", used_flags, used_flags&NF_CF, dyn->insts[ninst].gen_inverted_carry);
     if(!used_flags) return; // the flags wont be used, so just cancel
     int nc = dyn->insts[ninst].gen_inverted_carry?0:1;
-    int oldnc = nc;
     int carry = used_flags&NF_CF;
     // propagate
     while(ninst<dyn->size) {
@@ -1156,7 +1155,7 @@ static void propagateNativeFlags(dynarec_arm_t* dyn, int start)
             ++ninst;
         if(ninst<dyn->size) {
             dyn->insts[ninst].nat_flags_in |= used_flags&use_flags;
-            if(carry) dyn->insts[ninst].normal_carry_in = oldnc;
+            if(carry) dyn->insts[ninst].normal_carry_in = nc;
         }
     }
 }
@@ -1191,8 +1190,8 @@ int nativeFlagsNeedsTransform(dynarec_arm_t* dyn, int ninst)
     uint8_t nc_before = dyn->insts[ninst].normal_carry;
     if(dyn->insts[ninst].invert_carry)
         nc_before = 0;
-    uint8_t flags_after = dyn->insts[jmp].need_nat_flags;
-    uint8_t nc_after = dyn->insts[jmp].normal_carry;
+    uint8_t flags_after = dyn->insts[jmp].nat_flags_in;
+    uint8_t nc_after = dyn->insts[jmp].normal_carry_in;
     if(dyn->insts[jmp].nat_flags_op==NAT_FLAG_OP_TOUCH) {
         flags_after = dyn->insts[jmp].before_nat_flags;
         nc_after = dyn->insts[jmp].normal_carry_before;
