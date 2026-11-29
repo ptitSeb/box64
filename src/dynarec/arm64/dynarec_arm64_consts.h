@@ -111,6 +111,8 @@ typedef enum arm64_consts_s {
     const_aes_subbytes,
     const_aes_invsubbytes,
     const_aeskeygen_neon_shuffle,
+    const_crc32c_byte_table,
+    const_crc32c_pmull,
 
     const_last
 } arm64_consts_t;

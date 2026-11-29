@@ -57,21 +57,16 @@ uintptr_t dynarec64_66F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                     if (rex.w) return dynarec64_F20F(dyn, addr - 2, ip, ninst, rex, ok, need_epilog);
                     INST_NAME("CRC32 Gd, Ew");
                     nextop = F8;
-                    GETEW(x1, 0);
+                    if (cpuext.crc32 && MODREG) {
+                        ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                    } else {
+                        GETEW(x1, 0);
+                    }
                     GETGD;
                     if(cpuext.crc32) {
                         CRC32CH(gd, gd, ed);
                     } else {
-                        MOV32w(x2, 0x82f63b78);
-                        for(int j=0; j<2; ++j) {
-                            UBFXxw(x3, ed, 8*j, 8);
-                            EORw_REG(gd, gd, x3);
-                            for(int i=0; i<8; ++i) {
-                                LSRw_IMM((i&1)?gd:x4, (i&1)?x4:gd, 1);
-                                TBZ((i&1)?x4:gd, 0, 4+4);
-                                EORw_REG((i&1)?gd:x4, (i&1)?gd:x4, x2);
-                            }
-                        }
+                        emit_crc32c_fallback(dyn, ninst, gd, ed, 2);
                     }
                     break;
 

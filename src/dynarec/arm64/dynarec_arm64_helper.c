@@ -3152,6 +3152,42 @@ void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uin
     }
 }
 
+void emit_crc32c_fallback(dynarec_arm_t* dyn, int ninst, int dest, int src, int bytes)
+{
+    if (cpuext.pmull && bytes >= 4) {
+        const int product = fpu_get_scratch(dyn, ninst);
+        const int factors = fpu_get_scratch(dyn, ninst);
+        if (bytes == 8) {
+            MOVw_REG(x4, dest);
+            EORx_REG(x4, x4, src);
+        } else {
+            EORw_REG(x4, dest, src);
+            LSLx_IMM(x4, x4, 32);
+        }
+        TABLE64C(x2, const_crc32c_pmull);
+        VLDR128_U12(factors, x2, 0);
+        FMOVDx(product, x4);
+        PMULL_128(product, product, factors);
+        VEXTQ_8(factors, factors, factors, 8);
+        PMULL_128(product, product, factors);
+        FMOVxD1(dest, product);
+        return;
+    }
+
+    if (bytes == 8) {
+        MOVw_REG(x4, dest);
+        EORx_REG(dest, x4, src);
+    } else {
+        EORw_REG(dest, dest, src);
+    }
+    TABLE64C(x2, const_crc32c_byte_table);
+    for (int byte = 0; byte < bytes; ++byte) {
+        ANDw_mask(x4, dest, 0, 7);
+        LDRw_REG_LSL2(x4, x2, x4);
+        EORx_REG_LSR(dest, x4, dest, 8);
+    }
+}
+
 void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5])
 {
     int zero = scratch[0];
