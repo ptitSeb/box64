@@ -1141,6 +1141,14 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
     }
 
     // Shift
+    if(isMask(opcode, "0Q0011110hhhhrrr100001nnnnnddddd", &a) && a.h && a.h < 8) {
+        const char* narrow[] = {"8B", "16B", "4H", "8H", "2S", "4S"};
+        const char* wide[] = {"8H", "4S", "2D"};
+        int size = a.h >= 4 ? 2 : (a.h >= 2 ? 1 : 0);
+        int amount = (16 << size) - ((a.h << 3) | a.r);
+        snprintf(buff, sizeof(buff), "SHRN%s V%d.%s, V%d.%s, #%d", a.Q ? "2" : "", Rd, narrow[size * 2 + a.Q], Rn, wide[size], amount);
+        return buff;
+    }
     if(isMask(opcode, "0QU011110hhhhrrr000001nnnnnddddd", &a)) {
         const char* Y[] = {"8B", "16B", "4H", "8H", "2S", "4S", "??", "2D"};
         const char* Vd ="??";

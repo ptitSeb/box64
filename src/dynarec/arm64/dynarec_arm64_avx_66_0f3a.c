@@ -894,7 +894,18 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             if(!vex.l) YMM0(gd);
             break;
 
-       case 0xDF:
+        case 0x60:
+        case 0x61:
+        case 0x62:
+        case 0x63:
+            if(vex.l || vex.v) {
+                DEFAULT;
+            } else {
+                addr = dynarec64_pcmpstr(dyn, addr, ninst, rex, opcode, 1);
+            }
+            break;
+
+        case 0xDF:
             INST_NAME("VAESKEYGENASSIST Gx, Ex, Ib");
             nextop = F8;
             GETG;
