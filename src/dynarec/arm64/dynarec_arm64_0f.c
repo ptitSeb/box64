@@ -490,9 +490,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETGX(v0, 1);
             GETEM(q1, 0);
             d0 = fpu_get_scratch(dyn, ninst);
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
             SCVTFS(d0, q1);
-            x87_restoreround(dyn, ninst, u8);
             VMOVeD(v0, 0, d0, 0);
             break;
         case 0x2B:
@@ -548,12 +546,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETGM(q0);
             GETEXSD(v1, 0, 0);
             if (BOX64ENV(dynarec_fastround)) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 VFRINTIS(q0, v1);
-                x87_restoreround(dyn, ninst, u8);
                 VFCVTZSS(q0, q0);
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 if(cpuext.frintts) {
                     VFRINT32XS(q0, v1);
                     VFCVTZSS(q0, q0);
@@ -577,7 +572,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         VMOVQSfrom(q0, i, x1);
                     }
                 }
-                x87_restoreround(dyn, ninst, u8);
             }
             break;
         case 0x2E:
@@ -1984,43 +1978,14 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                         if(ed!=x1) {MOVx_REG(x1, ed);}
                         CALL(rex.is32bits?const_fpu_fxrstor32:const_fpu_fxrstor64, -1);
-                        SYNC_FPCR_ROUND(x1, x2);
+                        #ifdef BOX64EC
+                        simd_sync_rounding(dyn, ninst, xZR, x1, x2);
+                        #endif
                         break;
                     case 2:
                         INST_NAME("LDMXCSR Md");
                         GETED(0);
-                        STRw_U12(ed, xEmu, offsetof(x64emu_t, mxcsr));
-                        SYNC_FPCR_ROUND(x2, x3);
-                        if(BOX64ENV(sse_flushto0)) {
-                            MRS_fpcr(x2);                   // get fpscr
-                            LSRw_IMM(x3, ed, 15);           // get FZ bit
-                            BFIw(x2, x3, 24, 1);            // inject FZ bit
-                            EORw_REG_LSR(x3, x3, ed, 1);    // FZ xor DAZ
-                            BFIw(x2, x3, 1, 1);             // inject AH bit
-                            MSR_fpcr(x2);                   // put new fpscr
-                        }
-                        if(BOX64ENV(sse_flushto0)) {
-                            // try to sync mxcsr with fpsr on the flag side
-                            /* mapping is
-                                ARM <-> X86
-                                 0  <->  0  // Invalid operation
-                                 1  <->  2  // Divide by 0
-                                 2  <->  3  // Overflow
-                                 3  <->  4  // underflow
-                                 4  <->  5  // Inexact
-                                 5  <->  1  // denormal
-                            */
-                            // doing X86 -> ARM here, 543210 => 432150
-                            if(ed!=x1)
-                                MOVw_REG(x1, ed);   // x1 = 543210
-                            UBFXw(x2, x1, 1, 5);   // x2 = 54321
-                            BFIw(x1, x2, 2, 4); // x1 = 432110
-                            LSRw(x2, x2, 4);    // x2 = 5
-                            BFIw(x1, x2, 1, 1); // x1 = 432150
-                            MRS_fpsr(x2);
-                            BFIx(x2, x1, 0, 6);
-                            MSR_fpsr(x2);
-                        }
+                        emit_ldmxcsr(dyn, ninst, ed);
                         break;
                     case 3:
                         INST_NAME("STMXCSR Md");
@@ -2056,7 +2021,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         if(ed!=x1) {MOVx_REG(x1, ed);}
                         MOV32w(x2, rex.is32bits);
                         CALL(const_fpu_xrstor, -1);
-                        SYNC_FPCR_ROUND(x1, x2);
+                        #ifdef BOX64EC
+                        simd_sync_rounding(dyn, ninst, xZR, x1, x2);
+                        #endif
                         break;
                     case 7:
                         INST_NAME("CLFLUSH Ed");

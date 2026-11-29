@@ -424,9 +424,7 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             if(BOX64ENV(dynarec_fastround)==2) {
                 FCVTXN(v0, v1);
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x4);
                 FCVTN(v0, v1);
-                if(!vex.l) x87_restoreround(dyn, ninst, u8);
             }
             if(vex.l) {
                 GETEY(v1);
@@ -434,7 +432,6 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                     FCVTXN2(v0, v1);
                 } else {
                     FCVTN2(v0, v1);
-                    x87_restoreround(dyn, ninst, u8);
                 }
             }
             YMM0(gd);
@@ -442,7 +439,6 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5B:
             INST_NAME("VCVTPS2DQ Gx, Ex");
             nextop = F8;
-            u8 = sse_setround(dyn, ninst, x3, x2, x4);  // the address below can use x2 and x3, x4 keeps the old FPCR
             if(!BOX64ENV(dynarec_fastround)) {
                 MRS_fpsr(x5);
                 BFCw(x5, FPSR_IXC, 1);  // reset IXC bit
@@ -486,7 +482,6 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 MRS_fpsr(x1);
                 emit_mxcsr_raise_precision_fpsr(x1, x1);
             }
-            x87_restoreround(dyn, ninst, u8);
             if(!vex.l) YMM0(gd);
             break;
         case 0x5C:

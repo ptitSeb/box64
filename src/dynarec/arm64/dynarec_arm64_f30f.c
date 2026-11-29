@@ -102,16 +102,10 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGX(v0, 1);
             GETED(0);
             d1 = fpu_get_scratch(dyn, ninst);
-            if(BOX64ENV(dynarec_fastround)<2) {
-                u8 = sse_setround(dyn, ninst, x3, x4, x5);
-            }
             if(rex.w) {
                 SCVTFSx(d1, ed);
             } else {
                 SCVTFSw(d1, ed);
-            }
-            if(BOX64ENV(dynarec_fastround)<2) {
-                x87_restoreround(dyn, ninst, u8);
             }
             VMOVeS(v0, 0, d1, 0);
             break;
@@ -157,7 +151,6 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
                 MSR_fpsr(x5);
             }
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
             d1 = fpu_get_scratch(dyn, ninst);
             if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
                 if(rex.w) {
@@ -168,7 +161,6 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             } else {
                 FRINTIS(d1, q0);
             }
-            x87_restoreround(dyn, ninst, u8);
             FCVTZSxwS(gd, d1);
             if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
                 MRS_fpsr(x5);   // get back FPSR to check the IOC bit

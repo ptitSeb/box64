@@ -595,20 +595,6 @@
 #else
 #define CALL_S(F, ret) call_c(dyn, ninst, F, xLR, ret, 0, 0)
 #endif
-// FPCR rounding follows emu->mxcsr while x64 code runs on ARM64EC: redo it each time the guest loads MXCSR
-#ifdef BOX64EC
-#define SYNC_FPCR_ROUND(s1, s2) do {                                       \
-    LDRw_U12(s1, xEmu, offsetof(x64emu_t, mxcsr));                         \
-    RBITw(s1, s1);              /* round is on bits 13-14 on x64, */       \
-    LSRw(s1, s1, 17);           /* but we want the reverse of that */      \
-    MRS_fpcr(s2);                                                          \
-    BFIx(s2, s1, 22, 2);                                                   \
-    MSR_fpcr(s2);                                                          \
-} while (0)
-#else
-#define SYNC_FPCR_ROUND(s1, s2)
-#endif
-
 // Set the MXCSR precision (PE) flag if the IXC flag is set in the given FPSR
 #define emit_mxcsr_raise_precision_fpsr(fpsr, s1)      \
     do {                                               \
@@ -1388,7 +1374,8 @@
 #define x87_swapreg     STEPNAME(x87_swapreg)
 #define x87_setround    STEPNAME(x87_setround)
 #define x87_restoreround STEPNAME(x87_restoreround)
-#define sse_setround    STEPNAME(sse_setround)
+#define simd_sync_rounding STEPNAME(simd_sync_rounding)
+#define emit_ldmxcsr STEPNAME(emit_ldmxcsr)
 #define mmx_get_reg     STEPNAME(mmx_get_reg)
 #define mmx_get_reg_empty STEPNAME(mmx_get_reg_empty)
 #define sse_get_reg     STEPNAME(sse_get_reg)
@@ -1581,8 +1568,8 @@ void x87_swapreg(dynarec_arm_t* dyn, int ninst, int s1, int s2, int a, int b);
 int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
 // Restore round flag
 void x87_restoreround(dynarec_arm_t* dyn, int ninst, int s1);
-// Set rounding according to mxcsr flags, return reg to restore flags
-int sse_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
+void simd_sync_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr);
+void emit_ldmxcsr(dynarec_arm_t* dyn, int ninst, int mxcsr);
 // purge ymm_zero mask according to purge_ymm
 void avx_purge_ymm(dynarec_arm_t* dyn, int ninst, uint16_t mask, int s1);
 

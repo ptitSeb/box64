@@ -298,9 +298,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_EX(v0, v1, 1); u8 = F8; } else { GETGY_empty_EY(v0, v1); }
                 if(u8&4) {
-                    if(!l) wb1 = sse_setround(dyn, ninst, x1, x2, x4);
                     VFRINTISQ(v0, v1);
-                    if(l || !vex.l) x87_restoreround(dyn, ninst, wb1);
                 } else {
                     VFRINTRSQ(v0, v1, round_round[u8&3]);
                 }
@@ -313,9 +311,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_EX(v0, v1, 1); u8 = F8; } else { GETGY_empty_EY(v0, v1); }
                 if(u8&4) {
-                    if(!l) wb1 = sse_setround(dyn, ninst, x1, x2, x4);
                     VFRINTIDQ(v0, v1);
-                    if(l || !vex.l) x87_restoreround(dyn, ninst, wb1);
                 } else {
                     VFRINTRDQ(v0, v1, round_round[u8&3]);
                 }
@@ -330,9 +326,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             u8 = F8;
             d1 = fpu_get_scratch(dyn, ninst);
             if(u8&4) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 FRINTXS(d1, v1);
-                x87_restoreround(dyn, ninst, u8);
             } else {
                 FRINTRRS(d1, v1, round_round[u8&3]);
             }
@@ -348,9 +342,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             u8 = F8;
             d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(u8&4) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 FRINTXD(d1, v1);
-                x87_restoreround(dyn, ninst, u8);
             } else {
                 FRINTRRD(d1, v1, round_round[u8&3]);
             }
@@ -573,31 +565,27 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 v1 = fpu_get_scratch(dyn, ninst);
                 addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, &unscaled, 0xfff<<(3+vex.l), vex.l?15:7, rex, NULL, 0, 1);
             }
-            if(vex.l && v0==v1) {
-                q0 = fpu_get_scratch(dyn, ninst);
-                VMOVQ(q0, v0);
-                v0 = q0;
-            }
             u8 = F8;
-            if(u8&4) {
-                s0 = sse_setround(dyn, ninst, x1, x2, x5);
-            } else {
-                u8&=3;
-                if(u8==1) u8=2;
-                else if(u8==2) u8=1;
-                MRS_fpcr(x1);               // get fpscr
-                MOV32w(x2, u8);
-                MOVx_REG(x5, x1);
-                BFIx(x1, x2, 22, 2);     // inject new round
-                MSR_fpcr(x1);               // put new fpscr
-                s0 = x5;
+            if(!(u8&4)) {
+                const int rounding = ((u8&1)<<1) | ((u8&2)>>1);
+                MRS_fpcr(x5);
+                UBFXw(x4, x5, 22, 2);
+                if(rounding) EORw_mask(x4, x4, rounding == 2 ? 31 : 0, rounding == 3 ? 1 : 0);
+                CBZw_MARK(x4);
+                EORx_REG_LSL(x1, x5, x4, 22);
+                MSR_fpcr(x1);
+                MARK;
             }
             FCVTN16(v1, v0);
             if(vex.l) {
                 GETGY(v0, 0, MODREG?((nextop&7)+(rex.b<<3)):-1, -1,-1);
                 FCVTN162(v1, v0);
             }
-            x87_restoreround(dyn, ninst, s0);
+            if(!(u8&4)) {
+                CBZx_MARK2(x4);
+                MSR_fpcr(x5);
+                MARK2;
+            }
             if(MODREG) {
                 YMM0((nextop&7)+(rex.b<<3));
             } else {

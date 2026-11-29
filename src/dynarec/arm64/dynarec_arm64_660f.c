@@ -675,13 +675,10 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGM(q0);
             GETEX(v1, 0, 0);
             if(BOX64ENV(dynarec_fastround)) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 VFRINTIDQ(q0, v1);
                 FCVTXN(q0, q0);
-                x87_restoreround(dyn, ninst, u8);
                 VFCVTZSS(q0, q0);
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 if(cpuext.frintts) {
                     VFRINT32XDQ(q0, v1);
                     VFCVTZSQD(q0, q0);
@@ -706,7 +703,6 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                         VMOVQSfrom(q0, i, x1);
                     }
                 }
-                x87_restoreround(dyn, ninst, u8);
             }
             break;
         case 0x2E:
@@ -1372,9 +1368,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     u8 = F8;
                     v1 = fpu_get_scratch(dyn, ninst);
                     if(u8&4) {
-                        u8 = sse_setround(dyn, ninst, x1, x2, x3);
                         VFRINTISQ(q0, q1);
-                        x87_restoreround(dyn, ninst, u8);
                     } else {
                         VFRINTRSQ(q0, q1, round_round[u8&3]);
                     }
@@ -1387,9 +1381,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     u8 = F8;
                     v1 = fpu_get_scratch(dyn, ninst);
                     if(u8&4) {
-                        u8 = sse_setround(dyn, ninst, x1, x2, x3);
                         VFRINTIDQ(q0, q1);
-                        x87_restoreround(dyn, ninst, u8);
                     } else {
                         VFRINTRDQ(q0, q1, round_round[u8&3]);
                     }
@@ -1402,9 +1394,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     u8 = F8;
                     v1 = fpu_get_scratch(dyn, ninst);
                     if(u8&4) {
-                        u8 = sse_setround(dyn, ninst, x1, x2, x3);
                         FRINTXS(v1, q1);
-                        x87_restoreround(dyn, ninst, u8);
                     } else {
                         FRINTRRS(v1, q1, round_round[u8&3]);
                     }
@@ -1418,9 +1408,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     u8 = F8;
                     v1 = fpu_get_scratch(dyn, ninst);
                     if(u8&4) {
-                        u8 = sse_setround(dyn, ninst, x1, x2, x3);
                         FRINTXD(v1, q1);
-                        x87_restoreround(dyn, ninst, u8);
                     } else {
                         FRINTRRD(v1, q1, round_round[u8&3]);
                     }
@@ -1921,9 +1909,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             if(BOX64ENV(dynarec_fastround)==2) {
                 FCVTXN(v0, v1);
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 FCVTN(v0, v1);
-                x87_restoreround(dyn, ninst, u8);
             }
             break;
         case 0x5B:
@@ -1937,18 +1923,14 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 MSR_fpsr(x5);
             }
             if(BOX64ENV(dynarec_fastround)) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 VFRINTISQ(v0, v1);
-                x87_restoreround(dyn, ninst, u8);
                 VFCVTZSQS(v0, v0);
             } else {
                 if(cpuext.frintts) {
-                    u8 = sse_setround(dyn, ninst, x1, x2, x3);
                     VFRINT32XSQ(v0, v1); // handle overflow
                     VFCVTZSQS(v0, v0);
                 } else {
                     MRS_fpsr(x5);
-                    u8 = sse_setround(dyn, ninst, x1, x2, x3);
                     MOV32w(x4, 0x80000000);
                     d0 = fpu_get_scratch(dyn, ninst);
                     for(int i=0; i<4; ++i) {
@@ -1967,7 +1949,6 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                         VMOVeS(v0, i, d0, 0);
                     }
                 }
-                x87_restoreround(dyn, ninst, u8);
                 MRS_fpsr(x5);
                 emit_mxcsr_raise_precision_fpsr(x5, x4);
             }
