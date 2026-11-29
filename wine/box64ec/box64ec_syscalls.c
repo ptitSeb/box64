@@ -49,45 +49,66 @@ typedef struct {
     ULONG Destination;
 } BOX64EC_IMAGE_ARM64EC_REDIRECTION_ENTRY;
 
-static uintptr_t resolve_ki_user_exception_dispatcher(HMODULE ntdll, uintptr_t ntdll_base)
+/* The native ARM64EC code an x64 entry point of ntdll redirects to, the address itself if none */
+static uintptr_t ntdll_native_entry(HMODULE ntdll, uintptr_t address)
 {
-    uintptr_t ffs, native;
-    ULONG size = 0;
+    uintptr_t base = (uintptr_t)ntdll;
+    ULONG size = 0, i;
     IMAGE_LOAD_CONFIG_DIRECTORY64* lc;
     BOX64EC_IMAGE_ARM64EC_METADATA* meta;
     BOX64EC_IMAGE_ARM64EC_REDIRECTION_ENTRY* tab;
-    ULONG i;
 
-    ffs = (uintptr_t)RtlFindExportedRoutineByName(ntdll, "KiUserExceptionDispatcher");
-    if (!ffs)
-        return 0;
-
-    native = ffs;
     lc = (IMAGE_LOAD_CONFIG_DIRECTORY64*)RtlImageDirectoryEntryToData(
         ntdll, TRUE, IMAGE_DIRECTORY_ENTRY_LOAD_CONFIG, &size);
-    if (lc && lc->CHPEMetadataPointer) {
-        meta = (BOX64EC_IMAGE_ARM64EC_METADATA*)(uintptr_t)lc->CHPEMetadataPointer;
-        if (meta->RedirectionMetadata && meta->RedirectionMetadataCount) {
-            tab = (BOX64EC_IMAGE_ARM64EC_REDIRECTION_ENTRY*)(ntdll_base + meta->RedirectionMetadata);
-            for (i = 0; i < meta->RedirectionMetadataCount; ++i) {
-                if (ntdll_base + tab[i].Source == ffs) {
-                    native = ntdll_base + tab[i].Destination;
-                    break;
-                }
-            }
-            /* Redirection entries use the source RVA returned by GetProcAddress. */
-            if (native == ffs && ffs >= ntdll_base) {
-                ULONG rva = (ULONG)(ffs - ntdll_base);
-                for (i = 0; i < meta->RedirectionMetadataCount; ++i) {
-                    if (tab[i].Source == rva) {
-                        native = ntdll_base + tab[i].Destination;
-                        break;
-                    }
-                }
-            }
+    if (!lc || !lc->CHPEMetadataPointer)
+        return address;
+    meta = (BOX64EC_IMAGE_ARM64EC_METADATA*)(uintptr_t)lc->CHPEMetadataPointer;
+    if (!meta->RedirectionMetadata)
+        return address;
+    tab = (BOX64EC_IMAGE_ARM64EC_REDIRECTION_ENTRY*)(base + meta->RedirectionMetadata);
+    for (i = 0; i < meta->RedirectionMetadataCount; ++i)
+        if (base + tab[i].Source == address)
+            return base + tab[i].Destination;
+    return address;
+}
+
+static uintptr_t resolve_ki_user_exception_dispatcher(HMODULE ntdll)
+{
+    uintptr_t ffs = (uintptr_t)RtlFindExportedRoutineByName(ntdll, "KiUserExceptionDispatcher");
+
+    return ffs ? ntdll_native_entry(ntdll, ffs) : 0;
+}
+
+extern IMAGE_DOS_HEADER __ImageBase;
+
+/* Wine does not fill the auxiliary IAT, so Box64EC's own calls into ntdll go through the x64 syscall stubs.
+ * A game that hooks one of them (Resident Evil 2 hooks NtProtectVirtualMemory) would then get the calls
+ * Box64EC makes from inside the JIT. Bind them to the native code, as the Windows loader does. */
+static void bind_ntdll_imports(HMODULE ntdll)
+{
+    uintptr_t self = (uintptr_t)&__ImageBase;
+    ULONG size = 0, old;
+    IMAGE_IMPORT_DESCRIPTOR* desc = (IMAGE_IMPORT_DESCRIPTOR*)RtlImageDirectoryEntryToData(
+        (HMODULE)self, TRUE, IMAGE_DIRECTORY_ENTRY_IMPORT, &size);
+
+    for (; desc && desc->Name; ++desc) {
+        uintptr_t* iat = (uintptr_t*)(self + desc->FirstThunk);
+        void* address = iat;
+        SIZE_T count = 0, length;
+
+        if (strcmp((const char*)(self + desc->Name), "ntdll.dll"))
+            continue;
+        while (iat[count])
+            ++count;
+        length = count * sizeof(*iat);
+        if (NtProtectVirtualMemory(NtCurrentProcess(), &address, &length, PAGE_READWRITE, &old)) {
+            printf_log(LOG_INFO, "box64ec: cannot bind the ntdll imports, a game hooking ntdll may break Box64EC\n");
+            continue;
         }
+        for (SIZE_T i = 0; i < count; ++i)
+            iat[i] = ntdll_native_entry(ntdll, iat[i]);
+        NtProtectVirtualMemory(NtCurrentProcess(), &address, &length, old, &old);
     }
-    return native;
 }
 
 static int name_is_nt_syscall(const char* name)
@@ -174,8 +195,8 @@ NTSTATUS Box64EC_InitSyscalls(void)
         Box64EC_WineSyscallDispatcher = NULL;
     }
 
-    Box64EC_KiUserExceptionDispatcher =
-        resolve_ki_user_exception_dispatcher(ntdll, (uintptr_t)ntdll);
+    bind_ntdll_imports(ntdll);
+    Box64EC_KiUserExceptionDispatcher = resolve_ki_user_exception_dispatcher(ntdll);
     printf_log(LOG_DEBUG, "box64ec: KiUserExceptionDispatcher=%p\n",
                (void*)Box64EC_KiUserExceptionDispatcher);
 
