@@ -2057,12 +2057,21 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             INST_NAME("MOVD Gx, Ed");
             nextop = F8;
             GETGX_empty(v0);
-            GETED(0);
-            if(rex.w) {
-                FMOVDx(v0, ed);
+            if (MODREG || dyn->insts[ninst].use_lrcpc) {
+                GETED(0);
+                if (rex.w) {
+                    FMOVDx(v0, ed);
+                } else {
+                    FMOVSw(v0, ed);
+                }
             } else {
-                VEORQ(v0, v0, v0); // RAZ vector
-                VMOVQSfrom(v0, 0, ed);
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff << (2 + rex.w), (1 << (2 + rex.w)) - 1, rex, NULL, 0, 0);
+                if (rex.w) {
+                    VLD64(v0, ed, fixedaddress);
+                } else {
+                    VLD32(v0, ed, fixedaddress);
+                }
             }
             break;
         case 0x6F:
