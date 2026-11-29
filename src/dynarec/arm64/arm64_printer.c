@@ -1250,6 +1250,13 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
         return buff;
     }
 
+    if(isMask(opcode, "011011101f0mmmmm111001nnnnnddddd", &a)) {
+        char element = sf?'D':'S';
+        int lanes = sf?2:4;
+        snprintf(buff, sizeof(buff), "FCADD V%d.%d%c, V%d.%d%c, V%d.%d%c, #90", Rd, lanes, element, Rn, lanes, element, Rm, lanes, element);
+        return buff;
+    }
+
     // FSUB
     if(isMask(opcode, "0Q0011101f1mmmmm110101nnnnnddddd", &a)) {
         char s = a.Q?'V':'D';

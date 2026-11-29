@@ -242,6 +242,10 @@ int DetectHostCpuFeatures(void)
         if(hwcap&HWCAP_FLAGM)
             cpuext.flagm = 1;
         #endif
+        #ifdef HWCAP_FCMA
+        if(hwcap&HWCAP_FCMA)
+            cpuext.fcma = 1;
+        #endif
         #ifdef HWCAP_LRCPC
         if(hwcap&HWCAP_LRCPC)
             cpuext.lrcpc = 1;
@@ -282,6 +286,7 @@ int DetectHostCpuFeatures(void)
                 if (!strcasecmp(p, "sha2")) cpuext.sha2 = 0;
                 if (!strcasecmp(p, "uscat")) cpuext.uscat = 0;
                 if (!strcasecmp(p, "flagm")) cpuext.flagm = 0;
+                if (!strcasecmp(p, "fcma")) cpuext.fcma = 0;
                 if (!strcasecmp(p, "lrcpc")) cpuext.lrcpc = 0;
                 if (!strcasecmp(p, "lrcpc2")) cpuext.lrcpc2 = 0;
                 if (!strcasecmp(p, "flagm2")) cpuext.flagm2 = 0;

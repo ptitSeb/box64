@@ -3234,6 +3234,11 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGX(q0, 1);
             GETEX(q1, 0, 0);
             v0 = fpu_get_scratch(dyn, ninst);
+            if (cpuext.fcma && BOX64ENV(dynarec_fastnan)) {
+                VEXTQ_8(v0, q1, q1, 8);
+                VFCADD90QD(q0, q0, v0);
+                break;
+            }
             if (!BOX64ENV(dynarec_fastnan)) {
                 v1 = fpu_get_scratch(dyn, ninst);
                 v2 = fpu_get_scratch(dyn, ninst);

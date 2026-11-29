@@ -36,6 +36,8 @@ void PrintHostCpuFeatures(void)
         printf_log_prefix(0, LOG_INFO, " RNDR");
     if(cpuext.lrcpc3)
         printf_log_prefix(0, LOG_INFO, " LRCPC3");
+    if(cpuext.fcma)
+        printf_log_prefix(0, LOG_INFO, " FCMA");
     printf_log_prefix(0, LOG_INFO, "\n");
 #elif defined(LA64)
     printf_log(LOG_INFO, "Dynarec for LoongArch with extension LSX");
