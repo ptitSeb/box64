@@ -1362,6 +1362,7 @@
 #define emit_aes_mixcolumns_neon STEPNAME(emit_aes_mixcolumns_neon)
 #define emit_aes_round STEPNAME(emit_aes_round)
 #define emit_aes_keygenassist STEPNAME(emit_aes_keygenassist)
+#define emit_crc32c_fallback STEPNAME(emit_crc32c_fallback)
 
 #define x87_do_push         STEPNAME(x87_do_push)
 #define x87_do_push_empty   STEPNAME(x87_do_push_empty)
@@ -1544,6 +1545,7 @@ void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int rig
 void emit_aes_mixcolumns_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, int inverse, const int scratch[4]);
 void emit_aes_round(dynarec_arm_t* dyn, int ninst, int dest, int state, int key, int inverse, int final_round, const int scratch[7]);
 void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uint8_t round_constant);
+void emit_crc32c_fallback(dynarec_arm_t* dyn, int ninst, int dest, int src, int bytes);
 
 // x87 helper
 // cache of the local stack counter, to avoid update at every call, return old internal stack counter

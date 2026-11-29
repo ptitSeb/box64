@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "dynarec_arm64_consts.h"
+#include "dynarec/dynarec_crc32c_table.h"
 #include "debug.h"
 #include "box64context.h"
 #include "box64cpu.h"
@@ -35,6 +36,7 @@ static const double subaddpd[2] = {1., -1.};
 static const uint32_t movmskps_shift[4] = {0, 1, 2, 3};
 static const uint8_t aeskeygen_shuffle[16] __attribute__((aligned(16))) = {4, 1, 14, 11, 1, 14, 11, 4, 12, 9, 6, 3, 9, 6, 3, 12};
 static const uint8_t aeskeygen_neon_shuffle[16] = {4, 5, 6, 7, 5, 6, 7, 4, 12, 13, 14, 15, 13, 14, 15, 12};
+static const uint64_t crc32c_pmull[2] __attribute__((aligned(16))) = {0x4869ec38dea713f1ULL, 0x105ec76f1ULL};
 
 #ifndef HAVE_TRACE
 void PrintTrace() {}
@@ -151,6 +153,8 @@ uintptr_t getConst(arm64_consts_t which)
         case const_aes_subbytes: return (uintptr_t)subbytes;
         case const_aes_invsubbytes: return (uintptr_t)invsubbytes;
         case const_aeskeygen_neon_shuffle: return (uintptr_t)aeskeygen_neon_shuffle;
+        case const_crc32c_byte_table: return (uintptr_t)crc32c_byte_table;
+        case const_crc32c_pmull: return (uintptr_t)crc32c_pmull;
 
         case const_last: dynarec_log(LOG_NONE, "Warning, const last used\n");
             return 0;
