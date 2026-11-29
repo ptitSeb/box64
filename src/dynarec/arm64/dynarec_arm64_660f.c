@@ -1646,27 +1646,31 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     }
                     break;
 
-                case 0x40:
+                case 0x40: {
                     INST_NAME("DPPS Gx, Ex, Ib");
                     nextop = F8;
                     GETGX(q0, 1);
                     GETEX(q1, 0, 1);
                     u8 = F8;
-                    v0 = fpu_get_scratch(dyn, ninst);
-                    VFMULQS(v0, q0, q1);
+                    VFMULQS(q0, q0, q1);
                     // mask some (considering masking is rare)
                     for(int i=0; i<4; ++i)
                         if(!(u8&(1<<(4+i)))) {
-                            VMOVQSfrom(v0, i, xZR);
-                        }
-                    VFADDPQS(v0, v0, v0);
-                    FADDPS(v0, v0);
-                    VDUPQ_32(q0, v0, 0);
-                    for(int i=0; i<4; ++i)
-                        if(!(u8&(1<<i))) {
                             VMOVQSfrom(q0, i, xZR);
                         }
+                    VFADDPQS(q0, q0, q0);
+                    unsigned output_mask = u8 & 0x0f;
+                    if (output_mask & (output_mask - 1)) {
+                        VFADDPQS(q0, q0, q0);
+                        for (int lane = 0; lane < 4; ++lane)
+                            if (!(output_mask & (1 << lane))) VMOVQSfrom(q0, lane, xZR);
+                    } else {
+                        FADDPS(q0, q0);
+                        if (!output_mask) VEORQ(q0, q0, q0);
+                        else if (output_mask != 1) VEXTQ_8(q0, q0, q0, 16 - 4 * __builtin_ctz(output_mask));
+                    }
                     break;
+                }
 
                 case 0x41:
                     INST_NAME("DPPD Gx, Ex, Ib");
@@ -1674,19 +1678,18 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETGX(q0, 1);
                     GETEX(q1, 0, 1);
                     u8 = F8;
-                    v0 = fpu_get_scratch(dyn, ninst);
-                    VFMULQD(v0, q0, q1);
-                    // mask some, duplicate all, mask some
+                    VFMULQD(q0, q0, q1);
                     for(int i=0; i<2; ++i)
                         if(!(u8&(1<<(4+i)))) {
-                            VMOVQDfrom(v0, i, xZR);
-                        }
-                    FADDPD(v0, v0);
-                    VDUPQ_64(q0, v0, 0);
-                    for(int i=0; i<2; ++i)
-                        if(!(u8&(1<<i))) {
                             VMOVQDfrom(q0, i, xZR);
                         }
+                    if ((u8 & 3) == 3) {
+                        VFADDPQD(q0, q0, q0);
+                    } else {
+                        FADDPD(q0, q0);
+                        if (!(u8 & 3)) VEORQ(q0, q0, q0);
+                        else if ((u8 & 3) == 2) VEXTQ_8(q0, q0, q0, 8);
+                    }
                     break;
 
                 case 0x44:
