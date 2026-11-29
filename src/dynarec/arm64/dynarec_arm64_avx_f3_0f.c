@@ -331,13 +331,12 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5A:
             INST_NAME("VCVTSS2SD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSS(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             FCVT_D_S(d1, v1);
-            VMOVeD(v0, 0, d1, 0);
-            if(v0!=v2)
-                VMOVeD(v0, 1, v2, 1);
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x5B:

@@ -208,9 +208,9 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x51:
             INST_NAME("VSQRTSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q0 = fpu_get_scratch(dyn, ninst);
                 q1 = fpu_get_scratch(dyn, ninst);
@@ -224,19 +224,17 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 SHL_64(q1, q1, 63);   // only keep the sign bit
                 VORR(d1, d1, q1);      // NAN -> -NAN
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
 
         case 0x58:
             INST_NAME("VADDSD Gx, Vx, Ex");
             nextop = F8;
-            q2 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            q2 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q0 = fpu_get_scratch(dyn, ninst);
@@ -256,18 +254,16 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             } else {
                 FADDD(q2, v1, v2);  // the high part of the vector is erased...
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, q2, 0);
+            if (v0 == v2) VMOVeD(v0, 0, q2, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x59:
             INST_NAME("VMULSD Gx, Vx, Ex");
             nextop = F8;
-            q2 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            q2 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q0 = fpu_get_scratch(dyn, ninst);
@@ -287,10 +283,8 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             } else {
                 FMULD(q2, v1, v2);  // the high part of the vector is erased...
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, q2, 0);
+            if (v0 == v2) VMOVeD(v0, 0, q2, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x5A:
@@ -347,16 +341,14 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5D:
             INST_NAME("VMINSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             // VMINSD: if any input is NaN, or Ex[0]<Gx[0], copy Ex[0] -> Gx[0]
             FCMPD(v2, v1);
             FCSELD(d1, v1, v2, cCS);    //CS: NAN or == or Vx > Ex
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);   // to not erase uper part
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x5E:
@@ -393,15 +385,13 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5F:
             INST_NAME("VMAXSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             FCMPD(v1, v2);
             FCSELD(d1, v1, v2, cCS);    //CS: NAN or == or Ex > Vx
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);   // to not erase uper part
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
 
