@@ -1472,7 +1472,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 if(rex.w) {
                     FMOVDx(v0, ed);
                 } else {
-                    VEOR(v0, v0, v0);
                     FMOVSw(v0, ed);
                 }
             } else {
