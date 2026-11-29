@@ -38,7 +38,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
     int q0, q1, q2;
     int d0, d1, d2;
     int s0;
-    uint64_t tmp64u, u64;
+    uint64_t tmp64u;
     int64_t j64;
     int64_t fixedaddress;
     int unscaled;
@@ -409,31 +409,32 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             INST_NAME("VPSHUFLW Gx, Ex, Ib");
             nextop = F8;
             d0 = fpu_get_scratch(dyn, ninst);
-            for(int l=0; l<1+vex.l; ++l) {
-                if(!l) { GETEX_Y(v1, 0, 1); GETGX(v0, 1); u8 = F8; } else { GETGY(v0, 1, MODREG?((nextop&7)+(rex.b<<3)):-1, -1, -1); GETEY(v1); }
-                if(u8==0b00000000 || u8==0b01010101 || u8==0b10101010 || u8==0b11111111) {
-                    if(v0==v1) {
-                        VMOVQ(d0, v1);
+            for (int l = 0; l < 1 + vex.l; ++l) {
+                if (!l) { GETGX_empty_EX(v0, v1, 1); u8 = F8; } else { GETGY_empty_EY(v0, v1); }
+                if (u8 == 0xe4) {
+                    if (v0 != v1)
+                        VMOVQ(v0, v1);
+                } else if (u8 == 0x00 || u8 == 0x55 || u8 == 0xaa || u8 == 0xff) {
+                    if (v0 == v1) {
+                        VDUP_16(d0, v1, u8 & 3);
+                        VMOVeD(v0, 0, d0, 0);
+                    } else {
+                        VDUP_16(v0, v1, u8 & 3);
+                        VMOVeD(v0, 1, v1, 1);
                     }
-                    VDUP_16(v0, v1, u8&3);
-                    if(v0==v1)
-                        v1 = d0;
                 } else {
-                    // only low part need to be suffled. VTBL only handle 8bits value, so the 16bits suffles need to be changed in 8bits
-                    if(!l) {
-                        u64 = 0;
-                        for (int i=0; i<4; ++i) {
-                            u64 |= ((uint64_t)((u8>>(i*2))&3)*2+0)<<(i*16+0);
-                            u64 |= ((uint64_t)((u8>>(i*2))&3)*2+1)<<(i*16+8);
+                    if (!l) {
+                        uint64_t mask_low = 0;
+                        for (int lane = 0; lane < 4; ++lane) {
+                            uint64_t source_byte = ((u8 >> (lane * 2)) & 3) * 2;
+                            mask_low |= (source_byte | ((source_byte + 1) << 8)) << (lane * 16);
                         }
-                        MOV64x(x2, u64);
+                        TABLE64_(x2, mask_low);
+                        FMOVDx(d0, x2);
+                        TABLE64_(x2, UINT64_C(0x0f0e0d0c0b0a0908));
+                        VMOVQDfrom(d0, 1, x2);
                     }
-                    VMOVQDfrom(d0, 0, x2);
-                    VTBL1_8(d0, v1, d0);
-                    VMOVeD(v0, 0, d0, 0);
-                }
-                if(v0!=v1) {
-                    VMOVeD(v0, 1, v1, 1);
+                    VTBLQ1_8(v0, v1, d0);
                 }
             }
             if(!vex.l) YMM0(gd);
