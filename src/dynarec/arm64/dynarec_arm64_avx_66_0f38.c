@@ -1019,18 +1019,14 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             GETGX_empty(v0);
             q0 = fpu_get_scratch(dyn, ninst);
             q1 = fpu_get_scratch(dyn, ninst);
-            // get the min value
-            UMINVQ_16(q0, v1);  //q0.uw[0] = min value
-            VDUPQ_16(q1, q0, 0);    // vector of min value
-            VCMEQQ_16(q1, q1, v1);  // bit field of the element that are the min value
-            UQXTN_8(q1, q1);       // same bit field, but on 8bits elements only, easier to handle
-            VMOVQDto(x1, q1, 0);    // grab the bit field as a 64bits value
-            VEORQ(v0, v0, v0);      // RAZ everything
-            RBITx(x1, x1);          // reverse, we want trailling zero but can only count leading ones
-            CLZx(x1, x1);
-            VMOVeH(v0, 0, q0, 0);   // set up min
-            LSRw(x1, x1, 3);        // divide by 8, that's our index...
-            VMOVQHfrom(v0, 1, x1);
+            TABLE64_(x1, 0x0706050403020100UL);
+            FMOVDx(q1, x1);
+            UXTL_8(q1, q1);
+            VZIP1Q_16(q0, q1, v1);
+            VZIP2Q_16(q1, q1, v1);
+            UMINQ_32(q0, q0, q1);
+            UMINVQ_32(q0, q0);
+            VREV32Q_16(v0, q0);
             YMM0(gd);
             break;
 
