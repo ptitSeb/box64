@@ -3222,6 +3222,92 @@ void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int rig
     VEORQ(dest, partial, shifted);
 }
 
+void emit_x87_round_value(dynarec_arm_t* dyn, int ninst, int dest, int src, int single)
+{
+    LDRH_U12(x5, xEmu, offsetof(x64emu_t, cw));
+    UBFXw(x5, x5, 10, 2);
+    CBNZw(x5, 3 * 4);
+    if (single) FRINTRRS(dest, src, 0);
+    else FRINTRRD(dest, src, 0);
+    B(GETMARKF - dyn->native_size);
+    TBNZ(x5, 0, 3 * 4);
+    if (single) FRINTRRS(dest, src, 1);
+    else FRINTRRD(dest, src, 1);
+    B(GETMARKF - dyn->native_size);
+    TBNZ(x5, 1, 3 * 4);
+    if (single) FRINTRRS(dest, src, 2);
+    else FRINTRRD(dest, src, 2);
+    B(GETMARKF - dyn->native_size);
+    if (single) FRINTZS(dest, src);
+    else FRINTZD(dest, src);
+    MARKF;
+}
+
+int emit_x87_integer_store_value(dynarec_arm_t* dyn, int ninst, int src, int bits, int single, int truncate)
+{
+    const int result = fpu_get_scratch(dyn, ninst);
+    if (cpuext.frintts && bits == 64) {
+        if (truncate) {
+            FRINT64ZD(result, src);
+        } else if (BOX64ENV(sse_flushto0)) {
+            FRINT64XD(result, src);
+        } else {
+            emit_x87_round_value(dyn, ninst, result, src, single);
+            FRINT64ZD(result, result);
+        }
+        VFCVTZSd(result, result);
+        return result;
+    }
+
+    if (BOX64ENV(sse_flushto0)) {
+        MRS_fpsr(x5);
+        BFCw(x5, FPSR_IOC, 1);
+        if (bits != 64) {
+            BFCw(x5, FPSR_QC, 1);
+        }
+        MSR_fpsr(x5);
+    }
+    if (!truncate) {
+        if (BOX64ENV(sse_flushto0)) {
+            if (single) FRINTXS(result, src);
+            else FRINTXD(result, src);
+        } else {
+            emit_x87_round_value(dyn, ninst, result, src, single);
+        }
+        src = result;
+    } else if (bits != 16) {
+        FRINTZD(result, src);
+        src = result;
+    }
+
+    const int below_limit = fpu_get_scratch(dyn, ninst);
+    const int indefinite = fpu_get_scratch(dyn, ninst);
+    if (single) {
+        MOVIQ_32_lsl(below_limit, 0x47, 3);
+        FCMGTS(below_limit, below_limit, src);
+        VFCVTZSs(result, src);
+    } else {
+        MOV64x(x5, (uint64_t)(1023 + bits - 1) << 52);
+        FMOVDx(below_limit, x5);
+        FCMGTD(below_limit, below_limit, src);
+        VFCVTZSd(result, src);
+        if (bits != 64) {
+            SQXTN_S_D(result, result);
+        }
+    }
+    if (bits == 16) {
+        SQXTN_H_S(result, result);
+        MOVIQ_16(indefinite, 0x80, 1);
+    } else if (bits == 32) {
+        MOVIQ_32_lsl(indefinite, 0x80, 3);
+    } else {
+        MOV64x(x5, 0x8000000000000000ULL);
+        FMOVDx(indefinite, x5);
+    }
+    VBIFQ(result, indefinite, below_limit);
+    return result;
+}
+
 void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate)
 {
     int strict = !BOX64ENV(dynarec_fastround);
