@@ -10,6 +10,7 @@
 #include "x64emu.h"
 #include "emu/x64emu_private.h"
 #include "emu/x64run_private.h"
+#include "emu/x87emu_private.h"
 #include "dynarec/dynablock_private.h"
 #include "dynarec_la64_arch.h"
 #include "dynarec_la64_functions.h"
@@ -255,7 +256,18 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
     if (arch->rsp && !arch->host_call) emu->regs[_SP].q[0] += arch->rsp;
     if (arch->x87delta) {
         emu->fpu_stack += arch->x87delta;
+        if (emu->fpu_stack < 0) emu->fpu_stack = 0;
+        if (emu->fpu_stack > 8) emu->fpu_stack = 8;
         emu->top = (emu->top - arch->x87delta) & 7;
+        if (arch->x87delta > 0) {
+            emu->fpu_tags = (uint16_t)((emu->fpu_tags << (2 * arch->x87delta)) & TAGS_EMPTY);
+        } else {
+            int s = 2 * (-arch->x87delta);
+            if (s >= 16)
+                emu->fpu_tags = TAGS_EMPTY;
+            else
+                emu->fpu_tags = (uint16_t)((emu->fpu_tags >> s) | (TAGS_EMPTY << (16 - s)));
+        }
     }
     if (arch->vec && !arch->host_call) {
         struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
@@ -331,6 +343,7 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                         emu->x87[(emu->top + i) & 7].d = *(int64_t*)&raw;
                         break;
                 }
+                emu->fpu_tags &= ~(uint16_t)(0b11 << (i * 2));
             }
             uint8_t mmx = arch->mmx;
             while (mmx) {
