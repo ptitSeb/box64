@@ -5119,7 +5119,17 @@ EXPORT int my_semctl(int semid, int semnum, int cmd, union semun b)
 }
 
 EXPORT int64_t userdata_sign = 0x1234598765ABCEF0;
-EXPORT uint32_t userdata[1024];
+EXPORT union {
+    uint32_t bulk[1024];
+    my_x64_user_t private;
+} userdata = {0};
+my_x64_user_t* my_private_x64 = &userdata.private;
+/*
+    The current Hardware Breakpoint implementation is really limited.
+    1. The structure is global instead of being per-thread
+    2. Only execution breakpoint are handled
+    3. If a breakpoint is set while dynablock are already generated there, it will never trigger
+*/
 
 int isProcessBox64(pid_t pid)
 {
@@ -5133,13 +5143,13 @@ EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_
     if(request == PTRACE_POKEUSER) {
         if(isProcessBox64(pid)  && (uintptr_t)addr < sizeof(my_x64_user_t)) {
         //printf_log_prefix(2, LOG_INFO, "Using ptrace POKE at %p for 0x%x (userdata 0x%x)\n", addr, pid, data);
-            long ret = ptrace(PTRACE_POKEDATA, pid, addr+(uintptr_t)userdata, data);
+            long ret = ptrace(PTRACE_POKEDATA, pid, addr+(uintptr_t)userdata.bulk, data);
             return ret;
         }
         //printf_log_prefix(2, LOG_INFO, "Using ptrace POKE at %p for 0x%x (faked 0x%x)\n", addr, pid, data);
         // fallback to a generic local faking
         if((uintptr_t)addr < sizeof(userdata)) {
-            *(uintptr_t*)(addr+(uintptr_t)userdata) = (uintptr_t)data;
+            *(uintptr_t*)(addr+(uintptr_t)userdata.bulk) = (uintptr_t)data;
         // lets just ignore this for now!
             errno = 0;
             return 0;
@@ -5149,17 +5159,9 @@ EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_
     }
     if(request == PTRACE_PEEKUSER) {
         if(isProcessBox64(pid)  && (uintptr_t)addr < sizeof(my_x64_user_t)) {
-            long ret = ptrace(PTRACE_PEEKDATA, pid, addr+(uintptr_t)userdata, data);
+            long ret = ptrace(PTRACE_PEEKDATA, pid, addr+(uintptr_t)userdata.bulk, data);
             if((uintptr_t)addr==offsetof(my_x64_user_t, u_debugreg[6])) {
-                // clean up DR6...
-                ret |= 0b111111110000ULL;
-                ret &= 0xffffefffULL;
-                ret |= 0xffff0000ULL;
-            }
-            if((uintptr_t)addr==offsetof(my_x64_user_t, u_debugreg[7])) {
-                // clean up DR7...
-                ret |= 1ULL<<10;
-                ret &= (0xffff3fffLL);
+                ret |= 0xffff1ff0ULL;   // Dr6 reserved bits
             }
             //printf_log_prefix(2, LOG_INFO, "Using ptrace PEEK at %p for 0x%x (userdata) => 0x%x\n", addr, pid, ret);
             return ret;
@@ -5168,7 +5170,7 @@ EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_
         if((uintptr_t)addr < sizeof(userdata)) {
             errno = 0;
             //printf_log_prefix(2, LOG_INFO, "Using ptrace PEEK at %p for 0x%x (faked) => 0x%x\n", addr, pid, *(uintptr_t*)(addr+(uintptr_t)userdata));
-            return *(uintptr_t*)(addr+(uintptr_t)userdata);
+            return *(uintptr_t*)(addr+(uintptr_t)userdata.bulk);
         }
         //printf_log_prefix(2, LOG_INFO, "Using ptrace PEEK at %p for 0x%x (error) => -1)\n", addr, pid);
         errno = EINVAL;

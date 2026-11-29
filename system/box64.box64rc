@@ -1381,6 +1381,15 @@ BOX64_DYNAREC_BIGBLOCK=0
 BOX64_DYNAREC_SAFEFLAGS=2
 BOX64_DYNAREC_BIGBLOCK=1
 
+[YesterdayOrigins.exe]
+BOX64_DYNAREC_SAFEFLAGS=2
+BOX64_MAXCPU=8
+
+[dbdata.exe]
+# Protection helper for YesterdayOrigin
+BOX64_DYNAREC_SAFEFLAGS=2
+BOX64_MAXCPU=8  #need to be in sync with the main exe it protects
+
 # Call of Duty 4 Modern Warfare
 [iw3sp.exe]
 BOX64_DYNAREC_SAFEFLAGS=2

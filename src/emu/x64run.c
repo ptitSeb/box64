@@ -22,6 +22,9 @@
 #include "alternate.h"
 #include "emit_signals.h"
 #include "mysignal.h"
+#ifndef WIN32
+#include "hbreak.h"
+#endif
 #if defined(BOX64EC) && !defined(TEST_INTERPRETER)
 #include "box64ec.h"
 #endif
@@ -108,10 +111,22 @@ x64emurun:
                 emu->flags.no_tf = 0;
             else {
                 R_RIP = addr;
+                #ifndef WIN32
+                markSingleStep();
+                #endif
                 EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
                 if(emu->quit) goto fini;
+                addr = R_RIP;
             }
+        } 
+        #ifndef WIN32
+        if(isAddressHB_EXE(addr)) {
+            R_RIP = addr;
+            EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
+            if(emu->quit) goto fini;
+            addr = R_RIP;
         }
+        #endif
 #endif
 
         opcode = F8;
@@ -2502,6 +2517,9 @@ fini:
     // check the TRACE flag before going to out, in case it's a step by step scenario
     if(!emu->quit && !emu->fork && ACCESS_FLAG(F_TF)) {
         R_RIP = addr;
+        #ifndef WIN32
+        markSingleStep();
+        #endif
         EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
         if(emu->quit) goto fini;
     }

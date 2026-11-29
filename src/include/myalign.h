@@ -329,6 +329,7 @@ typedef struct my_x64_user_s
   unsigned long long int	u_debugreg [8];
 } my_x64_user_t;
 
+extern my_x64_user_t* my_private_x64; // current for this process
 
 /* FTSENT layout difference between x86_64 and other architectures:
  * - On x86_64: nlink_t is 8 bytes

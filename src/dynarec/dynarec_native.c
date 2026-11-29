@@ -26,6 +26,9 @@
 #include "dynarec_next.h"
 #include "gdbjit.h"
 #include "khash.h"
+#ifndef WIN32
+#include "hbreak.h"
+#endif
 
 KHASH_MAP_INIT_INT64(table64, uint32_t)
 KHASH_SET_INIT_INT64(nextset)
@@ -702,6 +705,13 @@ dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int is_new,
                 state = BUILD_ABORT_NULL;
                 continue;
             }
+            #ifndef WIN32
+            // check if the range of address contains a hardware breakpoint, and cancel if it's the case
+            if(isRangeHB_EXE(addr, helper.end)) {
+                state = BUILD_ABORT_NULL;
+                continue;
+            }
+            #endif
             state = BUILD_PASS1;
             //fallthru
         case BUILD_PASS1:
