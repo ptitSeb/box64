@@ -1136,6 +1136,10 @@ int convert_bitmask(uint64_t bitmask);
 #define VFSUBQD(Vd, Vn, Vm)         EMIT(FADDSUB_vector(1, 0, 1, 1, Vm, Vn, Vd))
 #define VFSUBS(Dd, Dn, Dm)          EMIT(FADDSUB_vector(0, 0, 1, 0, Dm, Dn, Dd))
 
+#define FCADD90_vector(sz, Rm, Rn, Rd) ((0b011011101<<23) | ((sz)<<22) | ((Rm)<<16) | (0b111001<<10) | ((Rn)<<5) | (Rd))
+#define VFCADD90QS(Vd, Vn, Vm)      EMIT(FCADD90_vector(0, Vm, Vn, Vd))
+#define VFCADD90QD(Vd, Vn, Vm)      EMIT(FCADD90_vector(1, Vm, Vn, Vd))
+
 #define FADDSUB_scalar(type, Rm, op, Rn, Rd)    (0b11110<<24 | (type)<<22 | 1<<21 | (Rm)<<16 | 0b001<<13 | (op)<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
 #define FADDS(Sd, Sn, Sm)           EMIT(FADDSUB_scalar(0b00, Sm, 0, Sn, Sd))
 #define FADDD(Dd, Dn, Dm)           EMIT(FADDSUB_scalar(0b01, Dm, 0, Dn, Dd))

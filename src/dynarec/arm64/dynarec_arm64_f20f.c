@@ -616,6 +616,11 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGX(v0, 1);
             GETEX(v1, 0, 0);
             q0 = fpu_get_scratch(dyn, ninst);
+            if (cpuext.fcma && BOX64ENV(dynarec_fastnan)) {
+                VREV64Q_32(q0, v1);
+                VFCADD90QS(v0, v0, q0);
+                break;
+            }
             if (!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 v2 = fpu_get_scratch(dyn, ninst);

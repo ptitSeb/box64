@@ -543,19 +543,27 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             YMM0(gd);
             break;
 
-        case 0xD0:
+        case 0xD0: {
             INST_NAME("VADDSUBPS Gx, Vx, Ex");
             nextop = F8;
+            int use_fcadd = cpuext.fcma && BOX64ENV(dynarec_fastnan);
             q0 = fpu_get_scratch(dyn, ninst);
-            d0 = fpu_get_scratch(dyn, ninst);
+            if (!use_fcadd) {
+                d0 = fpu_get_scratch(dyn, ninst);
+                TABLE64C(x2, const_4f_m1_1_m1_1);
+                VLDR128_U12(q0, x2, 0);
+            }
             if (!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q2 = fpu_get_scratch(dyn, ninst);
             }
-            TABLE64C(x2, const_4f_m1_1_m1_1);
-            VLDR128_U12(q0, x2, 0);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
+                if (use_fcadd) {
+                    VREV64Q_32(q0, v1);
+                    VFCADD90QS(v0, v2, q0);
+                    continue;
+                }
                 if (!BOX64ENV(dynarec_fastnan)) {
                     VMOVQ(q2, v2); // save src1
                     VFCMEQQS(q1, v2, v2);
@@ -583,6 +591,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
 
         case 0xE6:
             INST_NAME("VCVTPD2DQ Gx, Ex");

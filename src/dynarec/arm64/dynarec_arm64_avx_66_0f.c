@@ -1417,9 +1417,10 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             if(!vex.l) YMM0(gd);
             break;
 
-        case 0xD0:
+        case 0xD0: {
             INST_NAME("VADDSUBPD Gx, Vx, Ex");
             nextop = F8;
+            int use_fcadd = cpuext.fcma && BOX64ENV(dynarec_fastnan);
             q0 = fpu_get_scratch(dyn, ninst);
             if (!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
@@ -1427,6 +1428,11 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             }
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
+                if (use_fcadd) {
+                    VEXTQ_8(q0, v1, v1, 8);
+                    VFCADD90QD(v0, v2, q0);
+                    continue;
+                }
                 if (!BOX64ENV(dynarec_fastnan)) {
                     VMOVQ(q2, v2); // save src1
                     VFCMEQQD(q0, v2, v2);
@@ -1450,6 +1456,7 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
         case 0xD1:
             INST_NAME("VPSRLW Gx, Vx, Ex");
             nextop = F8;
