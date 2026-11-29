@@ -768,13 +768,12 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    VEORQ(v0, v0, v0);
                     if(cpuext.sha1) {
-                        v1 = fpu_get_scratch(dyn, ninst);
-                        VMOVeS(v1, 0, q0, 3);
-                        SHA1H(v1, v1);
-                        VMOVeS(v0, 3, v1, 0);
+                        VDUP_32(v0, q0, 3);
+                        SHA1H(v0, v0);
+                        VEXTQ_8(v0, v0, v0, 4);
                     } else {
+                        VEORQ(v0, v0, v0);
                         VMOVSto(x1, q0, 3);
                         RORw(x1, x1, 2);    // i.e. ROL 30
                         VMOVQSfrom(v0, 3, x1);
@@ -793,9 +792,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 case 0xCA:
                     INST_NAME("SHA1MSG2 Gx, Ex");
                     nextop = F8;
+                    GETGX(q0, 1);
+                    GETEX(q1, 0, 0);
                     if(cpuext.sha1) {
-                        GETGX(q0, 1);
-                        GETEX(q1, 0, 0);
                         VEXTQ_8(q0, q0, q0, 8);
                         VREV64Q_32(q0, q0);
                         if(MODREG) {
@@ -815,21 +814,16 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         VEXTQ_8(q0, q0, q0, 8);
                         VREV64Q_32(q0, q0);
                     } else {
-                        if(MODREG) {
-                            ed = (nextop&7)+(rex.b<<3);
-                            sse_reflect_reg(dyn, ninst, ed);
-                            ADDx_U12(x2, xEmu, offsetof(x64emu_t, xmm[ed]));
-                        } else {
-                            SMREAD();
-                            addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                            if(wback!=x2) {
-                                MOVx_REG(x2, wback);
-                            }
-                        }
-                        GETG;
-                        sse_forget_reg(dyn, ninst, gd);
-                        ADDx_U12(x1, xEmu, offsetof(x64emu_t, xmm[gd]));
-                        CALL(const_sha1msg2, -1);
+                        int words = fpu_get_scratch(dyn, ninst);
+                        int rotated = fpu_get_scratch(dyn, ninst);
+                        VEXTQ_8(words, q0, q1, 12);
+                        VEORQ(words, q0, words);
+                        VSHLQ_32(rotated, words, 1);
+                        VSRIQ_32(rotated, words, 31);
+                        VEXTQ_8(words, rotated, q1, 12);
+                        VEORQ(words, q0, words);
+                        VSHLQ_32(q0, words, 1);
+                        VSRIQ_32(q0, words, 31);
                     }
                     break;
                 case 0xCB:
@@ -838,32 +832,18 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if(cpuext.sha2) {
                         GETGX(q0, 1);
                         GETEX(q1, 0, 0);
-                        d0 = sse_get_reg(dyn, ninst, x1, 0, 0);
-                        v0 = fpu_get_scratch(dyn, ninst);
-                        d1 = fpu_get_scratch(dyn, ninst);
-                        if(MODREG) {
-                            v1 = fpu_get_scratch(dyn, ninst);
-                        } else
-                            v1 = q1;
-                        if(q0==d0) {
-                            // move away q0 as it would be overwritten else
-                            int tmp = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(tmp, d0);
-                            d0 = tmp;
-                        }
-                        VREV64Q_32(q0, q0);
-                        if(q0==q1) {
-                            VMOVQ(v1, q0);
-                        } else {
-                            VREV64Q_32(v1, q1);
-                        }
-                        VZIP1Q_64(v0, v1, q0);
-                        VZIP2Q_64(v1, v1, q0);
-                        SHA256H(v1, v0, d0);
-                        VREV64Q_32(d1, q1);
-                        VZIP2Q_64(d1, d1, q0);
-                        SHA256H2(v0, d1, d0);
-                        VZIP2Q_64(q0, v0, v1);
+                        int message = sse_get_reg(dyn, ninst, x1, 0, 0);
+                        int abcd = fpu_get_scratch(dyn, ninst);
+                        int efgh = fpu_get_scratch(dyn, ninst);
+                        int next_abcd = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VZIP1Q_64(efgh, q1, q0);
+                        VZIP2Q_64(abcd, q1, q0);
+                        VREV64Q_32(efgh, efgh);
+                        VREV64Q_32(abcd, abcd);
+                        VMOVQ(next_abcd, abcd);
+                        SHA256H(next_abcd, efgh, message);
+                        SHA256H2(efgh, abcd, message);
+                        VZIP2Q_64(q0, efgh, next_abcd);
                         VREV64Q_32(q0, q0);
                     } else {
                         if(MODREG) {
@@ -887,26 +867,24 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 case 0xCC:
                     INST_NAME("SHA256MSG1 Gx, Ex");
                     nextop = F8;
+                    GETGX(q0, 1);
+                    GETEX(q1, 0, 0);
                     if(cpuext.sha2) {
-                        GETGX(q0, 1);
-                        GETEX(q1, 0, 0);
                         SHA256SU0(q0, q1);
                     } else {
-                        if(MODREG) {
-                            ed = (nextop&7)+(rex.b<<3);
-                            sse_reflect_reg(dyn, ninst, ed);
-                            ADDx_U12(x2, xEmu, offsetof(x64emu_t, xmm[ed]));
-                        } else {
-                            SMREAD();
-                            addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                            if(wback!=x2) {
-                                MOVx_REG(x2, wback);
-                            }
-                        }
-                        GETG;
-                        sse_forget_reg(dyn, ninst, gd);
-                        ADDx_U12(x1, xEmu, offsetof(x64emu_t, xmm[gd]));
-                        CALL(const_sha256msg1, -1);
+                        int words = fpu_get_scratch(dyn, ninst);
+                        int rotated7 = fpu_get_scratch(dyn, ninst);
+                        int rotated18 = fpu_get_scratch(dyn, ninst);
+                        int shifted = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VEXTQ_8(words, q0, q1, 4);
+                        VSHLQ_32(rotated7, words, 25);
+                        VSRIQ_32(rotated7, words, 7);
+                        VSHLQ_32(rotated18, words, 14);
+                        VSRIQ_32(rotated18, words, 18);
+                        VSHRQ_32(shifted, words, 3);
+                        VEORQ(rotated7, rotated7, rotated18);
+                        VEORQ(rotated7, rotated7, shifted);
+                        VADDQ_32(q0, q0, rotated7);
                     }
                     break;
                 case 0xCD:
@@ -915,16 +893,11 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if(cpuext.sha2) {
                         GETGX(q0, 1);
                         GETEX(q1, 0, 0);
-                        v0 = fpu_get_scratch(dyn, ninst);
-                        v1 = fpu_get_scratch(dyn, ninst);
-                        d0 = fpu_get_scratch(dyn, ninst);
-                        VEORQ(v1, v1, v1);
-                        VMOVQ(v0, q0);
-                        SHA256SU1(v0, v1, q1);  // low v0 are ok and also need to be feed again SHA256SU1 to get the high part
-                        VTRNQ1_64(d0, v0, v0);  // duplicate low to hi
-                        VEXTQ_8(q0, q0, q0, 8); // invert low/high now
-                        SHA256SU1(q0, v1, d0);  // low is destination high
-                        VEXTQ_8(q0, d0, q0, 8);
+                        int zero = fpu_get_scratch(dyn, ninst);
+                        int schedule = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VEORQ(zero, zero, zero);
+                        VZIP2Q_64(schedule, zero, q1);
+                        SHA256SU1(q0, zero, schedule);
                     } else {
                         if(MODREG) {
                             ed = (nextop&7)+(rex.b<<3);
