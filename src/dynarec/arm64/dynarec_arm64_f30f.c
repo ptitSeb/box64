@@ -781,14 +781,19 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(v0, 1);
             GETEXSS(v1, 0, 1);
-            u8 = F8;
+            u8 = F8 & 7;
+            if (u8 == 0 || u8 == 4) {
+                q0 = fpu_get_scratch(dyn, ninst);
+                FCMEQS(q0, v0, v1);
+                if (u8 == 4) VMVNQ(q0, q0);
+                VMOVeS(v0, 0, q0, 0);
+                break;
+            }
             FCMPS(v0, v1);
-            switch(u8&7) {
-                case 0: CSETMw(x2, cEQ); break;   // Equal
+            switch(u8) {
                 case 1: CSETMw(x2, cCC); break;   // Less than
                 case 2: CSETMw(x2, cLS); break;   // Less or equal
                 case 3: CSETMw(x2, cVS); break;   // NaN
-                case 4: CSETMw(x2, cNE); break;   // Not Equal or unordered
                 case 5: CSETMw(x2, cCS); break;   // Greater or equal or unordered
                 case 6: CSETMw(x2, cHI); break;   // Greater or unordered, test inverted, N!=V so unordered or less than (inverted)
                 case 7: CSETMw(x2, cVC); break;   // not NaN
