@@ -2513,51 +2513,84 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             SMWRITE();
             break;
         case 0xAC:
+        case 0xAD: {
+            const int element_shift = opcode == 0xAC ? 0 : 2 + rex.w;
+            const int stride = 1 << element_shift;
             if(rex.rep) {
-                INST_NAME("REP LODSB");
+                if (element_shift) { INST_NAME("REP LODSD"); }
+                else { INST_NAME("REP LODSB"); }
             } else {
-                INST_NAME("LODSB");
+                if (element_shift) { INST_NAME("LODSD"); }
+                else { INST_NAME("LODSB"); }
             }
             NOLRCPC();
-            GETDIR(x1, 1);
             SMREAD();
             if(rex.rep) {
                 CBZx_NEXT(xRCX);
-                MARK;
+                if (!rex.is67 && !rex.is32bits && !rex.seg) {
+                    const int count_shift = 4 - element_shift;
+                    const int bytes = fpu_get_scratch(dyn, ninst);
+                    LSRx(x3, xRCX, count_shift);
+                    CBZx_MARK(x3);
+                    TBNZ(xFlags, F_DF, GETMARK - dyn->native_size);
+                    NEGw_REG(x4, xRSI);
+                    ANDw_mask(x4, x4, 0, 3);
+                    CBZw_MARKSEG(x4);
+                    if (element_shift) {
+                        ANDw_mask(x2, x4, 0, element_shift - 1);
+                        CBNZw_MARK(x2);
+                        LSRw(x4, x4, element_shift);
+                    }
+                    SUBx_REG(x3, xRCX, x4);
+                    LSRx(x3, x3, count_shift);
+                    CBZx_MARK(x3);
+                    MARKLOCK;
+                    if (element_shift) {
+                        LDRxw_S9_postindex(xRAX, xRSI, stride);
+                    } else {
+                        LDRB_S9_postindex(x2, xRSI, 1);
+                        BFIx(xRAX, x2, 0, 8);
+                    }
+                    SUBx_U12(xRCX, xRCX, 1);
+                    SUBw_U12(x4, x4, 1);
+                    CBNZw_MARKLOCK(x4);
+                    MARKSEG;
+                    MARK3;
+                    VLDR128_S9_postindex(bytes, xRSI, 16);
+                    if (element_shift) {
+                        if (rex.w) VMOVQDto(xRAX, bytes, 1);
+                        else VMOVSto(xRAX, bytes, 3);
+                    } else {
+                        VMOVBto(x2, bytes, 15);
+                        BFIx(xRAX, x2, 0, 8);
+                    }
+                    SUBx_U12(xRCX, xRCX, 1 << count_shift);
+                    SUBx_U12(x3, x3, 1);
+                    CBNZx_MARK3(x3);
+                    CBZx_NEXT(xRCX);
+                }
             }
+            MARK;
+            SBFXx(x1, xFlags, F_DF, 1);
+            ORRx_mask(x1, x1, 1, 0, 0);
+            if (element_shift) LSLx(x1, x1, element_shift);
+            MARK2;
             if(rex.is67 && !rex.is32bits) {
                 MOVw_REG(xRSI, xRSI);
             }
-            LDRB_U12(x2, xRSI, 0);
-            ADDy_REG(xRSI, xRSI, x1);
-            if(rex.rep) {
-                SUBx_U12(xRCX, xRCX, 1);
-                CBNZx_MARK(xRCX);
-            }
-            BFIx(xRAX, x2, 0, 8);
-            break;
-        case 0xAD:
-            if(rex.rep) {
-                INST_NAME("REP LODSD");
+            if (element_shift) {
+                LDRxw_U12(xRAX, xRSI, 0);
             } else {
-                INST_NAME("LODSD");
+                LDRB_U12(x2, xRSI, 0);
+                BFIx(xRAX, x2, 0, 8);
             }
-            NOLRCPC();
-            GETDIR(x1, rex.w?8:4);
-            if(rex.rep) {
-                CBZx_NEXT(xRCX);
-                MARK;
-            }
-            if(rex.is67 && !rex.is32bits) {
-                MOVw_REG(xRSI, xRSI);
-            }
-            LDRxw_U12(xRAX, xRSI, 0);
             ADDy_REG(xRSI, xRSI, x1);
             if(rex.rep) {
                 SUBx_U12(xRCX, xRCX, 1);
-                CBNZx_MARK(xRCX);
+                CBNZx_MARK2(xRCX);
             }
             break;
+        }
         case 0xAE:
             NOLRCPC();
             switch(rex.rep) {
