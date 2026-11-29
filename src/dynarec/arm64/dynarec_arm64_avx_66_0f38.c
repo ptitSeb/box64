@@ -654,106 +654,14 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             if(!vex.l) YMM0(gd);
             break;
-        case 0x2C:
-            INST_NAME("VMASKMOVPS Gx, Vx, Ex");
-            nextop = F8;
-            GETVX(v2, 0);
-            GETGX_empty(v0);
-            q0 = fpu_get_scratch(dyn, ninst);
-            VSHRQ_32(q0, v2, 31);   // move sign bit to lower
-            SQXTN_16(q0, q0);   // reduce to 16bits for easier extraction
-            VMOVQDto(x4, q0, 0);    // extract the mask as 16bits slices instead of 32bits
-            if (MODREG) {
-                DEFAULT;
-                return addr;
-            } else {
-                VEORQ(v0, v0, v0);
-                SMREAD();
-                addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                TBZ(x4, 0*16, 4+1*4);
-                VLD1_32(v0, 0, ed);
-                ADDx_U12(x3, ed, 4);
-                ed = x3;
-                TBZ(x4, 1*16, 4+1*4);
-                VLD1_32(v0, 1, ed);
-                ADDx_U12(ed, ed, 4);
-                TBZ(x4, 2*16, 4+1*4);
-                VLD1_32(v0, 2, ed);
-                ADDx_U12(ed, ed, 4);
-                TBZ(x4, 3*16, 4+1*4);
-                VLD1_32(v0, 3, ed);
-                if(vex.l)
-                    ADDx_U12(ed, ed, 4);
-            }
-            if(vex.l) {
-                v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                v0 = ymm_get_reg_empty(dyn, ninst, x1, gd, vex.v, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                VSHRQ_32(q0, v2, 31);   // move sign bit to lower
-                SQXTN_16(q0, q0);   // reduce to 16bits for easier extraction
-                VMOVQDto(x4, q0, 0);    // extract the mask as 16bits slices instead of 32bits
-                VEORQ(v0, v0, v0);
-                TBZ(x4, 0*16, 4+1*4);
-                VLD1_32(v0, 0, ed);
-                ADDx_U12(ed, ed, 4);
-                TBZ(x4, 1*16, 4+1*4);
-                VLD1_32(v0, 1, ed);
-                ADDx_U12(ed, ed, 4);
-                TBZ(x4, 2*16, 4+1*4);
-                VLD1_32(v0, 2, ed);
-                ADDx_U12(ed, ed, 4);
-                TBZ(x4, 3*16, 4+1*4);
-                VLD1_32(v0, 3, ed);
-            } else YMM0(gd);
-            break;
-        case 0x2D:
-            INST_NAME("VMASKMOVPD Gx, Vx, Ex");
-            nextop = F8;
-            GETVX(v2, 0);
-            GETGX_empty(v0);
-            q0 = fpu_get_scratch(dyn, ninst);
-            // create mask
-            VSHRQ_64(q0, v2, 63);
-            SQXTN_32(q0, q0);
-            VMOVQDto(x4, q0, 0);
-            VEORQ(v0, v0, v0);
-            if (MODREG) {
-                DEFAULT;
-                return addr;
-            } else {
-                SMREAD();
-                addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                TBZ(x4, 0*32, 4+1*4);
-                VLD1_64(v0, 0, ed);
-                ADDx_U12(x3, ed, 8);
-                ed = x3;
-                TBZ(x4, 1*32, 4+1*4);
-                VLD1_64(v0, 1, ed);
-                if(vex.l)
-                    ADDx_U12(ed, ed, 8);
-            }
-            if(vex.l) {
-                v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                v0 = ymm_get_reg_empty(dyn, ninst, x1, gd, vex.v, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                VSHRQ_64(q0, v2, 63);
-                SQXTN_32(q0, q0);
-                VMOVQDto(x4, q0, 0);
-                VEORQ(v0, v0, v0);
-                TBZ(x4, 0*32, 4+1*4);
-                VLD1_64(v0, 0, ed);
-                ADDx_U12(ed, ed, 8);
-                TBZ(x4, 1*32, 4+1*4);
-                VLD1_64(v0, 1, ed);
-            } else YMM0(gd);
-            break;
         case 0x2E:
             INST_NAME("VMASKMOVPS Ex, Vx, Gx");
             nextop = F8;
             q0 = fpu_get_scratch(dyn, ninst);
             GETVX(v2, 0);
             GETGX(v0, 0);
-            VSHRQ_32(q0, v2, 31);   // move sign bit to lower
-            SQXTN_16(q0, q0);   // reduce to 16bits for easier extraction
-            VMOVQDto(x4, q0, 0);    // extract the mask as 16bits slices instead of 32bits
+            VUZP2Q_16(q0, v2, v2);
+            FMOVxD(x4, q0);
             if(MODREG) {
                 DEFAULT;
                 return addr;
@@ -761,17 +669,17 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                 // check if mask as anything, else skip the whole read/write to avoid a SEGFAULT.
                 // TODO: let a segfault trigger and check if the mask is null instead and ignore the segfault / actually triger: needs to implement SSE reg tracking first!
-                TBZ(x4, 0*16, 4+1*4);
+                TBZ(x4, 15, 4+1*4);
                 VST1_32(v0, 0, ed);
                 ADDx_U12(x3, ed, 4);
                 ed = x3;
-                TBZ(x4, 1*16, 4+1*4);
+                TBZ(x4, 31, 4+1*4);
                 VST1_32(v0, 1, ed);
                 ADDx_U12(ed, ed, 4);
-                TBZ(x4, 2*16, 4+1*4);
+                TBZ(x4, 47, 4+1*4);
                 VST1_32(v0, 2, ed);
                 ADDx_U12(ed, ed, 4);
-                TBZ(x4, 3*16, 4+1*4);
+                TBZ(x4, 63, 4+1*4);
                 VST1_32(v0, 3, ed);
                 if(vex.l)
                     ADDx_U12(ed, ed, 4);
@@ -780,19 +688,18 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             if(vex.l && !is_avx_zero(dyn, ninst, vex.v)) {
                 v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
                 v0 = ymm_get_reg(dyn, ninst, x1, gd, 0, vex.v, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                VSHRQ_32(q0, v2, 31);   // move sign bit to lower
-                SQXTN_16(q0, q0);   // reduce to 16bits for easier extraction
-                VMOVQDto(x4, q0, 0);    // extract the mask as 16bits slices instead of 32bits
-                TBZ(x4, 0*16, 4+1*4);
+                VUZP2Q_16(q0, v2, v2);
+                FMOVxD(x4, q0);
+                TBZ(x4, 15, 4+1*4);
                 VST1_32(v0, 0, ed);
                 ADDx_U12(ed, ed, 4);
-                TBZ(x4, 1*16, 4+1*4);
+                TBZ(x4, 31, 4+1*4);
                 VST1_32(v0, 1, ed);
                 ADDx_U12(ed, ed, 4);
-                TBZ(x4, 2*16, 4+1*4);
+                TBZ(x4, 47, 4+1*4);
                 VST1_32(v0, 2, ed);
                 ADDx_U12(ed, ed, 4);
-                TBZ(x4, 3*16, 4+1*4);
+                TBZ(x4, 63, 4+1*4);
                 VST1_32(v0, 3, ed);
             } else if (vex.l) { // keep avx ymm zero tracking consistent
                 v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
@@ -806,9 +713,8 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             q0 = fpu_get_scratch(dyn, ninst);
             GETVX(v2, 0);
             GETGX(v0, 0);
-            VSHRQ_64(q0, v2, 63);
-            SQXTN_32(q0, q0);
-            VMOVQDto(x4, q0, 0);
+            VUZP2Q_32(q0, v2, v2);
+            FMOVxD(x4, q0);
             if(MODREG) {
                 DEFAULT;
                 return addr;
@@ -818,11 +724,11 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 v1 = fpu_get_scratch(dyn, ninst);
                 // check if mask as anything, else skip the whole read/write to avoid a SEGFAULT.
                 // TODO: let a segfault trigger and check if the mask is null instead and ignore the segfault / actually triger: needs to implement SSE reg tracking first!
-                TBZ(x4, 0*32, 4+1*4);
+                TBZ(x4, 31, 4+1*4);
                 VST1_64(v0, 0, ed);
                 ADDx_U12(x3, ed, 8);
                 ed = x3;
-                TBZ(x4, 1*32, 4+1*4);
+                TBZ(x4, 63, 4+1*4);
                 VST1_64(v0, 1, ed);
                 if(vex.l)
                     ADDx_U12(ed, ed, 8);
@@ -831,13 +737,12 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             if(vex.l && !is_avx_zero(dyn, ninst, vex.v)) {
                 v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
                 v0 = ymm_get_reg(dyn, ninst, x1, gd, 0, vex.v, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
-                VSHRQ_64(q0, v2, 63);
-                SQXTN_32(q0, q0);
-                VMOVQDto(x4, q0, 0);
-                TBZ(x4, 0*32, 4+1*4);
+                VUZP2Q_32(q0, v2, v2);
+                FMOVxD(x4, q0);
+                TBZ(x4, 31, 4+1*4);
                 VST1_64(v0, 0, ed);
                 ADDx_U12(ed, ed, 8);
-                TBZ(x4, 1*32, 4+1*4);
+                TBZ(x4, 63, 4+1*4);
                 VST1_64(v0, 1, ed);
             } else if (vex.l) { // keep avx ymm zero tracking consistent
                 v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, (MODREG)?((nextop&7)+(rex.b<<3)):-1, -1);
@@ -1169,9 +1074,23 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             } else  YMM0(gd);
             break;
 
-        case 0x8C:
-            INST_NAME("VPMASKMOVD/Q Gx, Vx, Ex");
+        case 0x2C:
+        case 0x2D:
+        case 0x8C: {
+            if (opcode == 0x2C) {
+                INST_NAME("VMASKMOVPS Gx, Vx, Ex");
+            } else if (opcode == 0x2D) {
+                INST_NAME("VMASKMOVPD Gx, Vx, Ex");
+            } else {
+                INST_NAME("VPMASKMOVD/Q Gx, Vx, Ex");
+            }
             nextop = F8;
+            if (MODREG && opcode != 0x8C) {
+                DEFAULT;
+                return addr;
+            }
+            const int qword = opcode == 0x2D || (opcode == 0x8C && rex.w);
+            const int mask_imms = qword ? 0 : 32;
             q0 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(MODREG) {
@@ -1180,7 +1099,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     } else {
                         GETGY_empty_VYEY(v0, v2, v1);
                     }
-                    if(rex.w)
+                    if(qword)
                         VSSHRQ_64(q0, v2, 63);
                     else
                         VSSHRQ_32(q0, v2, 31);
@@ -1188,53 +1107,61 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 } else {
                     if(!l) {
                         GETGX_empty_VX(v0, v2);
+                        SMREAD();
                         addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        v1 = fpu_get_scratch(dyn, ninst);
+                        if (opcode == 0x8C) {
+                            v1 = fpu_get_scratch(dyn, ninst);
+                        }
                     } else {
                         GETGY_empty_VY(v0, v2, 0, -1, -1);
                     }
-                    unscaled = 0;
-                    // check if mask as anything, else skip the whole read/write to avoid a SEGFAULT.
-                    // TODO: let a segfault trigger and check if the mask is null instead and ignore the segfault / actually triger: needs to implement SSE reg tracking first!
-                    VEORQ(v1, v1, v1);
-                    if(rex.w) {
-                        VSSHRQ_64(q0, v2, 63);
-                        VMOVQDto(x4, q0, 0);
-                        CBZx(x4, 4+1*4);
-                        VLD1_64(v1, 0, ed);
-                        ADDx_U12(x3, ed, 8);
-                        if(ed!=x3) ed=x3;
-                        VMOVQDto(x4, q0, 1);
-                        CBZx(x4, 4+1*4);
-                        VLD1_64(v1, 1, ed);
-                        if(!l && vex.l)
-                            ADDx_U12(ed, ed, 8);
+                    const int loaded = opcode == 0x8C ? v1 : v0;
+                    if(qword) {
+                        VUZP2Q_32(q0, v2, v2);
                     } else {
-                        VSSHRQ_32(q0, v2, 31);
-                        VMOVSto(x4, q0, 0);
-                        CBZx(x4, 4+1*4);
-                        VLD1_32(v1, 0, ed);
-                        ADDx_U12(x3, ed, 4);
-                        if(ed!=x3) ed=x3;
-                        VMOVSto(x4, q0, 1);
-                        CBZx(x4, 4+1*4);
-                        VLD1_32(v1, 1, ed);
-                        ADDx_U12(ed, ed, 4);
-                        VMOVSto(x4, q0, 2);
-                        CBZx(x4, 4+1*4);
-                        VLD1_32(v1, 2, ed);
-                        ADDx_U12(ed, ed, 4);
-                        VMOVSto(x4, q0, 3);
-                        CBZx(x4, 4+1*4);
-                        VLD1_32(v1, 3, ed);
-                        if(!l && vex.l)
-                            ADDx_U12(ed, ed, 4);
+                        VUZP2Q_16(q0, v2, v2);
                     }
-                    VMOVQ(v0, v1);
+                    FMOVxD(x4, q0);
+                    ANDx_mask(x4, x4, 0, 1, mask_imms);
+                    VEORQ(loaded, loaded, loaded);
+                    CBZx(x4, (l ? GETMARKF : GETMARK3) - dyn->native_size);
+                    EORx_mask(x5, x4, 0, 1, mask_imms);
+                    CBNZx(x5, (l ? GETMARK2 : GETMARK) - dyn->native_size);
+                    VLDR128_U12(loaded, ed, 0);
+                    B((l ? GETMARKF : GETMARK3) - dyn->native_size);
+                    if (l) { MARK2; } else { MARK; }
+                    if (qword) {
+                        TBZ(x4, 31, 4+1*4);
+                        VLD1_64(loaded, 0, ed);
+                        ADDx_U12(x2, ed, 8);
+                        TBZ(x4, 63, 4+1*4);
+                        VLD1_64(loaded, 1, x2);
+                    } else {
+                        TBZ(x4, 15, 4+1*4);
+                        VLD1_32(loaded, 0, ed);
+                        ADDx_U12(x2, ed, 4);
+                        TBZ(x4, 31, 4+1*4);
+                        VLD1_32(loaded, 1, x2);
+                        ADDx_U12(x2, x2, 4);
+                        TBZ(x4, 47, 4+1*4);
+                        VLD1_32(loaded, 2, x2);
+                        ADDx_U12(x2, x2, 4);
+                        TBZ(x4, 63, 4+1*4);
+                        VLD1_32(loaded, 3, x2);
+                    }
+                    if (l) { MARKF; } else { MARK3; }
+                    if (loaded != v0) {
+                        VMOVQ(v0, loaded);
+                    }
+                    if (!l && vex.l) {
+                        ADDx_U12(x3, ed, 16);
+                        ed = x3;
+                    }
                 }
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
 
         case 0x8E:
             INST_NAME("VPMASKMOVD/Q Ex, Vx, Gx");
@@ -1259,44 +1186,38 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     if(!l) {
                         GETGX(v0, 0); GETVX(v2, 0);
                         s0 = -1;
-                        v1 = fpu_get_scratch(dyn, ninst);
                         addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        EORx_REG(x4, x4, x4);
                     } else {
                         GETGY(v0, 0, vex.v, s0, -1); v2 = ymm_get_reg(dyn, ninst, x1, vex.v, 0, gd, s0, -1);
                     }
                     if(rex.w)
                     {
-                        VSSHRQ_64(q0, v2, 63);
-                        VMOVQDto(x4, q0, 0);
-                        CBZx(x4, 4+1*4);
+                        VUZP2Q_32(q0, v2, v2);
+                        FMOVxD(x4, q0);
+                        TBZ(x4, 31, 4+1*4);
                         VST1_64(v0, 0, ed);
                         ADDx_U12(x3, ed, 8);
                         if(ed!=x3) ed=x3;
-                        VMOVQDto(x4, q0, 1);
-                        CBZx(x4, 4+1*4);
+                        TBZ(x4, 63, 4+1*4);
                         VST1_64(v0, 1, ed);
                         if(!l && vex.l)
                             ADDx_U12(ed, ed, 8);
                     }
                     else
                     {
-                        VSSHRQ_32(q0, v2, 31);
-                        VMOVSto(x4, q0, 0);
-                        CBZx(x4, 4+1*4);
+                        VUZP2Q_16(q0, v2, v2);
+                        FMOVxD(x4, q0);
+                        TBZ(x4, 15, 4+1*4);
                         VST1_32(v0, 0, ed);
                         ADDx_U12(x3, ed, 4);
                         if(ed!=x3) ed=x3;
-                        VMOVSto(x4, q0, 1);
-                        CBZx(x4, 4+1*4);
+                        TBZ(x4, 31, 4+1*4);
                         VST1_32(v0, 1, ed);
                         ADDx_U12(ed, ed, 4);
-                        VMOVSto(x4, q0, 2);
-                        CBZx(x4, 4+1*4);
+                        TBZ(x4, 47, 4+1*4);
                         VST1_32(v0, 2, ed);
                         ADDx_U12(ed, ed, 4);
-                        VMOVSto(x4, q0, 3);
-                        CBZx(x4, 4+1*4);
+                        TBZ(x4, 63, 4+1*4);
                         VST1_32(v0, 3, ed);
                         if(!l && vex.l)
                             ADDx_U12(ed, ed, 4);
@@ -1336,6 +1257,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             // ed is base
             wb1 = u8>>6;    // scale
+            q0 = fpu_get_scratch(dyn, ninst);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) {
                     v0 = sse_get_reg(dyn, ninst, x1, gd, 1);
@@ -1347,18 +1269,18 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     if(!rex.w) v1 = ymm_get_reg(dyn, ninst, x1, eb2, 0, gd, vex.v, -1);
                 }
                 // prepare mask
+                if(rex.w) VUZP2Q_32(q0, v2, v2); else VUZP2Q_16(q0, v2, v2);
+                FMOVxD(x2, q0);
                 if(rex.w) VSSHRQ_64(v2, v2, 63); else VSSHRQ_32(v2, v2, 31);
                 // slow gather, not much choice here...
                 if(rex.w) for(int i=0; i<2; ++i) {
-                    VMOVQDto(x4, v2, i);
-                    CBZw(x4, 4+4*4);
+                    TBZ(x2, 31 + 32*i, 4+4*4);
                     SMOVQSto(x4, v1, i+l*2);
                     ADDz_REG_LSL(x4, ed, x4, wb1);
                     VLD1_64(v0, i, x4);
                     VMOVQDfrom(v2, i, xZR);
                 } else for(int i=0; i<4; ++i) {
-                    VMOVSto(x4, v2, i);
-                    CBZw(x4, 4+4*4);
+                    TBZ(x2, 15 + 16*i, 4+4*4);
                     SMOVQSto(x4, v1, i);
                     ADDz_REG_LSL(x4, ed, x4, wb1);
                     VLD1_32(v0, i, x4);
