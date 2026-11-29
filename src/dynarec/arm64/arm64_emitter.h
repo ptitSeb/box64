@@ -964,6 +964,9 @@ int convert_bitmask(uint64_t bitmask);
 #define VSSHR_16(Vd, Vn, shift)             EMIT(SHR_vector(0, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&7, Vn, Vd))
 #define VSSHR_32(Vd, Vn, shift)             EMIT(SHR_vector(0, 0, 0b0100 | (((32-(shift))>>3)&3), (32-(shift))&7, Vn, Vd))
 
+#define SHRN_vector(Q, immh, immb, Rn, Rd)  ((Q)<<30 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b10000<<11 | 1<<10 | (Rn)<<5 | (Rd))
+#define SHRN_8(Vd, Vn, shift)              EMIT(SHRN_vector(0, 0b0001, (8-(shift))&7, Vn, Vd))
+
 #define SHR_scalar_imm(U, immh, immb, o1, o0, Rn, Rd)   (0b01<<30 | (U)<<29 | 0b111110<<23 | (immh)<<19 | (immb)<<16 | (o1)<<13 | (o0)<<12 | 1<<10 | (Rn)<<5 | (Rd))
 #define SSHR_64(Vd, Vn, shift)              EMIT(SHR_scalar_imm(0, 0b1000 | (((64-(shift))>>3)&7), (64-(shift))&7, 0, 0, Vn, Vd))
 #define USHR_64(Vd, Vn, shift)              EMIT(SHR_scalar_imm(1, 0b1000 | (((64-(shift))>>3)&7), (64-(shift))&7, 0, 0, Vn, Vd))
