@@ -1022,19 +1022,27 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     nextop = F8;
                     GETGX(q0, 1);
                     GETEX(q1, 0, 1);
-                    u8 = F8&0b1111;
-                    if((u8&0b0011)==0b0011) {
-                        VMOVeD(q0, 0, q1, 0);
-                        u8&=~0b0011;
-                    }
-                    if((u8&0b1100)==0b1100) {
-                        VMOVeD(q0, 1, q1, 1);
-                        u8&=~0b1100;
-                    }
-                    for(int i=0; i<4; ++i)
-                        if(u8&(1<<i)) {
-                            VMOVeS(q0, i, q1, i);
+                    u8 = F8 & 15;
+                    if (q0 == q1) break;
+                    if (u8 == 15) {
+                        VMOVQ(q0, q1);
+                    } else if (u8 == 5 || u8 == 10) {
+                        d0 = fpu_get_scratch(dyn, ninst);
+                        MOVIQ_64(d0, u8 == 5 ? 0x0f : 0xf0);
+                        VBITQ(q0, q1, d0);
+                    } else {
+                        if ((u8 & 3) == 3) {
+                            VMOVeD(q0, 0, q1, 0);
+                            u8 &= ~3;
                         }
+                        if ((u8 & 12) == 12) {
+                            VMOVeD(q0, 1, q1, 1);
+                            u8 &= ~12;
+                        }
+                        for (int lane = 0; lane < 4; ++lane) {
+                            if (u8 & (1 << lane)) VMOVeS(q0, lane, q1, lane);
+                        }
+                    }
                     break;
                 case 0x0D:
                     INST_NAME("BLENDPD Gx, Ex, Ib");
@@ -1056,10 +1064,28 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     GETGX(v0, 1);
                     GETEX(v1, 0, 1);
                     u8 = F8;
-                    q0 = fpu_get_scratch(dyn, ninst);
-                    MOVI_64(q0, u8);
-                    SXTL_8(q0, q0);    // expand 8bits to 16bits...
-                    VBITQ(v0, v1, q0);
+                    if (v0 == v1 || !u8) break;
+                    if (u8 == 0xff) {
+                        VMOVQ(v0, v1);
+                    } else if (!(u8 & (u8 - 1))) {
+                        int lane = __builtin_ctz(u8);
+                        VMOVeH(v0, lane, v1, lane);
+                    } else if (u8 == 0x0f || u8 == 0xf0) {
+                        VMOVeD(v0, u8 >> 7, v1, u8 >> 7);
+                    } else {
+                        q0 = fpu_get_scratch(dyn, ninst);
+                        if ((u8 & 15) == (u8 >> 4)) {
+                            unsigned byte_mask = 0;
+                            for (int lane = 0; lane < 4; ++lane) {
+                                if (u8 & (1 << lane)) byte_mask |= 3 << (2 * lane);
+                            }
+                            MOVIQ_64(q0, byte_mask);
+                        } else {
+                            MOVI_64(q0, u8);
+                            SXTL_8(q0, q0);
+                        }
+                        VBITQ(v0, v1, q0);
+                    }
                     break;
                 case 0x0F:
                     INST_NAME("PALIGNR Gx, Ex, Ib");

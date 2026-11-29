@@ -1065,10 +1065,10 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
         snprintf(buff, sizeof(buff), "VMUL V%d.%s, V%d.%s, V%d.%s", Rd, Vd, Rn, Vd, Rm, Vd);
         return buff;
     }
-    // VBIT / VBIF
-    if(isMask(opcode, "0Q1011101o1mmmmm000111nnnnnddddd", &a)) {
+    if(isMask(opcode, "0Q101110ff1mmmmm000111nnnnnddddd", &a) && sf) {
+        const char* names[] = {"", "VBSL", "VBIT", "VBIF"};
         char q = a.Q?'Q':'D';
-        snprintf(buff, sizeof(buff), "VBI%c %c%d, %c%d, %c%d", a.o?'F':'T', q, Rd, q, Rn, q, Rm);
+        snprintf(buff, sizeof(buff), "%s %c%d, %c%d, %c%d", names[sf], q, Rd, q, Rn, q, Rm);
         return buff;
     }
     // CMP
