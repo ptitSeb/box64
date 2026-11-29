@@ -3,6 +3,7 @@
 // x0 = emu*, x1 = native block entry
 
 #include "box64ec_layout.h"
+#include "arm64_mapping.h"
 
 .text
 .align 4
@@ -44,6 +45,11 @@
 
     /* The epilog restores SP from x29: guest RBP is in x21 in the JIT map. */
     mov     x29, sp
+
+.if !\callback
+    mrs     x3, fpcr
+    arm64_sync_rounding 2, 3, BOX64EC_EMU_MXCSR_OFFSET
+.endif
 
     /* Load guest GPRs: R8 in x15, R9 in x6, R10 in x23, R11 in x9, x18 stays the TEB */
     ldr     x10, [x0, (8 *  0)]          /* RAX */

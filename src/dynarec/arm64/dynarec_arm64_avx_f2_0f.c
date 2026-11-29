@@ -124,16 +124,10 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             GETGX_empty_VX(v0, v1);
             GETED(0);
             d1 = fpu_get_scratch(dyn, ninst);
-            if(BOX64ENV(dynarec_fastround)<2) {
-                u8 = sse_setround(dyn, ninst, x3, x4, x5);
-            }
             if(rex.w) {
                 SCVTFDx(d1, ed);
             } else {
                 SCVTFDw(d1, ed);
-            }
-            if(BOX64ENV(dynarec_fastround)<2) {
-                x87_restoreround(dyn, ninst, u8);
             }
             if(v0!=v1) VMOVQ(v0, v1);
             VMOVeD(v0, 0, d1, 0);
@@ -181,7 +175,6 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
                 MSR_fpsr(x5);
             }
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
             d1 = fpu_get_scratch(dyn, ninst);
             if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
                 if(rex.w) {
@@ -192,7 +185,6 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             } else {
                 FRINTID(d1, q0);
             }
-            x87_restoreround(dyn, ninst, u8);
             FCVTZSxwD(gd, d1);
             if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
                 MRS_fpsr(x5);   // get back FPSR to check the IOC bit
@@ -293,13 +285,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
-            if(BOX64ENV(dynarec_fastround)==2) {
-                FCVT_S_D(d1, v1);
-            } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
-                FCVT_S_D(d1, v1);
-                x87_restoreround(dyn, ninst, u8);
-            }
+            FCVT_S_D(d1, v1);
             if(v0!=v2) {
                 VMOVQ(v0, v2);
             }
@@ -590,8 +576,6 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 if(!l) {
                     GETEX_Y(v1, 0, 0);
                     GETGX_empty(v0);
-                    // after the address, so x2 can keep the old FPCR
-                    u8 = sse_setround(dyn, ninst, x4, x5, x2);
                     if(!BOX64ENV(dynarec_fastround) || vex.l)
                         d0 = fpu_get_scratch(dyn, ninst);
                 } else {
@@ -636,7 +620,6 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                     }
                 }
             }
-            x87_restoreround(dyn, ninst, u8);
             YMM0(gd);
             break;
 

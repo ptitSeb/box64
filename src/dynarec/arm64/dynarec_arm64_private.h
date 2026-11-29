@@ -219,6 +219,7 @@ typedef struct dynarec_arm_s {
     uint8_t             is_file_mapped:1;   // if the memory is a mapped file (probably binary, not a memory)
     void*               gdbjit_block;
     uint32_t            need_x87check;  // needs x87 precision control check if non-null, or 0 if not
+    int                 x87round_active;
     uint32_t            need_dump;     // need to dump the block
     int                 need_reloc; // does the dynablock need relocations
     int                 reloc_size;

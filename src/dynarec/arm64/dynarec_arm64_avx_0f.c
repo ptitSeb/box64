@@ -667,38 +667,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                     case 2:
                         INST_NAME("VLDMXCSR Md");
                         GETED(0);
-                        STRw_U12(ed, xEmu, offsetof(x64emu_t, mxcsr));
-                        SYNC_FPCR_ROUND(x2, x3);
-                        if(BOX64ENV(sse_flushto0)) {
-                            MRS_fpcr(x2);                   // get fpscr
-                            LSRw_IMM(x3, ed, 15);           // get FZ bit
-                            BFIw(x2, x3, 24, 1);            // inject FZ bit
-                            EORw_REG_LSR(x3, x3, ed, 1);    // FZ xor DAZ
-                            BFIw(x2, x3, 1, 1);             // inject AH bit
-                            MSR_fpcr(x2);                   // put new fpscr
-                        }
-                        if(BOX64ENV(sse_flushto0)) {
-                            // try to sync mxcsr with fpsr on the flag side
-                            /* mapping is 
-                                ARM <-> X86
-                                 0  <->  0  // Invalid operation
-                                 1  <->  2  // Divide by 0
-                                 2  <->  3  // Overflow
-                                 3  <->  4  // underflow
-                                 4  <->  5  // Inexact
-                                 5  <->  1  // denormal
-                            */
-                            // doing X86 -> ARM here, 543210 => 432150
-                            if(ed!=x1)
-                                MOVw_REG(x1, ed);   // x1 = 543210
-                            UBFXw(x2, x1, 1, 5);   // x2 = 54321
-                            BFIw(x1, x2, 2, 4); // x1 = 432110
-                            LSRw(x2, x2, 4);    // x2 = 5
-                            BFIw(x1, x2, 1, 1); // x1 = 432150
-                            MRS_fpsr(x2);
-                            BFIx(x2, x1, 0, 6);
-                            MSR_fpsr(x2);
-                        }
+                        emit_ldmxcsr(dyn, ninst, ed);
                         break;
                     case 3:
                         INST_NAME("VSTMXCSR Md");

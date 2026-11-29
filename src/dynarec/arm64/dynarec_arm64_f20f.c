@@ -102,16 +102,10 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGX(v0, 1);
             GETED(0);
             d1 = fpu_get_scratch(dyn, ninst);
-            if(BOX64ENV(dynarec_fastround)<2) {
-                u8 = sse_setround(dyn, ninst, x3, x4, x5);
-            }
             if(rex.w) {
                 SCVTFDx(d1, ed);
             } else {
                 SCVTFDw(d1, ed);
-            }
-            if(BOX64ENV(dynarec_fastround)<2) {
-                x87_restoreround(dyn, ninst, u8);
             }
             VMOVeD(v0, 0, d1, 0);
             break;
@@ -157,7 +151,6 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
                 MSR_fpsr(x5);
             }
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
             d1 = fpu_get_scratch(dyn, ninst);
             if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
                 if(rex.w) {
@@ -168,7 +161,6 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             } else {
                 FRINTID(d1, q0);
             }
-            x87_restoreround(dyn, ninst, u8);
             FCVTZSxwD(gd, d1);
             if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
                 MRS_fpsr(x5);   // get back FPSR to check the IOC bit
@@ -334,13 +326,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETGX(v0, 1);
             GETEXSD(d0, 0, 0);
             d1 = fpu_get_scratch(dyn, ninst);
-            if(BOX64ENV(dynarec_fastround)>1) {
-                FCVT_S_D(d1, d0);
-            } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
-                FCVT_S_D(d1, d0);
-                x87_restoreround(dyn, ninst, u8);
-            }
+            FCVT_S_D(d1, d0);
             VMOVeS(v0, 0, d1, 0);
             break;
 
@@ -658,13 +644,10 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETEX(v1, 0, 0);
             GETGX_empty(v0);
             if(BOX64ENV(dynarec_fastround)) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 VFRINTIDQ(v0, v1);
-                x87_restoreround(dyn, ninst, u8);
                 VFCVTNSQD(v0, v0);  // convert double -> int64
                 SQXTN_32(v0, v0);   // convert int64 -> int32 with saturation in lower part, RaZ high part
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 if(cpuext.frintts) {
                     VFRINT32XDQ(v0, v1);    // round, handling of overflow and Nan to 0x80000000
                     VFCVTNSQD(v0, v0);  // convert double -> int64
@@ -690,7 +673,6 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     }
                     VMOVQDfrom(v0, 1, xZR);
                 }
-                x87_restoreround(dyn, ninst, u8);
             }
             break;
 

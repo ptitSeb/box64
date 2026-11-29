@@ -555,6 +555,89 @@ void iret_to_next(dynarec_arm_t* dyn, uintptr_t ip, int ninst, int is32bits, int
     jump_to_epilog(dyn, 0, xRIP, ninst);
 }
 
+static void apply_mxcsr_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    RBITw(scratch, mxcsr);
+    LSRw(scratch, scratch, 17);
+    EORw_REG_LSR(scratch, scratch, fpcr, 22);
+    ANDw_mask(scratch, scratch, 0, 1);
+    CBZw(scratch, 12);
+    EORx_REG_LSL(fpcr, fpcr, scratch, 22);
+    MSR_fpcr(fpcr);
+}
+
+void simd_sync_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr)
+{
+    if (mxcsr == xZR) {
+        LDRw_U12(scratch, xEmu, offsetof(x64emu_t, mxcsr));
+        mxcsr = scratch;
+    }
+    MRS_fpcr(fpcr);
+    apply_mxcsr_rounding(dyn, ninst, mxcsr, scratch, fpcr);
+}
+
+void emit_ldmxcsr(dynarec_arm_t* dyn, int ninst, int mxcsr)
+{
+    STRw_U12(mxcsr, xEmu, offsetof(x64emu_t, mxcsr));
+    if (!BOX64ENV(sse_flushto0)) {
+        simd_sync_rounding(dyn, ninst, mxcsr, x2, x3);
+        return;
+    }
+
+    const int control = x2;
+    const int original = x3;
+    const int bits = x4;
+    MRS_fpcr(original);
+    MOVx_REG(control, original);
+    LSRw(bits, mxcsr, 15);
+    BFIx(control, bits, 24, 1);
+    EORw_REG_LSR(bits, bits, mxcsr, 1);
+    BFIx(control, bits, 1, 1);
+    RBITw(bits, mxcsr);
+    LSRw(bits, bits, 17);
+    BFIx(control, bits, 22, 2);
+    EORx_REG(bits, control, original);
+    CBZx(bits, 8);
+    MSR_fpcr(control);
+
+    UBFXw(bits, mxcsr, 1, 5);
+    BFIw(mxcsr, bits, 2, 4);
+    LSRw(bits, bits, 4);
+    BFIw(mxcsr, bits, 1, 1);
+    MRS_fpsr(original);
+    EORw_REG(bits, mxcsr, original);
+    ANDw_mask(bits, bits, 0, 5);
+    CBZw(bits, 12);
+    EORx_REG(original, original, bits);
+    MSR_fpsr(original);
+}
+
+#ifndef BOX64EC
+_Static_assert(offsetof(x64emu_t, mxcsr) == ARM64_EMU_MXCSR_OFFSET, "arm64 MXCSR offset");
+
+static void restore_host_rounding(dynarec_arm_t* dyn, int ninst)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    LDRx_U12(8, xSavedSP, ARM64_FRAME_FPCR_OFFSET);
+    MRS_fpcr(9);
+    EORx_REG(8, 8, 9);
+    ANDw_mask(8, 8, 10, 1);
+    CBZw(8, 12);
+    EORx_REG(9, 9, 8);
+    MSR_fpcr(9);
+}
+
+static void save_host_rounding(dynarec_arm_t* dyn, int ninst)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    MRS_fpcr(9);
+    STRx_U12(9, xSavedSP, ARM64_FRAME_FPCR_OFFSET);
+    LDRw_U12(8, xEmu, offsetof(x64emu_t, mxcsr));
+    apply_mxcsr_rounding(dyn, ninst, 8, 8, 9);
+}
+#endif
+
 void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret, int saveflags, int savereg)
 {
     MAYUSE(fnc);
@@ -587,6 +670,9 @@ void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret,
     LDRx_U12(xTEB, xEmu, offsetof(x64emu_t, win64_teb));
     #endif
     TABLE64C(reg, fnc);
+#ifndef BOX64EC
+    if (ret != -2 && !dyn->x87round_active) restore_host_rounding(dyn, ninst);
+#endif
     BLR(reg);
     if(ret>=0) {
         MOVx_REG(ret, xEmu);
@@ -595,6 +681,9 @@ void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret,
         for(int i=dyn->n.fpu_scratch-1; i>=0; --i)
             VLDR128_S9_postindex(SCRATCH0+i, xSP, 16);
         LDPx_S7_postindex(xEmu, savereg, xSP, 16);
+#ifndef BOX64EC
+        if (!dyn->x87round_active) save_host_rounding(dyn, ninst);
+#endif
         #define GO(A, B) if(ret==x##A) {                                        \
             LDRx_U12(x##B, xEmu, offsetof(x64emu_t, regs[_##B]));               \
         } else if(ret==x##B) {                                                  \
@@ -658,6 +747,9 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
     if(arg2!=-1)
         FMOVD(1, arg2);
     TABLE64C(x87pc, fnc);
+#ifndef BOX64EC
+    if (!dyn->x87round_active) restore_host_rounding(dyn, ninst);
+#endif
     BLR(x87pc);
     if(ret!=-1)
         FMOVD(ret, 0);  // will not work if ret is 0..7 and XMM are used
@@ -665,6 +757,9 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
         LDPx_S7_postindex((sav1>0)?sav1:xZR, (sav2>0)?sav2:xZR, xSP, 16);
     }
     LDPx_S7_postindex(xEmu, x87pc, xSP, 16);
+#ifndef BOX64EC
+    if (!dyn->x87round_active) save_host_rounding(dyn, ninst);
+#endif
     #define GO(A, B) LDPx_S7_offset(x##A, x##B, xEmu, offsetof(x64emu_t, regs[_##A]))
     GO(RAX, RCX);
     GO(RDX, RBX);
@@ -718,6 +813,9 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     // Note that if need_reloc is active, the TABLE64 will trigger cancel block, 
     // because native function might be very different on a next run: different function address, different brick, different everything basicaly
     // and we don't have a relocation mecanism here, it's too complex
+#ifndef BOX64EC
+    restore_host_rounding(dyn, ninst);
+#endif
     BLR(16);
     // put return value in x64 regs
     if(w>0) {
@@ -726,6 +824,9 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     }
     // all done, restore all regs
     LDPx_S7_postindex(xEmu, xRBX, xSP, 16);
+#ifndef BOX64EC
+    save_host_rounding(dyn, ninst);
+#endif
     #define GO(A, B) LDPx_S7_offset(x##A, x##B, xEmu, offsetof(x64emu_t, regs[_##A]))
     GO(RSP, RBP);
     #undef GO
@@ -1449,6 +1550,7 @@ int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
 {
     MAYUSE(dyn); MAYUSE(ninst);
     MAYUSE(s1); MAYUSE(s2);
+    dyn->x87round_active = 1;
     LDRw_U12(s1, xEmu, offsetof(x64emu_t, cw));
     BFXILw(s1, s1, 10, 2);
     UBFXw(s2, s1, 1, 1);        // bit 1 of round in bit 0 (zero extented) of s2
@@ -1460,27 +1562,13 @@ int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     return s3;
 }
 
-// Set rounding according to mxcsr flags, return reg to restore flags
-int sse_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
-{
-    MAYUSE(dyn); MAYUSE(ninst);
-    MAYUSE(s1); MAYUSE(s2);
-    LDRw_U12(s1, xEmu, offsetof(x64emu_t, mxcsr));
-    RBITw(s2, s1);              // round is on bits 13-14 on x64,
-    LSRw(s2, s2, 17);           // but we want the reverse of that
-    MRS_fpcr(s1);               // get fpscr
-    MOVx_REG(s3, s1);
-    BFIx(s1, s2, 22, 2);     // inject new round
-    MSR_fpcr(s1);               // put new fpscr
-    return s3;
-}
-
 // Restore round flag
 void x87_restoreround(dynarec_arm_t* dyn, int ninst, int s1)
 {
     MAYUSE(dyn); MAYUSE(ninst);
     MAYUSE(s1);
-    MSR_fpcr(s1);               // put back fpscr
+    dyn->x87round_active = 0;
+    MSR_fpcr(s1);
 }
 
 // MMX helpers

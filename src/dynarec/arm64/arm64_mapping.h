@@ -2,6 +2,34 @@
 #ifndef __ARM64_MAPPING_H__
 #define __ARM64_MAPPING_H__
 
+#define ARM64_EMU_MXCSR_OFFSET 800
+#define ARM64_FRAME_FPCR_OFFSET (8 * 18)
+#define ARM64_FPCR_RMODE_MASK (3 << 22)
+
+#ifdef __ASSEMBLER__
+.macro arm64_sync_rounding scratch, fpcr, mxcsr_offset=ARM64_EMU_MXCSR_OFFSET
+    ldr     w\scratch, [x0, \mxcsr_offset]
+    rbit    w\scratch, w\scratch
+    lsr     w\scratch, w\scratch, 17
+    eor     w\scratch, w\scratch, w\fpcr, lsr 22
+    and     w\scratch, w\scratch, 3
+    cbz     w\scratch, 1f
+    eor     x\fpcr, x\fpcr, x\scratch, lsl 22
+    msr     fpcr, x\fpcr
+1:
+.endm
+
+.macro arm64_restore_rounding scratch, fpcr
+    ldr     x\scratch, [x28, ARM64_FRAME_FPCR_OFFSET]
+    mrs     x\fpcr, fpcr
+    eor     x\scratch, x\scratch, x\fpcr
+    and     x\scratch, x\scratch, ARM64_FPCR_RMODE_MASK
+    cbz     x\scratch, 1f
+    eor     x\fpcr, x\fpcr, x\scratch
+    msr     fpcr, x\fpcr
+1:
+.endm
+#else
 
 /* 
     ARM64 Linux Call Convention
@@ -189,4 +217,5 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 //FCMP type of opcode produce:
 // if any NAN: CV / v1 == v2: ZC / v1 < v2: N / v1 > v2: C
 
+#endif
 #endif //__ARM64_MAPPING_H__
