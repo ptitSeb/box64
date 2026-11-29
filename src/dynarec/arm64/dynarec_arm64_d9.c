@@ -513,13 +513,7 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0xFC:
             INST_NAME("FRNDINT");
             v1 = x87_get_st(dyn, ninst, x1, x2, 0, X87_ST0);
-            u8 = x87_setround(dyn, ninst, x1, x2, x3);
-            if(ST_IS_F(0)) {
-                FRINTIS(v1, v1);
-            } else {
-                FRINTID(v1, v1);
-            }
-            x87_restoreround(dyn, ninst, u8);
+            emit_x87_round_value(dyn, ninst, v1, v1, ST_IS_F(0));
             break;
         case 0xFD:
             INST_NAME("FSCALE");

@@ -183,91 +183,45 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 INST_NAME("FISTTP Ed, ST0");
                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
-                s0 = fpu_get_scratch(dyn, ninst);
-                if(cpuext.frintts) {
+                if (cpuext.frintts) {
+                    s0 = fpu_get_scratch(dyn, ninst);
                     FRINT32ZD(s0, v1);
                     FCVTZSwD(x5, s0);
                     STW(x5, wback, fixedaddress);
                 } else {
-                    MRS_fpsr(x5);
-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
-                    MSR_fpsr(x5);
-                    FRINTZD(s0, v1);
-                    VFCVTZSd(s0, s0);
-                    SQXTN_S_D(s0, s0);
+                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 32, 0, 1);
                     VST32(s0, wback, fixedaddress);
-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                    TBNZ_MARK2(x5, FPSR_IOC);
-                    TBNZ_MARK2(x5, FPSR_QC);
-                    B_MARK3_nocond;
-                    MARK2;
-                    MOV32w(x5, 0x80000000);
-                    STW(x5, wback, fixedaddress);
-                    MARK3;
                 }
                 X87_POP_OR_FAIL(dyn, ninst, x3);
                 break;
             case 2:
-                INST_NAME("FIST Ed, ST0");
-                v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
-                u8 = x87_setround(dyn, ninst, x1, x2, x4); // x1 have the modified RPSCR reg
-                addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
-                s0 = fpu_get_scratch(dyn, ninst);
-                if(cpuext.frintts) {
-                    FRINT32XD(s0, v1);
-                    FCVTZSwD(x5, s0);
-                    STW(x5, wback, fixedaddress);
-                } else {
-                    MRS_fpsr(x5);
-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
-                    MSR_fpsr(x5);
-                    FRINTXD(s0, v1);
-                    VFCVTZSd(s0, s0);
-                    SQXTN_S_D(s0, s0);
-                    VST32(s0, wback, fixedaddress);
-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                    TBNZ_MARK2(x5, FPSR_IOC);
-                    TBNZ_MARK2(x5, FPSR_QC);
-                    B_MARK3_nocond;
-                    MARK2;
-                    MOV32w(x5, 0x80000000);
-                    STW(x5, wback, fixedaddress);
-                    MARK3;
-                }
-                x87_restoreround(dyn, ninst, u8);
-                break;
             case 3:
-                INST_NAME("FISTP Ed, ST0");
+                INST_NAME(((nextop >> 3) & 1) ? "FISTP Ed, ST0" : "FIST Ed, ST0");
                 v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
-                u8 = x87_setround(dyn, ninst, x1, x2, x4); // x1 have the modified RPSCR reg
+                if (BOX64ENV(sse_flushto0)) {
+                    u8 = x87_setround(dyn, ninst, x1, x2, x4);
+                }
                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
-                s0 = fpu_get_scratch(dyn, ninst);
-                if(cpuext.frintts) {
-                    FRINT32XD(s0, v1);
+                if (cpuext.frintts) {
+                    s0 = fpu_get_scratch(dyn, ninst);
+                    if (BOX64ENV(sse_flushto0)) {
+                        FRINT32XD(s0, v1);
+                    } else {
+                        emit_x87_round_value(dyn, ninst, s0, v1, 0);
+                        FRINT32ZD(s0, s0);
+                    }
                     FCVTZSwD(x5, s0);
                     STW(x5, wback, fixedaddress);
                 } else {
-                    MRS_fpsr(x5);
-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                    BFCw(x5, FPSR_QC, 1);   // reset QC bit
-                    MSR_fpsr(x5);
-                    FRINTXD(s0, v1);
-                    VFCVTZSd(s0, s0);
-                    SQXTN_S_D(s0, s0);
+                    s0 = emit_x87_integer_store_value(dyn, ninst, v1, 32, 0, 0);
                     VST32(s0, wback, fixedaddress);
-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                    TBNZ_MARK2(x5, FPSR_IOC);
-                    TBNZ_MARK2(x5, FPSR_QC);
-                    B_MARK3_nocond;
-                    MARK2;
-                    MOV32w(x5, 0x80000000);
-                    STW(x5, wback, fixedaddress);
-                    MARK3;
                 }
-                x87_restoreround(dyn, ninst, u8);
-                X87_POP_OR_FAIL(dyn, ninst, x3);
+                if (BOX64ENV(sse_flushto0)) {
+                    x87_restoreround(dyn, ninst, u8);
+                }
+                if ((nextop >> 3) & 1) {
+                    X87_POP_OR_FAIL(dyn, ninst, x3);
+                }
                 break;
             case 5:
                 INST_NAME("FLD tbyte");
