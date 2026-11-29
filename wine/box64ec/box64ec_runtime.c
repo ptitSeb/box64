@@ -35,7 +35,7 @@ int Box64EC_IsPrivilegedInstruction(void* addr)
               op == 0xf3));
 
     if ((op >= 0x6c && op <= 0x6f) ||
-        (op >= 0xe4 && op <= 0xef) ||
+        (op >= 0xe4 && op <= 0xe7) || (op >= 0xec && op <= 0xef) ||
         op == 0xf4 || op == 0xfa || op == 0xfb)
         return 1;
     if (op != 0x0f || length == 15)
