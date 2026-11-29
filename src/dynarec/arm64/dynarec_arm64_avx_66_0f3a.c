@@ -346,7 +346,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             GETEXSD(v1, 0, 1);
             GETGX_empty_VX(v0, v2);
             u8 = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(u8&4) {
                 u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 FRINTXD(d1, v1);
@@ -354,8 +354,8 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             } else {
                 FRINTRRD(d1, v1, round_round[u8&3]);
             }
-            if(v0!=v2) VMOVQ(v0, v2);
-            VMOVeD(v0, 0, d1, 0);
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x0D:
