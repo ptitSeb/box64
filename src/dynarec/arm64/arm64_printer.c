@@ -1970,13 +1970,13 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
         snprintf(buff, sizeof(buff), "SETF%d %s", 8<<sf, Xt[Rn]);
         return buff;
     }
-    // REV64
-    if(isMask(opcode, "0Q001110ff100000000010nnnnnddddd", &a)) {
+    // REV64 / REV32
+    if(isMask(opcode, "0QU01110ff100000000010nnnnnddddd", &a)) {
         const char* T[] = {"8B", "16B", "4H", "8H", "2S", "4S", "??", "??"};
         int sz = sf;
         const char* Vn = T[(sz<<1)|a.Q];
         const char* Vd = T[(sz<<1)|a.Q];
-        snprintf(buff, sizeof(buff), "REV64 V%d.%s, V%d.%s",Rd, Vd, Rn, Vn);
+        snprintf(buff, sizeof(buff), "REV%d V%d.%s, V%d.%s", a.U ? 32 : 64, Rd, Vd, Rn, Vn);
         return buff;
     }
     //TRNx
