@@ -147,6 +147,31 @@ typedef struct linkmap32_s {
 } linkmap32_t;
 #endif
 
+// Struct that a loaded ELF points to with its DT_DEBUG entry. It must mirror glibc's
+// struct r_debug (40 bytes in 64bits, 20 bytes in 32bits), because the guest reads it
+// (Wine's dbghelp finds the loaded modules through it, as gdb/ptrace does)
+typedef struct r_debug_s {
+    // actual struct r_debug
+    uint32_t    r_version;
+    linkmap_t*  r_map;
+    void*       r_brk;
+    uint32_t    r_state;
+    void*       r_ldbase;
+} r_debug_t;
+#ifdef BOX32
+typedef struct r_debug32_s {
+    // actual struct r_debug
+    uint32_t    r_version;
+    ptr_t       r_map;
+    ptr_t       r_brk;
+    uint32_t    r_state;
+    ptr_t       r_ldbase;
+} r_debug32_t;
+#endif
+
+#define LD_RDEBUG_VERSION 2     // LD_DEBUG_VERSION
+#define LD_RDEBUG_STATE   3     // RS_CONSISTENT
+
 linkmap_t* getLinkMapLib(library_t* lib);
 linkmap_t* getLinkMapElf(elfheader_t* h);
 linkmap_t* addLinkMapLib(library_t* lib);

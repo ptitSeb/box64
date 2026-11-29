@@ -1721,7 +1721,6 @@ int isDynamicTagPointer(int tag)
         case DT_RELA:
         case DT_REL:
         case DT_RELR:
-        case DT_DEBUG:
         case DT_JMPREL:
         case DT_INIT:
         case DT_FINI:
@@ -1754,7 +1753,7 @@ int isDynamicTagPointer(int tag)
 
 void PatchLoadedDynamicSection(elfheader_t* h)
 {
-    if(!h || !h->delta || h->dynamic_patched)
+    if(!h || h->dynamic_patched)
         return;
 
     dynamic_info_t dyninfo;
@@ -1786,14 +1785,20 @@ void PatchLoadedDynamicSection(elfheader_t* h)
     if(box64_is32bits) {
         Elf32_Dyn* dyn = (Elf32_Dyn*)dyn_addr;
         for(int j = 0; dyn[j].d_tag != DT_NULL; j++) {
-            if(isDynamicTagPointer(dyn[j].d_tag) && dyn[j].d_un.d_ptr) {
+            if(dyn[j].d_tag == DT_DEBUG) {
+#ifdef BOX32
+                dyn[j].d_un.d_ptr = (Elf32_Addr)(uintptr_t)getMainRDebug32();
+#endif
+            } else if(isDynamicTagPointer(dyn[j].d_tag) && dyn[j].d_un.d_ptr) {
                 dyn[j].d_un.d_ptr += h->delta;
             }
         }
     } else {
         Elf64_Dyn* dyn = (Elf64_Dyn*)dyn_addr;
         for(int j = 0; dyn[j].d_tag != DT_NULL; j++) {
-            if(isDynamicTagPointer(dyn[j].d_tag) && dyn[j].d_un.d_ptr) {
+            if(dyn[j].d_tag == DT_DEBUG) {
+                dyn[j].d_un.d_ptr = (uintptr_t)getMainRDebug();
+            } else if(isDynamicTagPointer(dyn[j].d_tag) && dyn[j].d_un.d_ptr) {
                 dyn[j].d_un.d_ptr += h->delta;
             }
         }

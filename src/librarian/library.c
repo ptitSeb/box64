@@ -1240,6 +1240,24 @@ void removeLinkMapLib32(library_t* lib)
     actual_free(lm);
 }
 
+// Lazily created because a 32bits main ELF is patched during its load, before AddMainElfToLinkmap32
+r_debug32_t* getMainRDebug32(void)
+{
+    extern r_debug32_t my32__r_debug;
+    if(!my_context->r_debug32) {
+        r_debug32_t* dbg = (r_debug32_t*)actual_calloc(1, sizeof(r_debug32_t));
+        if(!dbg)
+            return NULL;
+        my_context->r_debug32 = dbg;
+    }
+    my_context->r_debug32->r_version = LD_RDEBUG_VERSION;
+    my_context->r_debug32->r_state = LD_RDEBUG_STATE;
+    my_context->r_debug32->r_map = to_ptrv(my_context->linkmap32);
+    my32__r_debug = *my_context->r_debug32;
+
+    return my_context->r_debug32;
+}
+
 void AddMainElfToLinkmap32(elfheader_t* elf)
 {
     linkmap32_t* lm = addLinkMapLib32(NULL);    // main elf will have a null lib link
@@ -1247,6 +1265,8 @@ void AddMainElfToLinkmap32(elfheader_t* elf)
     lm->l_addr = (Elf32_Addr)to_ptrv(GetElfDelta(elf));
     lm->l_name = to_cstring(my_context->fullpath);
     lm->l_ld = to_ptrv(GetLoadedDynamicSection(elf));
+
+    getMainRDebug32();
 }
 #endif
 
@@ -1296,6 +1316,19 @@ void removeLinkMapLib(library_t* lib)
     actual_free(lm);
 }
 
+// Refreshed on every call because the main ELF's .dynamic is patched during its own load, before the
+// linkmap head exists
+r_debug_t* getMainRDebug(void)
+{
+    extern r_debug_t my__r_debug;
+    my_context->r_debug = &my__r_debug;
+    my__r_debug.r_version = LD_RDEBUG_VERSION;
+    my__r_debug.r_state = LD_RDEBUG_STATE;
+    my__r_debug.r_map = my_context->linkmap;
+
+    return my_context->r_debug;
+}
+
 void AddMainElfToLinkmap(elfheader_t* elf)
 {
     linkmap_t* lm = addLinkMapLib(NULL);    // main elf will have a null lib link
@@ -1303,6 +1336,8 @@ void AddMainElfToLinkmap(elfheader_t* elf)
     lm->l_addr = (Elf64_Addr)GetElfDelta(elf);
     lm->l_name = my_context->fullpath;
     lm->l_ld = GetLoadedDynamicSection(elf);
+
+    getMainRDebug();
 }
 
 needed_libs_t* new_neededlib(int n)

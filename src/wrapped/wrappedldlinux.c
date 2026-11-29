@@ -38,6 +38,8 @@ void stSetup(box64context_t* context)
     my___libc_stack_end = context->stack + context->stacksz;
 }
 
+EXPORT r_debug_t my__r_debug;
+
 #ifdef STATICBUILD
 #include <link.h>
 extern void* __libc_enable_secure;

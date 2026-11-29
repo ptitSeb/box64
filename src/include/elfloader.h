@@ -103,6 +103,19 @@ int ElfGetSymTabStartEnd64(elfheader_t* head, uintptr_t *offs, uintptr_t *end, c
 void* GetNativeSymbolUnversioned(void* lib, const char* name);
 
 void AddMainElfToLinkmap(elfheader_t* lib);
+#ifdef BOX32
+void AddMainElfToLinkmap32(elfheader_t* lib);
+#endif
+
+typedef struct r_debug_s r_debug_t;
+// The struct a main ELF's DT_DEBUG points to, described by the link map of the loaded ELFs.
+// Defined in librarian/library.c, and lazily created because an ELF's .dynamic is patched during
+// its own load (in 32bits, that happens before AddMainElfToLinkmap32)
+r_debug_t* getMainRDebug(void);
+#ifdef BOX32
+typedef struct r_debug32_s r_debug32_t;
+r_debug32_t* getMainRDebug32(void);
+#endif
 
 void PltResolver32(x64emu_t* emu);
 void PltResolver64(x64emu_t* emu);

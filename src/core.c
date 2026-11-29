@@ -1559,7 +1559,11 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
         #endif
     }
     if(!box64_nolibs) PatchLoadedDynamicSection(elf_header);
-    AddMainElfToLinkmap(elf_header);    //TODO: LinkMap seems incorect
+#ifdef BOX32
+    if(box64_is32bits) AddMainElfToLinkmap32(elf_header);
+    else
+#endif
+        AddMainElfToLinkmap(elf_header);
     // pre-load lib if needed
     if(ld_preload.size) {
         my_context->preload = new_neededlib(0);

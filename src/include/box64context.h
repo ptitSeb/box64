@@ -38,6 +38,8 @@ typedef struct kh_mapsymbols_s kh_mapsymbols_t;
 typedef struct library_s library_t;
 typedef struct linkmap_s linkmap_t;
 typedef struct linkmap32_s linkmap32_t;
+typedef struct r_debug_s r_debug_t;
+typedef struct r_debug32_s r_debug32_t;
 typedef struct kh_threadstack_s kh_threadstack_t;
 typedef struct rbtree rbtree_t;
 typedef struct atfork_fnc_s {
@@ -209,6 +211,8 @@ typedef struct box64context_s {
     library_t           *libx11;
     linkmap_t           *linkmap;
     linkmap32_t         *linkmap32;
+    r_debug_t           *r_debug;       // what the main ELF's DT_DEBUG points to
+    r_debug32_t         *r_debug32;
     void*               sdl1allocrw;    // SDL1 AllocRW/FreeRW function
     void*               sdl1freerw;
     void*               sdl2allocrw;    // SDL2 AllocRW/FreeRW function
