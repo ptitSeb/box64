@@ -742,18 +742,24 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             YMM0(gd);
             break;
 
-        case 0x44:
+        case 0x44: {
             INST_NAME("VPCLMULQDQ Gx, Vx, Ex, Ib");
             nextop = F8;
+            int scratch[5];
             if(cpuext.pmull) {
                 d0 = fpu_get_scratch(dyn, ninst);
-                for(int l=0; l<1+vex.l; ++l) {
-                    if(!l) {
-                        GETGX_empty_VXEX(v0, v2, v1, 1);
-                        u8 = F8;
-                    } else {
-                        GETGY_empty_VYEY(v0, v2, v1);
-                    }
+            } else {
+                for(int index = 0; index < 5; ++index)
+                    scratch[index] = fpu_get_scratch(dyn, ninst);
+            }
+            for(int l=0; l<1+vex.l; ++l) {
+                if(!l) {
+                    GETGX_empty_VXEX(v0, v2, v1, 1);
+                    u8 = F8;
+                } else {
+                    GETGY_empty_VYEY(v0, v2, v1);
+                }
+                if(cpuext.pmull) {
                     switch (u8&0b00010001) {
                         case 0b00000000:
                             PMULL_128(v0, v2, v1);
@@ -770,29 +776,13 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                             PMULL2_128(v0, d0, v1);
                             break;
                     }
-                }
-            } else {
-                GETG;
-                sse_forget_reg(dyn, ninst, gd);
-                sse_reflect_reg(dyn, ninst, vex.v);
-                MOV32w(x1, gd); // gx
-                MOV32w(x2, vex.v); // vx
-                if(MODREG) {
-                    ed = (nextop&7)+(rex.b<<3);
-                    sse_forget_reg(dyn, ninst, ed);
-                    MOV32w(x3, ed);
                 } else {
-                    addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 1);
-                    if(ed!=x3) {
-                        MOVx_REG(x3, ed);
-                    }
+                    emit_pclmul_neon(dyn, ninst, v0, v2, v1, u8, scratch);
                 }
-                u8 = F8;
-                MOV32w(x4, u8);
-                CALL_(vex.l?const_native_pclmul_y:const_native_pclmul_x, -1, x3);
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
 
         //case 0x46:    // see 0x06
 

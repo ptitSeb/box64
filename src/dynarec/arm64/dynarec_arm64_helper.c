@@ -3047,6 +3047,40 @@ void doLeaveBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     MESSAGE(LOG_INFO, "-------- doLeave\n");
 }
 
+void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5])
+{
+    int zero = scratch[0];
+    int coefficients_low = scratch[1];
+    int coefficients_high = scratch[2];
+    int partial = scratch[3];
+    int shifted = scratch[4];
+    int right_byte = (select & 16) ? 8 : 0;
+
+    VEORQ(zero, zero, zero);
+    VDUPQ_8(partial, right, right_byte);
+    if(select & 1) PMULL2(coefficients_low, left, partial);
+    else PMULL(coefficients_low, left, partial);
+
+    for(int byte = 1; byte < 8; ++byte) {
+        VDUPQ_8(partial, right, right_byte + byte);
+        if(select & 1) PMULL2(partial, left, partial);
+        else PMULL(partial, left, partial);
+        VEXTQ_8(shifted, zero, partial, 16 - 2 * byte);
+        VEORQ(coefficients_low, coefficients_low, shifted);
+        if(byte == 1) {
+            VEXTQ_8(coefficients_high, partial, zero, 14);
+        } else {
+            VEXTQ_8(shifted, partial, zero, 16 - 2 * byte);
+            VEORQ(coefficients_high, coefficients_high, shifted);
+        }
+    }
+
+    VUZP1Q_8(partial, coefficients_low, coefficients_high);
+    VUZP2Q_8(shifted, coefficients_low, coefficients_high);
+    VEXTQ_8(shifted, zero, shifted, 15);
+    VEORQ(dest, partial, shifted);
+}
+
 void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate)
 {
     int strict = !BOX64ENV(dynarec_fastround);

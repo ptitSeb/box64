@@ -1358,6 +1358,7 @@
 #define emit_pf         STEPNAME(emit_pf)
 #define emit_fcomi      STEPNAME(emit_fcomi)
 #define emit_scalar_fp_to_int STEPNAME(emit_scalar_fp_to_int)
+#define emit_pclmul_neon STEPNAME(emit_pclmul_neon)
 
 #define x87_do_push         STEPNAME(x87_do_push)
 #define x87_do_push_empty   STEPNAME(x87_do_push_empty)
@@ -1536,6 +1537,7 @@ void emit_shld16(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s5, int s3, 
 void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4);
 void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2);
 void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate);
+void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5]);
 
 // x87 helper
 // cache of the local stack counter, to avoid update at every call, return old internal stack counter
