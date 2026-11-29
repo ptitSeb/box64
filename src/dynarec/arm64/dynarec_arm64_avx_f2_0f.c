@@ -488,21 +488,28 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             nextop = F8;
             GETEXSD(v1, 0, 1);
             GETGX_empty_VX(v0, v2);
-            u8 = F8;
-            if(((u8&15)!=0x0b) && ((u8&15)!=0x0f)) {
-                if((u8&15)>7)
+            u8 = F8 & 15;
+            if (u8 == 0 || u8 == 4) {
+                q0 = fpu_get_scratch(dyn, ninst);
+                FCMEQD(q0, v2, v1);
+                if (u8 == 4) VMVNQ(q0, q0);
+                if (v0 != v2) VMOVQ(v0, v2);
+                VMOVeD(v0, 0, q0, 0);
+                YMM0(gd);
+                break;
+            }
+            if(u8!=0x0b && u8!=0x0f) {
+                if(u8>7)
                     FCMPD(v1, v2);
                 else
                     FCMPD(v2, v1);
             }
             // TODO: create a test for this one, there might be an issue with cases 9, 10 and 13
             if(v0!=v2) VMOVQ(v0, v2);
-            switch(u8&15) {
-                case 0x00: CSETMx(x2, cEQ); break;  // Equal
+            switch(u8) {
                 case 0x01: CSETMx(x2, cCC); break;  // Less than
                 case 0x02: CSETMx(x2, cLS); break;  // Less or equal
                 case 0x03: CSETMx(x2, cVS); break;  // NaN
-                case 0x04: CSETMx(x2, cNE); break;  // Not Equal or unordered
                 case 0x05: CSETMx(x2, cCS); break;  // Greater or equal or unordered
                 case 0x06: CSETMx(x2, cHI); break;  // Greater or unordered
                 case 0x07: CSETMx(x2, cVC); break;  // not NaN
