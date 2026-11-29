@@ -184,14 +184,23 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     SETFLAGS(X_OF, SF_SUBSET);
                     GETED(0);
                     GETGD;
-                    MRS_nzcv(x3);
-                    IFNATIVE_BEFORE(NF_VF) {
-                        LSRw(x4, x3, NZCV_V);
+                    if (cpuext.flagm) {
+                        IFNATIVE_BEFORE(NF_VF) {
+                            CSETw(x4, cVS);
+                            RMIF(x4, 63, 0b0010);
+                        } else {
+                            RMIF(xFlags, F_OF - 1, 0b0010);
+                        }
                     } else {
-                        LSRw(x4, xFlags, F_OF);
+                        MRS_nzcv(x3);
+                        IFNATIVE_BEFORE(NF_VF) {
+                            LSRw(x4, x3, NZCV_V);
+                        } else {
+                            LSRw(x4, xFlags, F_OF);
+                        }
+                        BFIx(x3, x4, NZCV_C, 1); // set C
+                        MSR_nzcv(x3);      // load CC into ARM CF
                     }
-                    BFIx(x3, x4, NZCV_C, 1); // set C
-                    MSR_nzcv(x3);      // load CC into ARM CF
                     IFX(X_OF) {
                         ADCSxw_REG(gd, gd, ed);
                         CSETw(x3, cCS);
