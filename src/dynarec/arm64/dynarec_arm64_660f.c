@@ -1720,15 +1720,10 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETEX(q0, 0, 0);
             GETGX_empty(q1);
             if(!BOX64ENV(dynarec_fastnan)) {
-                v0 = fpu_get_scratch(dyn, ninst);
-                v1 = fpu_get_scratch(dyn, ninst);
-                // check if any input value was NAN
-                VFCMEQQD(v0, q0, q0);    // 0 if NAN, 1 if not NAN
+                const int signs = fpu_get_scratch(dyn, ninst);
+                VSHRQ_64(signs, q0, 63);
                 VFSQRTQD(q1, q0);
-                VFCMEQQD(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
-                VSHLQ_64(v1, v1, 63);   // only keep the sign bit
-                VORRQ(q1, q1, v1);      // NAN -> -NAN
+                VSLIQ_64(q1, signs, 63);
             } else {
                 VFSQRTQD(q1, q0);
             }

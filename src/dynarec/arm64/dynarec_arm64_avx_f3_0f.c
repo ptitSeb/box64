@@ -151,16 +151,11 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             d1 = fpu_get_scratch(dyn, ninst);
             if(!BOX64ENV(dynarec_fastnan)) {
                 q0 = fpu_get_scratch(dyn, ninst);
-                q1 = fpu_get_scratch(dyn, ninst);
-                // check if any input value was NAN
-                FCMEQS(q0, d0, d0);    // 0 if NAN, 1 if not NAN
+                VSHR_32(q0, d0, 31);
             }
             FSQRTS(d1, d0);
             if(!BOX64ENV(dynarec_fastnan)) {
-                FCMEQS(q1, d1, d1);    // 0 => out is NAN
-                VBIC(q1, q0, q1);      // forget it in any input was a NAN already
-                VSHL_32(q1, q1, 31);   // only keep the sign bit
-                VORR(d1, d1, q1);      // NAN -> -NAN
+                VSLI_32(d1, q0, 31);
             }
             if(v0!=v2) VMOVQ(v0, v2);
             VMOVeS(v0, 0, d1, 0);
