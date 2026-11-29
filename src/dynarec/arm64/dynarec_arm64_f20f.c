@@ -165,15 +165,10 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             MARK_XMM_SCALAR(gd);
             if(MODREG) MARK_XMM_SCALAR((nextop&7)+(rex.b<<3));
             if(!BOX64ENV(dynarec_fastnan)) {
-                v0 = fpu_get_scratch(dyn, ninst);
-                v1 = fpu_get_scratch(dyn, ninst);
-                // check if any input value was NAN
-                FCMEQD(v0, d0, d0);    // 0 if NAN, 1 if not NAN
+                const int signs = fpu_get_scratch(dyn, ninst);
+                USHR_64(signs, d0, 63);
                 FSQRTD(d1, d0);
-                FCMEQD(v1, d1, d1);    // 0 => out is NAN
-                VBIC(v1, v0, v1);      // forget it in any input was a NAN already
-                SHL_64(v1, v1, 63);   // only keep the sign bit
-                VORR(d1, d1, v1);      // NAN -> -NAN
+                VSLIQ_64(d1, signs, 63);
                 VMOVeD(q0, 0, d1, 0);
             } else if(XMMH_UNNEEDED(gd)) {
                 FSQRTD(q0, d0);  // upper 64 dead: compute in place, skip preserve
