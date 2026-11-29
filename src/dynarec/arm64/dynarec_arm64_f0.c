@@ -704,7 +704,9 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             }
                             SETFLAGS(X_ZF, SF_SUBSET);
                             addr = geted(dyn, addr, ninst, nextop, &wback, x1, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 0);
-                            if(!ALIGNED_ATOMICxw) {
+                            const int aligned = rex.w || !cpuext.atomics ? ALIGNED_ATOMICxw
+                                : BOX64ENV(dynarec_aligned_atomics) || (fixedaddress && !rex.seg && !(fixedaddress & 7));
+                            if (!aligned) {
                                 // commit df before branch, CALL_S in GPF path has FORCE_DFNONE
                                 if(rex.w && BOX64DRENV(dynarec_safeflags)>1)
                                     CHECK_DFNONE(0);
@@ -722,21 +724,33 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                                     B_MARK2(cNE);    // unaligned
                                 }
                             }
-                            if(cpuext.atomics) {
-                                MOVx_REG(x2, xRAX);
-                                MOVx_REG(x3, xRDX);
-                                MOVx_REG(x4, xRBX);
-                                MOVx_REG(x5, xRCX);
-                                CASPALxw(x2, x4, wback);
-                                // preserve upper bits of EAX/EDX if equal, per CMPXCHG8B semantics
-                                CMPSxw_REG(x2, xRAX);
-                                CCMPxw(x3, xRDX, 0, cEQ);
-                                CSELx(xRAX, xRAX, x2, cEQ);
-                                CSELx(xRDX, xRDX, x3, cEQ);
+                            if (cpuext.atomics) {
+                                if (rex.w) {
+                                    MOVx_REG(x2, xRAX);
+                                    MOVx_REG(x3, xRDX);
+                                    MOVx_REG(x4, xRBX);
+                                    MOVx_REG(x5, xRCX);
+                                    CASPALxw(x2, x4, wback);
+                                    CMPSxw_REG(x2, xRAX);
+                                    CCMPxw(x3, xRDX, 0, cEQ);
+                                    CSELx(xRAX, xRAX, x2, cEQ);
+                                    CSELx(xRDX, xRDX, x3, cEQ);
+                                } else {
+                                    MOVx_REG(x2, xRAX);
+                                    BFIx(x2, xRDX, 32, 32);
+                                    MOVx_REG(x3, xRBX);
+                                    BFIx(x3, xRCX, 32, 32);
+                                    MOVx_REG(x4, x2);
+                                    CASALx(x4, x3, wback);
+                                    CMPSx_REG(x4, x2);
+                                    Bcond(cEQ, 3 * 4);
+                                    MOVw_REG(xRAX, x4);
+                                    LSRx(xRDX, x4, 32);
+                                }
                                 UFLAG_IF {
                                     IFNATIVE(NF_EQ) {} else {CSETw(x1, cEQ);}
                                 }
-                                if(!ALIGNED_ATOMICxw) {
+                                if (!aligned) {
                                     B_MARK3_nocond;
                                 }
                             } else {
@@ -759,11 +773,11 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                                 UFLAG_IF {
                                     IFNATIVE(NF_EQ) {} else {MOV32w(x1, 0);}
                                 }
-                                if(!ALIGNED_ATOMICxw) {
+                                if (!aligned) {
                                     B_MARK3_nocond;
                                 }
                             }
-                            if(!ALIGNED_ATOMICxw) {
+                            if (!aligned) {
                                 MARK2;
                                 if(rex.w && BOX64DRENV(dynarec_safeflags)>1) {
                                     // unaligned memory cause a GPF
