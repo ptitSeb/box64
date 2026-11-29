@@ -688,13 +688,15 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             YMM0(gd);
             break;
 
-        case 0x40:
+        case 0x40: {
             INST_NAME("VDPPS Gx, Vx, Ex, Ib");
             nextop = F8;
             u8 = geted_ib(dyn, addr, ninst, nextop);
-            q0 = fpu_get_scratch(dyn, ninst);
+            unsigned output_mask = u8 & 0x0f;
+            int broadcast = output_mask & (output_mask - 1);
             // first mask
-            if((u8&0x0f)!=0x0f) {
+            if(broadcast && output_mask != 0x0f) {
+                q0 = fpu_get_scratch(dyn, ninst);
                 wb1 = 0; // mask
                 for(int i=0; i<4; ++i)
                     if(u8&(1<<i))
@@ -719,14 +721,18 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     VANDQ(v0, v0, q1);  // second mask
                 }
                 VFADDPQS(v0, v0, v0);
-                FADDPS(v0, v0);
-                VDUPQ_32(v0, v0, 0);
-                if((u8&0x0f)!=0x0f) {
-                    VANDQ(v0, v0, q0);  // first mask
+                if (broadcast) {
+                    VFADDPQS(v0, v0, v0);
+                    if (output_mask != 0x0f) VANDQ(v0, v0, q0);
+                } else {
+                    FADDPS(v0, v0);
+                    if (!output_mask) VEORQ(v0, v0, v0);
+                    else if (output_mask != 1) VEXTQ_8(v0, v0, v0, 16 - 4 * __builtin_ctz(output_mask));
                 }
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
 
         case 0x41:
             INST_NAME("VDPPD Gx, Vx, Ex, Ib");
@@ -734,17 +740,17 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             GETGX_empty_VXEX(v0, v1, v2, 0);
             u8 = F8;
             VFMULQD(v0, v1, v2);
-            // mask some, duplicate all, mask some
             for(int i=0; i<2; ++i)
                 if(!(u8&(1<<(4+i)))) {
                     VMOVQDfrom(v0, i, xZR);
                 }
-            FADDPD(v0, v0);
-            VDUPQ_64(v0, v0, 0);
-            for(int i=0; i<2; ++i)
-                if(!(u8&(1<<i))) {
-                    VMOVQDfrom(v0, i, xZR);
-                }
+            if ((u8 & 3) == 3) {
+                VFADDPQD(v0, v0, v0);
+            } else {
+                FADDPD(v0, v0);
+                if (!(u8 & 3)) VEORQ(v0, v0, v0);
+                else if ((u8 & 3) == 2) VEXTQ_8(v0, v0, v0, 8);
+            }
             YMM0(gd);
             break;
 
