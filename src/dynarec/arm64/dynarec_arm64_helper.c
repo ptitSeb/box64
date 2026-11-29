@@ -3047,6 +3047,60 @@ void doLeaveBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     MESSAGE(LOG_INFO, "-------- doLeave\n");
 }
 
+void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate)
+{
+    int strict = !BOX64ENV(dynarec_fastround);
+    if(strict && cpuext.frintts) {
+        int rounded = fpu_get_scratch(dyn, ninst);
+        if(is_double) {
+            if(rex.w) {
+                if(truncate) FRINT64ZD(rounded, src);
+                else FRINT64XD(rounded, src);
+            } else {
+                if(truncate) FRINT32ZD(rounded, src);
+                else FRINT32XD(rounded, src);
+            }
+        } else {
+            if(rex.w) {
+                if(truncate) FRINT64ZS(rounded, src);
+                else FRINT64XS(rounded, src);
+            } else {
+                if(truncate) FRINT32ZS(rounded, src);
+                else FRINT32XS(rounded, src);
+            }
+        }
+        src = rounded;
+    } else {
+        if(!truncate) {
+            int rounded = fpu_get_scratch(dyn, ninst);
+            if(is_double) FRINTID(rounded, src);
+            else FRINTIS(rounded, src);
+            src = rounded;
+        }
+        if(strict) {
+            int below_limit = fpu_get_scratch(dyn, ninst);
+            int negative_infinity = fpu_get_scratch(dyn, ninst);
+            if(is_double) {
+                MOV64x(x4, rex.w ? 0x43e0000000000000ULL : 0x41e0000000000000ULL);
+                FMOVDx(below_limit, x4);
+                MOV64x(x4, 0xfff0000000000000ULL);
+                FMOVDx(negative_infinity, x4);
+                FCMGTD(below_limit, below_limit, src);
+            } else {
+                MOV32w(x4, rex.w ? 0x5f000000 : 0x4f000000);
+                FMOVSw(below_limit, x4);
+                MOV32w(x4, 0xff800000);
+                FMOVSw(negative_infinity, x4);
+                FCMGTS(below_limit, below_limit, src);
+            }
+            VBSLQ(below_limit, src, negative_infinity);
+            src = below_limit;
+        }
+    }
+    if(is_double) FCVTZSxwD(dest, src);
+    else FCVTZSxwS(dest, src);
+}
+
 void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2)
 {
     const int comparison_flags = (1 << F_ZF) | (1 << F_PF) | (1 << F_CF);
