@@ -1930,24 +1930,14 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     VFRINT32XSQ(v0, v1); // handle overflow
                     VFCVTZSQS(v0, v0);
                 } else {
-                    MRS_fpsr(x5);
-                    MOV32w(x4, 0x80000000);
-                    d0 = fpu_get_scratch(dyn, ninst);
-                    for(int i=0; i<4; ++i) {
-                        BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                        MSR_fpsr(x5);
-                        if(i) {
-                            VMOVeS(d0, 0, v1, i);
-                            FRINTXS(d0, d0);
-                        } else {
-                            FRINTXS(d0, v1);
-                        }
-                        VFCVTZSs(d0, d0);
-                        MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                        TBZ(x5, FPSR_IOC, 4+4);
-                        VMOVQSfrom(d0, 0, x4);
-                        VMOVeS(v0, i, d0, 0);
-                    }
+                    int below_limit = fpu_get_scratch(dyn, ninst);
+                    int indefinite = fpu_get_scratch(dyn, ninst);
+                    MOVIQ_32_lsl(below_limit, 0x4f, 3);
+                    MOVIQ_32_lsl(indefinite, 0x80, 3);
+                    VFCMGTQS(below_limit, below_limit, v1);
+                    VFRINTXSQ(v0, v1);
+                    VFCVTZSQS(v0, v0);
+                    VBIFQ(v0, indefinite, below_limit);
                 }
                 MRS_fpsr(x5);
                 emit_mxcsr_raise_precision_fpsr(x5, x4);
@@ -3463,34 +3453,27 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETEX(v1, 0, 0);
             GETGX_empty(v0);
             if(BOX64ENV(dynarec_fastround)) {
-                VFCVTZSQD(v0, v1);  // convert double -> int64
-                SQXTN_32(v0, v0);   // convert int64 -> int32 with saturation in lower part, RaZ high part
+                VFCVTZSQD(v0, v1);
+            } else if(cpuext.frintts) {
+                VFRINT32ZDQ(v0, v1);
+                VFCVTZSQD(v0, v0);
             } else {
-                if(cpuext.frintts) {
-                    VFRINT32ZDQ(v0, v1); // handle overflow
-                    VFCVTZSQD(v0, v0);  // convert double -> int64
-                    SQXTN_32(v0, v0);   // convert int64 -> int32 with saturation in lower part, RaZ high part
-                } else {
-                    MRS_fpsr(x5);
-                    ORRw_mask(x4, xZR, 1, 0);    //0x80000000
-                    d0 = fpu_get_scratch(dyn, ninst);
-                    for(int i=0; i<2; ++i) {
-                        BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                        MSR_fpsr(x5);
-                        if(i) {
-                            VMOVeD(d0, 0, v1, i);
-                            FCVTZSwD(x1, d0);
-                        } else {
-                            FCVTZSwD(x1, v1);
-                        }
-                        MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                        TBZ(x5, FPSR_IOC, 4+4);
-                        MOVw_REG(x1, x4);
-                        VMOVQSfrom(v0, i, x1);
-                    }
-                    VMOVQDfrom(v0, 1, xZR);
-                }
+                int below_max = fpu_get_scratch(dyn, ninst);
+                int valid = fpu_get_scratch(dyn, ninst);
+                int negative_infinity = fpu_get_scratch(dyn, ninst);
+                MOV64x(x4, 0x41e0000000000000ULL);
+                VDUPQD(below_max, x4);
+                MOV64x(x4, 0xc1e0000000200000ULL);
+                VDUPQD(valid, x4);
+                MOV64x(x4, 0xfff0000000000000ULL);
+                VDUPQD(negative_infinity, x4);
+                VFCMGTQD(below_max, below_max, v1);
+                VFCMGTQD(valid, v1, valid);
+                VANDQ(valid, valid, below_max);
+                VBSLQ(valid, v1, negative_infinity);
+                VFCVTZSQD(v0, valid);
             }
+            SQXTN_32(v0, v0);
             break;
         case 0xE7:
             INST_NAME("MOVNTDQ Ex, Gx");

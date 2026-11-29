@@ -111,66 +111,12 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             break;
 
         case 0x2C:
-            INST_NAME("CVTTSS2SI Gd, Ex");
+        case 0x2D:
+            INST_NAME(opcode == 0x2C ? "CVTTSS2SI Gd, Ex" : "CVTSS2SI Gd, Ex");
             nextop = F8;
             GETGD;
             GETEXSS(d0, 0, 0);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);
-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                MSR_fpsr(x5);
-            }
-            if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
-                v0 = fpu_get_scratch(dyn, ninst);
-                if(rex.w) {
-                    FRINT64ZS(v0, d0);
-                } else {
-                    FRINT32ZS(v0, d0);
-                }
-                FCVTZSxwS(gd, v0);
-            } else {
-                FCVTZSxwS(gd, d0);
-            }
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                TBZ_NEXT(x5, FPSR_IOC);
-                if(rex.w) {
-                    ORRx_mask(gd, xZR, 1, 1, 0);    //0x8000000000000000
-                } else {
-                    ORRw_mask(gd, xZR, 1, 0);    //0x80000000
-                }
-            }
-            break;
-        case 0x2D:
-            INST_NAME("CVTSS2SI Gd, Ex");
-            nextop = F8;
-            GETGD;
-            GETEXSS(q0, 0, 0);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);
-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                MSR_fpsr(x5);
-            }
-            d1 = fpu_get_scratch(dyn, ninst);
-            if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
-                if(rex.w) {
-                    FRINT64XS(d1, q0);
-                } else {
-                    FRINT32XS(d1, q0);
-                }
-            } else {
-                FRINTIS(d1, q0);
-            }
-            FCVTZSxwS(gd, d1);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                TBZ_NEXT(x5, FPSR_IOC);
-                if(rex.w) {
-                    ORRx_mask(gd, xZR, 1, 1, 0);    //0x8000000000000000
-                } else {
-                    ORRw_mask(gd, xZR, 1, 0);    //0x80000000
-                }
-            }
+            emit_scalar_fp_to_int(dyn, ninst, rex, gd, d0, 0, opcode == 0x2C);
             break;
 
         case 0x38:  /* MAP */
@@ -386,40 +332,17 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 if(cpuext.frintts) {
                     VFRINT32ZSQ(v0, v1);
                     VFCVTZSQS(v0, v0);
-                    MRS_fpsr(x5);
-                    emit_mxcsr_raise_precision_fpsr(x5, x4);
                 } else {
-                    // try to transform the 4 values first, then fall back to 1 at time if needed
-                    BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                    MSR_fpsr(x5);
-                    d0 = fpu_get_scratch(dyn, ninst);
-                    if(v0!=v1) {
-                        VFCVTZSQS(v0, v1);
-                    } else {
-                        VFCVTZSQS(d0, v1);
-                    }
-                    MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                    emit_mxcsr_raise_precision_fpsr(x5, x1);
-                    if(v0!=v1) {
-                        TBZ_NEXT(x5, FPSR_IOC);
-                    } else {
-                        TBNZ_MARK(x5, FPSR_IOC);
-                        VMOVQ(v0, d0);
-                        B_NEXT_nocond;
-                        MARK;
-                    }
-                    ORRw_mask(x4, xZR, 1, 0);    //0x80000000
-                    for(int i=0; i<4; ++i) {
-                        BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                        MSR_fpsr(x5);
-                        VMOVeS(d0, 0, v1, i);
-                        VFCVTZSs(d0, d0);
-                        MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                        TBZ(x5, FPSR_IOC, 4+4);
-                        VMOVQSfrom(d0, 0, x4);
-                        VMOVeS(v0, i, d0, 0);
-                    }
+                    int below_limit = fpu_get_scratch(dyn, ninst);
+                    int indefinite = fpu_get_scratch(dyn, ninst);
+                    MOVIQ_32_lsl(below_limit, 0x4f, 3);
+                    MOVIQ_32_lsl(indefinite, 0x80, 3);
+                    VFCMGTQS(below_limit, below_limit, v1);
+                    VFCVTZSQS(v0, v1);
+                    VBIFQ(v0, indefinite, below_limit);
                 }
+                MRS_fpsr(x5);
+                emit_mxcsr_raise_precision_fpsr(x5, x4);
             }
             break;
         case 0x5C:
