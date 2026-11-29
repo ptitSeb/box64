@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <string.h>
 #include <math.h>
+#include <float.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -105,8 +106,27 @@ void native_fprem(x64emu_t* emu)
             ST0.d = x - (y * q);
         }
 #else
+#ifdef ARM64
+        const double quotient = trunc(x / y);
+        const double divisor = fabs(y);
+        q = (int64_t)quotient;
+        if (quotient == 0.0) {
+            ST0.d = x;
+        } else if (fabs(quotient) < 0x1p52 && divisor >= DBL_MIN * 0x1p52) {
+            const double remainder = __builtin_fma(-quotient, y, x);
+            if (remainder == 0.0)
+                ST0.d = copysign(0.0, x);
+            else if (fabs(remainder) < divisor && signbit(remainder) == signbit(x))
+                ST0.d = remainder;
+            else
+                ST0.d = fmod(x, y);
+        } else {
+            ST0.d = fmod(x, y);
+        }
+#else
         ST0.d = fmod(x, y);
         q = (int64_t)trunc(x / y);
+#endif
 #endif
     }
     //q &= 7;   //why forcing all low bits (and so C0, C1 & C3) to 1?
