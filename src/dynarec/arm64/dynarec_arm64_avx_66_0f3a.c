@@ -63,21 +63,49 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
 
     switch(opcode) {
         case 0x00:
-        case 0x01:
+        case 0x01: {
             if(opcode) {INST_NAME("VPERMPD Gx, Ex, Imm8");} else {INST_NAME("VPERMQ Gx, Ex, Imm8");}
             nextop = F8;
             GETGX_empty_EX(v0, q0, 1);
             u8 = F8;
-            if(v0==q0) d0 = fpu_get_scratch(dyn, ninst);
-            if(v0==q0 || !MODREG) d1 = fpu_get_scratch(dyn, ninst);
-            q1 = d1;
+            const unsigned lower = u8 & 15;
+            const unsigned upper = u8 >> 4;
+            const int upper_uses_low_source = !(upper & 2) || !(upper & 8);
+            const int delay_low = v0 == q0 && lower != 4 && upper_uses_low_source && lower != upper;
+            int result_low = delay_low ? fpu_get_scratch(dyn, ninst) : v0;
+            if (!MODREG) q1 = fpu_get_scratch(dyn, ninst);
             GETGY_empty_EY(v1, q1);
-            if(v0==q0) { VMOVQ(d0, q0); VMOVQ(d1, q1); } else {d1 = q1; d0 = q0;}
-            VMOVeD(v0, 0, ((u8>>1)&1)?d1:d0, (u8>>0)&1);
-            VMOVeD(v0, 1, ((u8>>3)&1)?d1:d0, (u8>>2)&1);
-            VMOVeD(v1, 0, ((u8>>5)&1)?d1:d0, (u8>>4)&1);
-            VMOVeD(v1, 1, ((u8>>7)&1)?d1:d0, (u8>>6)&1);
+            for (int half = 0; half < 2; ++half) {
+                if (half && lower == upper) {
+                    VMOVQ(v1, v0);
+                    break;
+                }
+                unsigned selector = half ? upper : lower;
+                unsigned first = selector & 3;
+                unsigned second = selector >> 2;
+                int first_source = (first & 2) ? q1 : q0;
+                int second_source = (second & 2) ? q1 : q0;
+                int dest = half ? v1 : result_low;
+                if (first == second) {
+                    VDUPQ_64(dest, first_source, first & 1);
+                } else if (first_source == second_source) {
+                    if (first & 1) VEXTQ_8(dest, first_source, first_source, 8);
+                    else if (dest != first_source) VMOVQ(dest, first_source);
+                } else if ((first & 1) == (second & 1)) {
+                    if (first & 1) VZIP2Q_64(dest, first_source, second_source);
+                    else VZIP1Q_64(dest, first_source, second_source);
+                } else if (first & 1) {
+                    VEXTQ_8(dest, first_source, second_source, 8);
+                } else if (dest == second_source) {
+                    VMOVeD(dest, 0, first_source, 0);
+                } else {
+                    if (dest != first_source) VMOVQ(dest, first_source);
+                    VMOVeD(dest, 1, second_source, 1);
+                }
+            }
+            if (delay_low) VMOVQ(v0, result_low);
             break;
+        }
         case 0x02:
             INST_NAME("VPBLENDD Gx, Vx, Ex, u8");
             nextop = F8;
@@ -103,29 +131,71 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
         case 0x04:
             INST_NAME("VPERMILPS Gx, Ex, Imm8");
             nextop = F8;
-            for(int l=0; l<1+vex.l; ++l) {
-                if(!l) {
+            for (int half = 0; half < 1 + vex.l; ++half) {
+                if (!half) {
                     GETGX_empty_EX(v0, v1, 1);
                     u8 = F8;
-                    if(v0==v1) {q1 = fpu_get_scratch(dyn, ninst); VMOVQ(q1, v1);}
                 } else {
                     GETGY_empty_EY(v0, v1);
-                    if(v0==v1) {VMOVQ(q1, v1);}
                 }
-                if(u8==0x00 || u8==0x55 || u8==0xAA || u8==0xFF)
-                    VDUPQ_32(v0, (v0==v1)?q1:v1, u8&3);
-                else if(u8==0x50)
-                    VZIP1Q_32(v0, v1, v1);
-                else if(u8==0xFA)
-                    VZIP2Q_32(v0, v1, v1);
-                else if(u8==0xA0)
-                    VTRNQ1_32(v0, v1, v1);
-                else if(u8==0xF5)
-                    VTRNQ2_32(v0, v1, v1);
-                else for(int i=0; i<4; ++i)
-                    VMOVeS(v0, i, (v0==v1)?q1:v1, (u8>>(i*2))&3);
+                switch (u8) {
+                    case 0x00:
+                    case 0x55:
+                    case 0xAA:
+                    case 0xFF:
+                        VDUPQ_32(v0, v1, u8 & 3);
+                        break;
+                    case 0x44:
+                    case 0xEE:
+                        VDUPQ_64(v0, v1, u8 >> 7);
+                        break;
+                    case 0x50:
+                        VZIP1Q_32(v0, v1, v1);
+                        break;
+                    case 0xFA:
+                        VZIP2Q_32(v0, v1, v1);
+                        break;
+                    case 0xA0:
+                        VTRNQ1_32(v0, v1, v1);
+                        break;
+                    case 0xF5:
+                        VTRNQ2_32(v0, v1, v1);
+                        break;
+                    case 0xB1:
+                        VREV64Q_32(v0, v1);
+                        break;
+                    case 0x39:
+                        VEXTQ_8(v0, v1, v1, 4);
+                        break;
+                    case 0x4E:
+                        VEXTQ_8(v0, v1, v1, 8);
+                        break;
+                    case 0x93:
+                        VEXTQ_8(v0, v1, v1, 12);
+                        break;
+                    case 0xE4:
+                        if (v0 != v1) VMOVQ(v0, v1);
+                        break;
+                    default:
+                        if (!half) {
+                            const uint64_t lane_bytes[] = {0x03020100, 0x07060504, 0x0b0a0908, 0x0f0e0d0c};
+                            uint64_t mask_low = lane_bytes[u8 & 3] | (lane_bytes[(u8 >> 2) & 3] << 32);
+                            uint64_t mask_high = lane_bytes[(u8 >> 4) & 3] | (lane_bytes[u8 >> 6] << 32);
+                            q1 = fpu_get_scratch(dyn, ninst);
+                            TABLE64_(x1, mask_low);
+                            FMOVDx(q1, x1);
+                            if (mask_low == mask_high) {
+                                VDUPQ_64(q1, q1, 0);
+                            } else {
+                                TABLE64_(x1, mask_high);
+                                VMOVQDfrom(q1, 1, x1);
+                            }
+                        }
+                        VTBLQ1_8(v0, v1, q1);
+                        break;
+                }
             }
-            if(!vex.l) YMM0(gd);
+            if (!vex.l) YMM0(gd);
             break;
         case 0x05:
             INST_NAME("VPERMILD Gx, Ex, Imm8");
@@ -557,38 +627,49 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             }
             YMM0(gd);
             break;
-        case 0x21:
+        case 0x21: {
             INST_NAME("VINSERTPS Gx, Vx, Ex, Ib");
             nextop = F8;
-            if (MODREG) {
-                GETGX_empty_VXEX(v0, v2, v1, 1);
-                u8 = F8;
-                if(v0==v1) {
-                    d0 = fpu_get_scratch(dyn, ninst);
-                    VMOVQ(d0, v1);
-                    if(v0!=v2) VMOVQ(v0, v2);
-                    VMOVeS(v0, (u8>>4)&3, d0, (u8>>6)&3);
-                } else {
-                    if(v0!=v2) VMOVQ(v0, v2);
-                    VMOVeS(v0, (u8>>4)&3, v1, (u8>>6)&3);
-                }
-            } else {
-                GETGX_empty_VX(v0, v2);
-                if(v0!=v2) VMOVQ(v0, v2);
+            if (!MODREG) {
                 SMREAD();
-                addr = geted(dyn, addr, ninst, nextop, &wback, x1, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 1);
-                u8 = F8;
-                LDW(x2, wback, fixedaddress);
-                VMOVQSfrom(v0, (u8>>4)&3, x2);
+                addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 1);
             }
-            uint8_t zmask = u8 & 0xf;
-            for (uint8_t i=0; i<4; i++) {
-                if (zmask & (1<<i)) {
-                    VMOVQSfrom(v0, i, wZR);
+            u8 = F8;
+            const unsigned zero_mask = u8 & 15;
+            const unsigned dst_lane = (u8 >> 4) & 3;
+            const int insert = !(zero_mask & (1 << dst_lane));
+            if (zero_mask == 15) {
+                GETGX_empty(v0);
+            } else {
+                GETVX(v2, 0);
+                if (MODREG && insert) v1 = sse_get_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), 0);
+                GETGX_empty(v0);
+                if (v0 != v2) {
+                    if (MODREG && insert && v0 == v1) {
+                        d0 = fpu_get_scratch(dyn, ninst);
+                        VMOVQ(d0, v1);
+                        v1 = d0;
+                    }
+                    VMOVQ(v0, v2);
                 }
+            }
+            if (MODREG) {
+                if (insert && (v0 != v1 || dst_lane != (u8 >> 6))) VMOVeS(v0, dst_lane, v1, u8 >> 6);
+            } else if (insert) {
+                VLD1_32(v0, dst_lane, wback);
+            } else {
+                LDW(x2, wback, 0);
+            }
+            if (zero_mask == 15) {
+                VEORQ(v0, v0, v0);
+            } else for (int lane = 0; lane < 4; lane += 2) {
+                const unsigned pair = (zero_mask >> lane) & 3;
+                if (pair == 3) { VMOVQDfrom(v0, lane / 2, xZR); }
+                else if (pair) { VMOVQSfrom(v0, lane + (pair == 2), wZR); }
             }
             YMM0(gd);
             break;
+        }
         case 0x22:
             if (rex.w) {
                 INST_NAME("VPINSRQ Gx, Vx, ED, Ib");
