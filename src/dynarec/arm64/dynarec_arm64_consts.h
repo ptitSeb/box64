@@ -105,6 +105,12 @@ typedef enum arm64_consts_s {
     const_4f_1_m1_1_m1,
     const_2d_1_m1,
     const_4s_0_1_2_3,
+    const_aeskeygen_shuffle,
+    const_aes_shiftrows,
+    const_aes_invshiftrows,
+    const_aes_subbytes,
+    const_aes_invsubbytes,
+    const_aeskeygen_neon_shuffle,
 
     const_last
 } arm64_consts_t;

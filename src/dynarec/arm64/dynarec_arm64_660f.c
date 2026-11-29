@@ -1167,122 +1167,42 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     VREV32Q_16(v0, q0);
                     break;
 
-                case 0xDB:
+                case 0xDB: {
                     INST_NAME("AESIMC Gx, Ex");  // AES-NI
                     nextop = F8;
+                    GETEX(q1, 0, 0);
+                    GETGX_empty(q0);
                     if(cpuext.aes) {
-                        GETEX(q1, 0, 0);
-                        GETGX_empty(q0);
                         AESIMC(q0, q1);
                     } else {
-                        GETEX(q1, 0, 0);
-                        GETGX_empty(q0);
-                        if(q0!=q1) {
-                            VMOVQ(q0, q1);
+                        int scratch[4];
+                        for (int index = 0; index < 4; ++index) {
+                            scratch[index] = fpu_get_scratch(dyn, ninst);
                         }
-                        sse_forget_reg(dyn, ninst, gd);
-                        MOV32w(x1, gd);
-                        CALL(const_native_aesimc, -1);
+                        emit_aes_mixcolumns_neon(dyn, ninst, q0, q1, 1, scratch);
                     }
                     break;
+                }
                 case 0xDC:
-                    INST_NAME("AESENC Gx, Ex");  // AES-NI
-                    nextop = F8;
-                    if(cpuext.aes) {
-                        GETEX(q1, 0, 0);
-                        GETGX(q0, 1);
-                        v0 = fpu_get_scratch(dyn, ninst);  // ARM64 internal operation differs a bit from x86_64
-                        VEORQ(v0, q0, q1);
-                        AESE(v0, q1);
-                        AESMC(v0, v0);
-                        VEORQ(q0, v0, q1);
-                    } else {
-                        GETG;
-                        GETEX(q1, 0, 0);
-                        if(MODREG && (gd==(nextop&7)+(rex.b<<3))) {
-                            d0 = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(d0, q1);
-                        } else d0 = -1;
-                        sse_forget_reg(dyn, ninst, gd);
-                        MOV32w(x1, gd);
-                        CALL(const_native_aese, -1);
-                        GETGX(q0, 1);
-                        VEORQ(q0, q0, (d0!=-1)?d0:q1);
-                    }
-                    break;
                 case 0xDD:
-                    INST_NAME("AESENCLAST Gx, Ex");  // AES-NI
-                    nextop = F8;
-                    if(cpuext.aes) {
-                        GETEX(q1, 0, 0);
-                        GETGX(q0, 1);
-                        v0 = fpu_get_scratch(dyn, ninst);  // ARM64 internal operation differs a bit from x86_64
-                        VEORQ(v0, q0, q1);
-                        AESE(v0, q1);
-                        VEORQ(q0, v0, q1);
-                    } else {
-                        GETG;
-                        GETEX(q1, 0, 0);
-                        if(MODREG && (gd==(nextop&7)+(rex.b<<3))) {
-                            d0 = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(d0, q1);
-                        } else d0 = -1;
-                        sse_forget_reg(dyn, ninst, gd);
-                        MOV32w(x1, gd);
-                        CALL(const_native_aeselast, -1);
-                        GETGX(q0, 1);
-                        VEORQ(q0, q0, (d0!=-1)?d0:q1);
-                    }
-                    break;
                 case 0xDE:
-                    INST_NAME("AESDEC Gx, Ex");  // AES-NI
+                case 0xDF: {
+                    const unsigned aes_opcode = nextop;
+                    if (aes_opcode == 0xDC) { INST_NAME("AESENC Gx, Ex"); }
+                    else if (aes_opcode == 0xDD) { INST_NAME("AESENCLAST Gx, Ex"); }
+                    else if (aes_opcode == 0xDE) { INST_NAME("AESDEC Gx, Ex"); }
+                    else { INST_NAME("AESDECLAST Gx, Ex"); }
                     nextop = F8;
-                    if(cpuext.aes) {
-                        GETEX(q1, 0, 0);
-                        GETGX(q0, 1);
-                        v0 = fpu_get_scratch(dyn, ninst);  // ARM64 internal operation differs a bit from x86_64
-                        VEORQ(v0, q0, q1);
-                        AESD(v0, q1);
-                        AESIMC(v0, v0);
-                        VEORQ(q0, v0, q1);
-                    } else {
-                        GETG;
-                        GETEX(q1, 0, 0);
-                        if(MODREG && (gd==(nextop&7)+(rex.b<<3))) {
-                            d0 = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(d0, q1);
-                        } else d0 = -1;
-                        sse_forget_reg(dyn, ninst, gd);
-                        MOV32w(x1, gd);
-                        CALL(const_native_aesd, -1);
-                        GETGX(q0, 1);
-                        VEORQ(q0, q0, (d0!=-1)?d0:q1);
+                    GETEX(q1, 0, 0);
+                    GETGX(q0, 1);
+                    int scratch[7];
+                    const int scratch_count = cpuext.aes ? 1 : 7;
+                    for (int index = 0; index < scratch_count; ++index) {
+                        scratch[index] = fpu_get_scratch(dyn, ninst);
                     }
+                    emit_aes_round(dyn, ninst, q0, q0, q1, aes_opcode >= 0xDE, aes_opcode & 1, scratch);
                     break;
-                case 0xDF:
-                    INST_NAME("AESDECLAST Gx, Ex");  // AES-NI
-                    nextop = F8;
-                    if(cpuext.aes) {
-                        GETEX(q1, 0, 0);
-                        GETGX(q0, 1);
-                        v0 = fpu_get_scratch(dyn, ninst);  // ARM64 internal operation differs a bit from x86_64
-                        VEORQ(v0, q0, q1);
-                        AESD(v0, q1);
-                        VEORQ(q0, v0, q1);
-                    } else {
-                        GETG;
-                        GETEX(q1, 0, 0);
-                        if(MODREG && (gd==(nextop&7)+(rex.b<<3))) {
-                            d0 = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(d0, q1);
-                        } else d0 = -1;
-                        sse_forget_reg(dyn, ninst, gd);
-                        MOV32w(x1, gd);
-                        CALL(const_native_aesdlast, -1);
-                        GETGX(q0, 1);
-                        VEORQ(q0, q0, (d0!=-1)?d0:q1);
-                    }
-                    break;
+                }
                 case 0xF0:
                     INST_NAME("MOVBE Gw, Ew");
                     nextop=F8;
@@ -1724,24 +1644,10 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 case 0xDF:
                     INST_NAME("AESKEYGENASSIST Gx, Ex, Ib");  // AES-NI
                     nextop = F8;
-                    GETG;
-                    sse_forget_reg(dyn, ninst, gd);
-                    MOV32w(x1, gd); // gx
-                    if(MODREG) {
-                        ed = (nextop&7)+(rex.b<<3);
-                        sse_forget_reg(dyn, ninst, ed);
-                        MOV32w(x2, ed);
-                        MOV32w(x3, 0);  //p = NULL
-                    } else {
-                        MOV32w(x2, 0);
-                        addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 1);
-                        if(ed!=x3) {
-                            MOVx_REG(x3, ed);
-                        }
-                    }
+                    GETEX(v1, 0, 1);
+                    GETGX_empty(v0);
                     u8 = F8;
-                    MOV32w(x4, u8);
-                    CALL(const_native_aeskeygenassist, -1);
+                    emit_aes_keygenassist(dyn, ninst, v0, v1, u8);
                     break;
 
                 default:
