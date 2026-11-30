@@ -2419,8 +2419,8 @@ static void nativeFlagsTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2)
     uint8_t nc_before = dyn->insts[ninst].normal_carry;
     if(dyn->insts[ninst].invert_carry)
         nc_before = 0;
-    uint8_t flags_after = dyn->insts[jmp].need_nat_flags;
-    uint8_t nc_after = dyn->insts[jmp].normal_carry;
+    uint8_t flags_after = dyn->insts[jmp].nat_flags_in;
+    uint8_t nc_after = dyn->insts[jmp].normal_carry_in;
     if(dyn->insts[jmp].nat_flags_op==NAT_FLAG_OP_TOUCH) {
         flags_after = dyn->insts[jmp].before_nat_flags;
         nc_after = dyn->insts[jmp].normal_carry_before;
