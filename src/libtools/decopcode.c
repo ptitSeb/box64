@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <stdint.h>
 #include <sys/mman.h>
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__loongarch__)
 #include <signal.h>
 #include <ucontext.h>
 #endif
@@ -399,6 +399,14 @@ int write_opcode(uintptr_t rip, uintptr_t native_ip, int is32bits, void* uctx)
                 // Data abort from EL0 with WnR set, not a cache maintenance operation (bit 8)
                 return(esr&(1<<6))?1:0;
         }
+    }
+    #elif defined(__loongarch__) && !defined(LA64_ABI_1)
+    if(uctx) {
+        uint32_t flags = ((ucontext_t*)uctx)->uc_mcontext.__flags;
+        if(flags & SC_ADDRERR_WR)
+            return 1;
+        if(flags & SC_ADDRERR_RD)
+            return 0;
     }
     #endif
     // TODO, on RiSCV and LoongArch, it would be easier to analyse the opcode at the native IP instead, as opcode that write to memory are more limited in quantity
