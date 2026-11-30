@@ -27,8 +27,7 @@ sudo systemctl restart systemd-binfmt
 
 ### Note about Box32
 
-If you want to build Box64 with the Box32 option, you will need to add `-DBOX32=ON` to the cmake command. That will enable 32bits process to be run with Box64.
-If you also want binfmt integration on 32bits binaries, you also need to add `-DBOX32_BINFMT=ON` to the cmake command.
+Box32 is enabled by default, allowing 32bits process to be run with Box64. You can disable it by adding `-DBOX32=OFF` to the cmake command. Binfmt integration on 32bits binaries is also enabled by default. You can disable it by adding `-DBOX32_BINFMT=OFF` to the cmake command.
 
 ### Note about WowBox64
 
