@@ -1590,7 +1590,7 @@ void div32(x64emu_t *emu, uint32_t s)
 
 void div64(x64emu_t *emu, uint64_t s)
 {
-	__int128 dvd, div, mod;
+	unsigned __int128 dvd, div, mod;
 	RESET_FLAGS(emu);
 	CLEAR_FLAG(F_CF);
 	CLEAR_FLAG(F_SF);
@@ -1605,14 +1605,14 @@ void div64(x64emu_t *emu, uint64_t s)
 		SET_FLAG(F_PF);
 	}
 
-	dvd = (((__int128)R_RDX) << 64) | R_RAX;
+	dvd = (((unsigned __int128)R_RDX) << 64) | R_RAX;
 	if (s == 0) {
 		INTR_RAISE_DIV0(emu);
 		return;
 	}
 	div = dvd / (unsigned __int128)s;
 	mod = dvd % (unsigned __int128)s;
-	if (div > 0xffffffffffffffffL) {
+	if (div >> 64) {
 		INTR_RAISE_DIV0(emu);
 		return;
 	}
