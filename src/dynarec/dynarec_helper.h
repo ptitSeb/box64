@@ -27,10 +27,6 @@
  * 1: Includes a1, b1, c1
  * 2: Includes LEVEL1, plus a2, b2, c2
  * 3: Includes LEVEL2, plus d
- *
- * WEAKBARRIER levels (fine-grained):
- * 1: Use dmb.ishld and dmb.ishst over dmb.ish for more performance
- * 2. All 1. Plus disabled the last write barriers (c1, c2)
  */
 
 #define STRONGMEM_SIMD_WRITE 2 // The level of SIMD memory writes will be tracked
@@ -156,22 +152,15 @@
     } while (0)
 
 // An opcode will write memory, this will be put before the STORE instruction automatically.
-#define WILLWRITE()                                                                                \
-    do {                                                                                           \
-        if (STRONGMEM_LEVEL() >= dyn->insts[ninst].will_write && dyn->smwrite == 0) {              \
-            /* Will write but never written, this is the start of a SEQ, put a barrier. */         \
-            if (BOX64ENV(dynarec_weakbarrier))                                                     \
-                DMB_ISHLD();                                                                       \
-            else                                                                                   \
-                DMB_TSO();                                                                         \
-        } else if (STRONGMEM_LEVEL() >= STRONGMEM_LAST_WRITE && BOX64ENV(dynarec_weakbarrier) != 2 \
-            && dyn->insts[ninst].last_write) {                                                     \
-            /* Last write, put a barrier */                                                        \
-            if (BOX64ENV(dynarec_weakbarrier))                                                     \
-                DMB_ISHST();                                                                       \
-            else                                                                                   \
-                DMB_TSO();                                                                         \
-        }                                                                                          \
+#define WILLWRITE()                                                                             \
+    do {                                                                                        \
+        if (STRONGMEM_LEVEL() >= dyn->insts[ninst].will_write && dyn->smwrite == 0) {           \
+            /* Will write but never written, this is the start of a SEQ, put a barrier. */      \
+            DMB_ISHLD();                                                                        \
+        } else if (STRONGMEM_LEVEL() >= STRONGMEM_LAST_WRITE && dyn->insts[ninst].last_write) { \
+            /* Last write, put a barrier */                                                     \
+            DMB_ISHST();                                                                        \
+        }                                                                                       \
     } while (0)
 
 // Similar to WILLWRITE, but checks lock.
@@ -197,10 +186,7 @@
             /* It's a SEQ, put a barrier here. */                       \
             if (dyn->smwrite) {                                         \
                 /* Check if the next instruction has a end loop mark */ \
-                if (BOX64ENV(dynarec_weakbarrier))                      \
-                    DMB_ISHST();                                        \
-                else                                                    \
-                    DMB_TSO();                                          \
+                DMB_ISHST();                                            \
             }                                                           \
         }                                                               \
         dyn->smwrite = 0;                                               \

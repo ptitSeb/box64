@@ -163,13 +163,6 @@ BOX64_DYNAREC_CALLRET=1
  * 3: 包含 2 的全部内容，外加定期添加更多内存屏障。
  * 4: 模仿 x86 TSO，类似 QEMU 的方法，可用于评估目的。
 
-### BOX64_DYNAREC_VOLATILE_METADATA
-
-使用从 PE 文件解析的 volatile 元数据，仅对 64 位 Windows 游戏有效。 在 WowBox64 中可用。
-
- * 0: 不使用 volatile 元数据。
- * 1: 使用 volatile 元数据，将指导 Box64 进行更好的强内存模拟。 [默认值]
-
 ### BOX64_DYNACACHE
 
 启用或禁用动态重编译器缓存（DynaCache）。此选项默认为 1（启用）。DynaCache 默认将文件写入 home 文件夹，生成新缓存文件时会根据 BOX64_DYNACACHE_LIMIT 控制文件夹大小。
@@ -244,14 +237,6 @@ Skip N first CPU cores (Is apply before MAXCPU) 在 WowBox64 中可用。
 
  * 0: 不等待，改用解释器，可能在大量多线程或 JIT 程序上略微加速。
  * 1: 等待代码块构建完成。 [默认值]
-
-### BOX64_DYNAREC_WEAKBARRIER
-
-调整内存屏障以减少强内存模拟的性能影响。 在 WowBox64 中可用。
-
- * 0: 使用常规安全屏障。
- * 1: 使用弱屏障以获得更多性能提升。 [默认值]
- * 2: 包含 1 的全部内容，外加禁用最后的写屏障。
 
 ## 兼容性
 

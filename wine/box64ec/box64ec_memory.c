@@ -253,11 +253,9 @@ NTSTATUS WINAPI NotifyMapViewOfSection(void* unknown1, void* address, void* unkn
     const WCHAR* base;
     const WCHAR* end;
 
-    if (BOX64ENV(dynarec_volatile_metadata)) {
-        mutex_lock(&my_context->mutex_dyndump);    // the dynarec reads the ranges while filling a block under this lock
-        Box64EC_RegisterVolatileMetadata(address, 0);
-        mutex_unlock(&my_context->mutex_dyndump);
-    }
+    mutex_lock(&my_context->mutex_dyndump); // the dynarec reads the ranges while filling a block under this lock
+    Box64EC_RegisterVolatileMetadata(address, 0);
+    mutex_unlock(&my_context->mutex_dyndump);
     if (!BOX64ENV(unityplayer) || BOX64ENV(unity) ||
         NtQueryVirtualMemory(NtCurrentProcess(), address, MemoryMappedFilenameInformation, &mapped, sizeof(mapped), NULL))
         return STATUS_SUCCESS;
@@ -283,10 +281,8 @@ void WINAPI NotifyUnmapViewOfSection(void* address, BOOL is_post, NTSTATUS statu
         return;
     if (get_allocation_range(address, &start, &length)) {
         drop_blocks(start, length);
-        if (BOX64ENV(dynarec_volatile_metadata)) {
-            mutex_lock(&my_context->mutex_dyndump);
-            VolatileFenceRemoveMetadataRange(start, start + length);
-            mutex_unlock(&my_context->mutex_dyndump);
-        }
+        mutex_lock(&my_context->mutex_dyndump);
+        VolatileFenceRemoveMetadataRange(start, start + length);
+        mutex_unlock(&my_context->mutex_dyndump);
     }
 }

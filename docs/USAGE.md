@@ -163,13 +163,6 @@ Enable the emulation of x86 strong memory model. Available in WowBox64 and Box64
  * 3: All in 2, plus more memory barriers on a regular basis.
  * 4: Mimic x86 TSO similarly to QEMU's approach, for evaluation purposes.
 
-### BOX64_DYNAREC_VOLATILE_METADATA
-
-Use volatile metadata parsed from PE files, only valid for 64bit Windows games. Available in Box64EC.
-
- * 0: Do not use volatile metadata.
- * 1: Use volatile metadata, which will guide Box64 for better strong memory emulation. [Default]
-
 ### BOX64_DYNACACHE
 
 Enable/disable the Dynamic Recompiler Cache (a.k.a DynaCache). This option defaults to 1 (enable). DynaCache writes files to the home folder by default, and keeps its folder below BOX64_DYNACACHE_LIMIT when generating new cache files.
@@ -813,14 +806,6 @@ Wait or not for the building of a DynaRec code block to be ready. Available in W
 
  * 0: Do not wait and use interpreter instead, might speedup a bit on massive multithread or JIT programs.
  * 1: Wait for a DynaRec code block to be ready. [Default]
-
-### BOX64_DYNAREC_WEAKBARRIER
-
-Tweak the memory barriers to reduce the performance impact by strong memory emulation. Available in WowBox64 and Box64EC.
-
- * 0: Use regular safe barrier.
- * 1: Use weak barriers to have more performance boost. [Default]
- * 2: All in 1, plus disable the last write barriers.
 
 ## Libraries
 

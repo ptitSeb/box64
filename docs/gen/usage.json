@@ -891,26 +891,6 @@
     ]
   },
   {
-    "name": "BOX64_DYNAREC_VOLATILE_METADATA",
-    "description": "Use volatile metadata parsed from PE files, only valid for 64bit Windows games.",
-    "category": "Performance",
-    "wine": true,
-    "box64ec_only": true,
-    "configurator": false,
-    "options": [
-      {
-        "key": "0",
-        "description": "Do not use volatile metadata.",
-        "default": false
-      },
-      {
-        "key": "1",
-        "description": "Use volatile metadata, which will guide Box64 for better strong memory emulation.",
-        "default": true
-      }
-    ]
-  },
-  {
     "name": "BOX64_DYNAREC_WAIT",
     "description": "Wait or not for the building of a DynaRec code block to be ready.",
     "category": "Fragile or Legacy",
@@ -926,30 +906,6 @@
         "key": "1",
         "description": "Wait for a DynaRec code block to be ready.",
         "default": true
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNAREC_WEAKBARRIER",
-    "description": "Tweak the memory barriers to reduce the performance impact by strong memory emulation.",
-    "category": "Fragile or Legacy",
-    "wine": true,
-    "configurator": false,
-    "options": [
-      {
-        "key": "0",
-        "description": "Use regular safe barrier.",
-        "default": false
-      },
-      {
-        "key": "1",
-        "description": "Use weak barriers to have more performance boost.",
-        "default": true
-      },
-      {
-        "key": "2",
-        "description": "All in 1, plus disable the last write barriers.",
-        "default": false
       }
     ]
   },
