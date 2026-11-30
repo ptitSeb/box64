@@ -135,6 +135,15 @@ option(STATICBUILD "Set to ON to have a static build (Warning, not working)" ${S
 option(NO_LIB_INSTALL "Set ON to not install a few x86_64 libs that are used by many program" ${NO_LIB_INSTALL})
 option(NO_CONF_INSTALL "Set ON to not install config files" ${NO_CONF_INSTALL})
 
+# Box32 is not supported on static, Android or Termux builds
+if(STATICBUILD OR ANDROID OR TERMUX OR WINLATOR_GLIBC)
+    if(BOX32)
+        message(STATUS "Box32 is not supported on this target, disabling it")
+    endif()
+    set(BOX32 OFF CACHE BOOL "" FORCE)
+    set(BOX32_BINFMT OFF CACHE BOOL "" FORCE)
+endif()
+
 set(BOX64_PYTHON_MIN_VERSION 3.7)
 if(${CMAKE_VERSION} VERSION_LESS "3.12.2")
     find_package(PythonInterp ${BOX64_PYTHON_MIN_VERSION})
