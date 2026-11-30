@@ -298,26 +298,11 @@
       "1": "追踪代码块，会大幅降低程序速度并生成大量日志。"
     }
   },
-  "BOX64_DYNAREC_VOLATILE_METADATA": {
-    "description": "使用从 PE 文件解析的 volatile 元数据，仅对 64 位 Windows 游戏有效。",
-    "options": {
-      "0": "不使用 volatile 元数据。",
-      "1": "使用 volatile 元数据，将指导 Box64 进行更好的强内存模拟。"
-    }
-  },
   "BOX64_DYNAREC_WAIT": {
     "description": "是否等待代码块构建完成。",
     "options": {
       "0": "不等待，改用解释器，可能在大量多线程或 JIT 程序上略微加速。",
       "1": "等待代码块构建完成。"
-    }
-  },
-  "BOX64_DYNAREC_WEAKBARRIER": {
-    "description": "调整内存屏障以减少强内存模拟的性能影响。",
-    "options": {
-      "0": "使用常规安全屏障。",
-      "1": "使用弱屏障以获得更多性能提升。",
-      "2": "包含 1 的全部内容，外加禁用最后的写屏障。"
     }
   },
   "BOX64_DYNAREC_X87DOUBLE": {
