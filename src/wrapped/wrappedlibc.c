@@ -120,25 +120,23 @@ EXPORT ssize_t my_write(x64emu_t* emu, int fd, const void* buf, size_t count)
     return write(fd, buf, count);
 }
 
-EXPORT void* my_malloc(x64emu_t* emu, size_t size)
+// These wrappers can be passed directly to native code as callbacks.
+EXPORT void* my_malloc(size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_malloc(size);
     return actual_calloc(1, size);
 }
 
-EXPORT void* my_calloc(x64emu_t* emu, size_t n, size_t size)
+EXPORT void* my_calloc(size_t n, size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_calloc(n, size);
     return actual_calloc(n, size);
 }
 
-EXPORT void* my_realloc(x64emu_t* emu, void* p, size_t size)
+EXPORT void* my_realloc(void* p, size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active()) {
         if(!p)
             return guest_malloc(size);
@@ -148,9 +146,8 @@ EXPORT void* my_realloc(x64emu_t* emu, void* p, size_t size)
     return actual_realloc(p, size);
 }
 
-EXPORT void my_free(x64emu_t* emu, void* p)
+EXPORT void my_free(void* p)
 {
-    (void)emu;
     if(p && guest_alloc_is_active() && guest_alloc_owns(p)) {
         guest_free(p);
         return;
@@ -158,23 +155,22 @@ EXPORT void my_free(x64emu_t* emu, void* p)
     actual_free(p);
 }
 
-EXPORT void my_cfree(x64emu_t* emu, void* p)
+EXPORT void my_cfree(void* p)
 {
-    my_free(emu, p);
+    my_free(p);
 }
 
-EXPORT void* my_reallocarray(x64emu_t* emu, void* p, size_t n, size_t size)
+EXPORT void* my_reallocarray(void* p, size_t n, size_t size)
 {
     if(n && size > (size_t)-1 / n) {
         errno = ENOMEM;
         return NULL;
     }
-    return my_realloc(emu, p, n*size);
+    return my_realloc(p, n*size);
 }
 
-EXPORT void* my_memalign(x64emu_t* emu, size_t align, size_t size)
+EXPORT void* my_memalign(size_t align, size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_memalign(align, size);
     if(box64_is32bits && align==4)
@@ -182,19 +178,17 @@ EXPORT void* my_memalign(x64emu_t* emu, size_t align, size_t size)
     return actual_memalign(align, size);
 }
 
-EXPORT void* my_aligned_alloc(x64emu_t* emu, size_t align, size_t size)
+EXPORT void* my_aligned_alloc(size_t align, size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_memalign(align, size);
     if(box64_is32bits && align==4)
-        return my_memalign(emu, align, size);
+        return my_memalign(align, size);
     return actual_memalign(align, size);
 }
 
-EXPORT int my_posix_memalign(x64emu_t* emu, void** memptr, size_t align, size_t size)
+EXPORT int my_posix_memalign(void** memptr, size_t align, size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_posix_memalign(memptr, align, size);
     if(box64_is32bits && align==4)
@@ -208,25 +202,22 @@ EXPORT int my_posix_memalign(x64emu_t* emu, void** memptr, size_t align, size_t 
     return 0;
 }
 
-EXPORT void* my_valloc(x64emu_t* emu, size_t size)
+EXPORT void* my_valloc(size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_memalign(box64_pagesize, size);
     return actual_memalign(box64_pagesize, size);
 }
 
-EXPORT void* my_pvalloc(x64emu_t* emu, size_t size)
+EXPORT void* my_pvalloc(size_t size)
 {
-    (void)emu;
     if(guest_alloc_is_active())
         return guest_memalign(box64_pagesize, ALIGN(size));
     return actual_memalign(box64_pagesize, ALIGN(size));
 }
 
-EXPORT size_t my_malloc_usable_size(x64emu_t* emu, void* p)
+EXPORT size_t my_malloc_usable_size(void* p)
 {
-    (void)emu;
     if(p && guest_alloc_is_active() && guest_alloc_owns(p))
         return guest_usable_size(p);
 #if defined(ANDROID) || defined(STATICBUILD)
@@ -236,16 +227,16 @@ EXPORT size_t my_malloc_usable_size(x64emu_t* emu, void* p)
 #endif
 }
 
-EXPORT void my_free_sized(x64emu_t* emu, void* p, size_t size)
+EXPORT void my_free_sized(void* p, size_t size)
 {
     (void)size;
-    my_free(emu, p);
+    my_free(p);
 }
 
-EXPORT void my_free_aligned_sized(x64emu_t* emu, void* p, size_t align, size_t size)
+EXPORT void my_free_aligned_sized(void* p, size_t align, size_t size)
 {
     (void)align; (void)size;
-    my_free(emu, p);
+    my_free(p);
 }
 
 EXPORT int my_brk(x64emu_t* emu, void* addr)
@@ -270,14 +261,14 @@ EXPORT void* my_sbrk(x64emu_t* emu, intptr_t inc)
     return sbrk(inc);
 }
 
-EXPORT void* my___libc_malloc(x64emu_t* emu, size_t size) __attribute__((alias("my_malloc")));
-EXPORT void* my___libc_calloc(x64emu_t* emu, size_t n, size_t size) __attribute__((alias("my_calloc")));
-EXPORT void* my___libc_realloc(x64emu_t* emu, void* p, size_t size) __attribute__((alias("my_realloc")));
-EXPORT void my___libc_free(x64emu_t* emu, void* p) __attribute__((alias("my_free")));
-EXPORT void my___libc_cfree(x64emu_t* emu, void* p) __attribute__((alias("my_cfree")));
-EXPORT void* my___libc_memalign(x64emu_t* emu, size_t align, size_t size) __attribute__((alias("my_memalign")));
-EXPORT void* my___libc_valloc(x64emu_t* emu, size_t size) __attribute__((alias("my_valloc")));
-EXPORT void* my___libc_pvalloc(x64emu_t* emu, size_t size) __attribute__((alias("my_pvalloc")));
+EXPORT void* my___libc_malloc(size_t size) __attribute__((alias("my_malloc")));
+EXPORT void* my___libc_calloc(size_t n, size_t size) __attribute__((alias("my_calloc")));
+EXPORT void* my___libc_realloc(void* p, size_t size) __attribute__((alias("my_realloc")));
+EXPORT void my___libc_free(void* p) __attribute__((alias("my_free")));
+EXPORT void my___libc_cfree(void* p) __attribute__((alias("my_cfree")));
+EXPORT void* my___libc_memalign(size_t align, size_t size) __attribute__((alias("my_memalign")));
+EXPORT void* my___libc_valloc(size_t size) __attribute__((alias("my_valloc")));
+EXPORT void* my___libc_pvalloc(size_t size) __attribute__((alias("my_pvalloc")));
 EXPORT void* my___sbrk(x64emu_t* emu, intptr_t inc) __attribute__((alias("my_sbrk")));
 
 static char* guest_copy_string(const char* s)

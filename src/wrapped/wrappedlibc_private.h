@@ -18,7 +18,7 @@ GO(__adjtimex, iFp)
 GOW(adjtimex, iFp)
 //GOW(advance, 
 GO(alarm, uFu)
-GOM(aligned_alloc, pFELL)
+GOM(aligned_alloc, pFLL) //%noE
 GOW(alphasort, iFpp)
 GOW(alphasort64, iFpp)
 //GO(__arch_prctl, 
@@ -97,7 +97,7 @@ GOW(c32rtomb, LFpup)
 #else
 GOM(call_once, vFEpp)
 #endif
-GOWM(calloc, pFELL)
+GOWM(calloc, pFLL) //%noE
 //GOM(callrpc, iFpiiipppp)
 //GO(__call_tls_dtors, vFv)
 GOWM(canonicalize_file_name, pFEp)
@@ -114,7 +114,7 @@ GO(cbc_crypt, iFppuup)
 GO(cfgetispeed, uFp)
 GO(cfgetospeed, uFp)
 GO(cfmakeraw, vFp)
-GOM(cfree, vFEp)
+GOM(cfree, vFp) //%noE
 GO(cfsetispeed, iFpu)
 GO(cfsetospeed, iFpu)
 GO(cfsetspeed, iFpu)
@@ -483,13 +483,13 @@ GO(__fread_chk, LFpLLLp)
 GO(__freading, iFp)
 GO(fread_unlocked, LFpLLS)
 GO(__fread_unlocked_chk, LFpLLLp)
-GOM(free, vFEp)
+GOM(free, vFp) //%noE
 #ifdef STATICBUILD
 //GO(free_aligned_sized, vFpLL)
 //GO(free_sized, vFpL)
 #else
-GOM(free_aligned_sized, vFEpLL)
-GOM(free_sized, vFEpL)
+GOM(free_aligned_sized, vFpLL) //%noE
+GOM(free_sized, vFpL) //%noE
 #endif
 GO(freeaddrinfo, vFp)
 GOW(freeifaddrs, vFp)
@@ -1196,7 +1196,7 @@ GO(lgetxattr, lFpppL)
 //GO(__libc_alloc_buffer_copy_bytes, 
 //GO(__libc_alloc_buffer_copy_string, 
 //GO(__libc_alloc_buffer_create_failure, 
-GOM(__libc_calloc, pFELL)
+GOM(__libc_calloc, pFLL) //%noE
 //GO(__libc_clntudp_bufcreate, 
 GO(__libc_current_sigrtmax, iFv)
 //GO(__libc_current_sigrtmax_private, 
@@ -1214,23 +1214,23 @@ GOM(__libc_dlsym, pFEpp)
 //GO(__libc_fatal, 
 //GO(__libc_fcntl64, 
 //GO(__libc_fork, 
-GOM(__libc_free, vFEp)
+GOM(__libc_free, vFp) //%noE
 //GO(__libc_freeres, 
 //GO(__libc_ifunc_impl_list, 
 //GO(__libc_init_first, 
 //GO(__libc_longjmp, 
 //GO(__libc_mallinfo, 
-GOM(__libc_malloc, pFEL)
+GOM(__libc_malloc, pFL) //%noE
 //GO(__libc_mallopt, 
-GOM(__libc_memalign, pFELL)
+GOM(__libc_memalign, pFLL) //%noE
 //GO(__libc_msgrcv, 
 //GO(__libc_msgsnd, 
 //GO(__libc_pread, 
 //GO(__libc_pthread_init, 
-GOM(__libc_pvalloc, pFEL)
+GOM(__libc_pvalloc, pFL) //%noE
 //GO(__libc_pwrite, 
 //GO(__libc_readline_unlocked, 
-GOM(__libc_realloc, pFEpL)
+GOM(__libc_realloc, pFpL) //%noE
 //GO(__libc_reallocarray, 
 //GO(__libc_rpc_getport, 
 //GO(__libc_sa_len, 
@@ -1246,7 +1246,7 @@ GOM(__libc_start_main, iFEpippppp)
 GO(__libc_system, iFp)
 #endif
 //GO(__libc_thread_freeres, 
-GOM(__libc_valloc, pFEL)
+GOM(__libc_valloc, pFL) //%noE
 //GO(__libc_vfork, 
 GOW(link, iFpp)
 GO(linkat, iFipipi)
@@ -1287,13 +1287,13 @@ GOWM(madvise, iFEpLi)
 GOWM(makecontext, vFEppiV)
 GOWM(mallinfo, pFEp)
 GOWM(mallinfo2, pFEp)
-GOM(malloc, pFEL)
+GOM(malloc, pFL) //%noE
 //GO(malloc_get_state, 
 GOW(malloc_info, iFiS)
 //GO(malloc_set_state, 
 GOW(malloc_stats, vFv)
 GO(malloc_trim, iFL)
-GOM(malloc_usable_size, LFEp)
+GOM(malloc_usable_size, LFp) //%noE
 GOW(mallopt, iFii)
 //DATAB(mallwatch, 
 GO(mblen, iFpL)
@@ -1317,7 +1317,7 @@ GO(mcheck_check_all, vFv)
 GO(_mcleanup, vFv)
 GO(_mcount, vFpp)
 GO2(mcount, vFpp, _mcount)
-GOM(memalign, pFELL)
+GOM(memalign, pFLL) //%noE
 GO(memccpy, pFppiL)
 GO(memchr, pFpiL)
 GO(memcmp, iFppL)
@@ -1561,7 +1561,7 @@ GO(posix_fallocate, iFill)
 GO(posix_fallocate64, iFiII)
 //GO(__posix_getopt, 
 GOM(posix_madvise, iFEpLi)
-GOM(posix_memalign, iFEpLL)
+GOM(posix_memalign, iFpLL) //%noE
 GOW(posix_openpt, iFi)
 GOM(posix_spawn, iFEpppppp)
 GO(posix_spawn_file_actions_addclosefrom_np, iFpi)
@@ -1654,7 +1654,7 @@ GO(putwc, uFiS)
 GO(putwchar, uFi)
 GO(putwchar_unlocked, uFi)
 GO(putwc_unlocked, uFiS)
-GOM(pvalloc, pFEL)
+GOM(pvalloc, pFL) //%noE
 GO(pwrite, lFipLl)
 //GOW(__pwrite64, 
 GO(pwrite64, lFipLI)
@@ -1696,8 +1696,8 @@ GOM(__readlinkat_chk, lFEippLL)
 GOM(__readlink_chk, lFEppLL)
 //GO(__read_nocancel, 
 GOW(readv, lFipi)
-GOM(realloc, pFEpL)
-GOM(reallocarray, pFEpLL)
+GOM(realloc, pFpL) //%noE
+GOM(reallocarray, pFpLL) //%noE
 GOM(realpath, pFEpp)
 GO2(__realpath_chk, pFEppv, my_realpath)
 GO(reboot, iFi)
@@ -2388,7 +2388,7 @@ GO(utimensat, iFippi)
 GOW(utimes, iFpp)
 GOW(utmpname, iFp)
 GO(utmpxname, iFp)
-GOM(valloc, pFEL)
+GOM(valloc, pFL) //%noE
 GOWM(vasprintf, iFEppA)
 GOM(__vasprintf_chk, iFEpipp)
 GOM(vdprintf, iFEipA)
