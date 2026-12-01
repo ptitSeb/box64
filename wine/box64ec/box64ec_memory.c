@@ -129,26 +129,10 @@ static int user_range(const void* address, SIZE_T size)
 }
 #endif
 
-void WINAPI NotifyMemoryProtect(void* address, SIZE_T size, ULONG protection, BOOL is_post, NTSTATUS status)
+static void set_guest_protection(void* address, SIZE_T size, ULONG protection)
 {
-    box64ec_thr_t* thread = Box64EC_GetThreadState();
     uint32_t prot = 0;
 
-    if (!thread || thread->internal_map_depth)
-        return;
-#ifdef DYNAREC
-    // Wine returns the old protection and VirtualQuery the new one: the guest must not see the write
-    // protection of its blocks there, so lift it before (the blocks are checked again when they run)
-    if (!is_post) {
-        if (user_range(address, size)) {
-            forget_native_targets((uintptr_t)address, size);
-            unprotectDB((uintptr_t)address, size, 1);
-        }
-        return;
-    }
-#endif
-    if (!is_post || status)
-        return;
     if (!(protection & PAGE_GUARD))
         switch (protection & 0xff) {
             case PAGE_READONLY: prot = PROT_READ; break;
@@ -165,6 +149,54 @@ void WINAPI NotifyMemoryProtect(void* address, SIZE_T size, ULONG protection, BO
         drop_blocks((uintptr_t)address, size);
 #endif
     updateProtection((uintptr_t)address, size, prot);
+}
+
+void WINAPI NotifyMemoryProtect(void* address, SIZE_T size, ULONG protection, BOOL is_post, NTSTATUS status)
+{
+    box64ec_thr_t* thread = Box64EC_GetThreadState();
+
+    if (!thread || thread->internal_map_depth)
+        return;
+#ifdef DYNAREC
+    // Wine returns the old protection and VirtualQuery the new one: the guest must not see the write
+    // protection of its blocks there, so lift it before (the blocks are checked again when they run)
+    if (!is_post) {
+        if (user_range(address, size)) {
+            forget_native_targets((uintptr_t)address, size);
+            unprotectDB((uintptr_t)address, size, 1);
+        }
+        return;
+    }
+#endif
+    if (!is_post || status)
+        return;
+    set_guest_protection(address, size, protection);
+}
+
+// MEM_COMMIT over committed pages sets a new protection and MEM_RESET discards their contents, both without
+// NotifyMemoryProtect: V8 reuses its code pages this way, so their blocks must be checked again too
+void WINAPI NotifyMemoryAlloc(void* address, SIZE_T size, ULONG type, ULONG protection, BOOL is_post, NTSTATUS status)
+{
+    box64ec_thr_t* thread = Box64EC_GetThreadState();
+    int exec = protection & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY);
+
+    // only code is concerned: Wine commits heap pages with its heap lock held, and the
+    // protection records can allocate under mutex_blocks, whose holder may need that heap
+    if (!address || !thread || thread->internal_map_depth || !((type & MEM_RESET) || ((type & MEM_COMMIT) && exec)))
+        return;
+    if (is_post && status)
+        return;
+#ifdef DYNAREC
+    // again after a reset: a block checked between the pre hook and the discard is stale too
+    if (!is_post || (type & MEM_RESET)) {
+        if (user_range(address, size)) {
+            forget_native_targets((uintptr_t)address, size);
+            unprotectDB((uintptr_t)address, size, 1);
+        }
+    }
+#endif
+    if (is_post && !(type & MEM_RESET))
+        set_guest_protection(address, size, protection);
 }
 
 // the kernel side of these cannot take a write fault on a page protected for its blocks

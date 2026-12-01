@@ -2507,6 +2507,10 @@ void unprotectDB(uintptr_t addr, size_t size, int mark)
                     cleanDBFromAddressRange(cur, bend-cur, 0);
                 liftWriteProtection_locked(cur, bend, prot);
             } else if(prot&PROT_DYNAREC_R) {
+                #ifdef BOX64EC
+                // a block hashed before this change must not be published clean afterwards
+                __atomic_add_fetch(&unprotect_generation, 1, __ATOMIC_RELEASE);
+                #endif
                 if(mark)
                     cleanDBFromAddressRange(cur, bend-cur, 0);
                 prot &= ~PROT_CUSTOM;
