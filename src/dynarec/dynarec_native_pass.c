@@ -402,6 +402,9 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
             // this is the last opcode, because it will write in current block if not stopped
             ok = 0;
             need_epilog = 1;
+            // as at the other block ends, the next block may read the flags this opcode set
+            if(interblock_flags_needed(dyn, addr, rex.is32bits))
+                dyn->insts[ninst].x64.need_after |= X_PEND;
         }
         #endif
         #if STEP != 0
