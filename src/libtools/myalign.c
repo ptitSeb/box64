@@ -354,7 +354,7 @@ void myStackAlignW(x64emu_t* emu, const char* fmt, uint64_t* st, uint64_t* mysta
                         ++mystack;
                         ++p; 
                         break; // fetch an int in the stack....
-                    case ' ': state=0; ++p; break;
+                    case ' ': ++p; break;
                     default:
                         state=20; // other stuff, put an int...
                 }
