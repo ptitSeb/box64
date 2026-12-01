@@ -346,7 +346,7 @@ jobs:
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
         run: |
           cd build
-          cat <<EOF > profile.json
+          cat <<EOF > manifest.json
           {
             "type": "Box64",
             "versionName": "latest-${SHORT_COMMIT}",
@@ -355,13 +355,14 @@ jobs:
             "files": [
               {
                 "source": "box64",
-                "target": "\${localbin}/box64"
+                "target": "/usr/local/bin/box64"
               }
             ]
           }
           EOF
-          patchelf --set-interpreter /data/data/com.winlator/files/imagefs/usr/lib/ld-linux-aarch64.so.1 ./box64
-          tar --zstd -cf box64-latest.wcp box64 profile.json
+          patchelf --set-interpreter /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 ./box64
+          patchelf --set-rpath /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 ./box64
+          tar -I 'zstd --ultra -22' -cf box64-latest.wcp box64 manifest.json
 
       - name: "Package Rat File for MiceWine"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
