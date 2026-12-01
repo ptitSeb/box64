@@ -153,12 +153,12 @@ EXPORT int my32___getpagesize(x64emu_t* emu) __attribute__((alias("my32_getpages
 
 typedef int32_t (*iFiiV_t)(int32_t, int32_t, ...);
 typedef int32_t (*iFpipp_t)(void*, int32_t, void*, void*);
+typedef int32_t (*iFpi_t)(void*, int32_t);
 #if 0
 typedef int (*iFL_t)(unsigned long);
 typedef void (*vFpp_t)(void*, void*);
 typedef void (*vFpp_t)(void*, void*);
 typedef void (*vFipp_t)(int32_t, void*, void*);
-typedef int32_t (*iFpi_t)(void*, int32_t);
 typedef int32_t (*iFpp_t)(void*, void*);
 typedef int32_t (*iFpL_t)(void*, size_t);
 typedef int32_t (*iFiip_t)(int32_t, int32_t, void*);
@@ -1683,26 +1683,15 @@ EXPORT ssize_t my32_read(int fd, void* buf, size_t count)
 
 EXPORT int my32_mkstemps64(x64emu_t* emu, char* template, int suffixlen)
 {
-#if 0
-	// No iFpi_t. Redundant until further notice.
-	library_t* lib = my_lib;
-    if(!lib) return 0;
-    void* f = dlsym(lib->priv.w.lib, "mkstemps64");
-    if(f)
-        return ((iFpi_t)f)(template, suffixlen);
-#endif
-    // implement own version...
-    // TODO: check size of template, and if really XXXXXX is there
-    char* fname = strdup(template);
-    do {
-        strcpy(fname, template);
-        char num[8];
-        sprintf(num, "%06d", rand()%999999);
-        memcpy(fname+strlen(fname)-suffixlen-6, num, 6);
-    } while(!FileExist(fname, -1));
-    int ret = open(fname, O_EXCL);
-    free(fname);
-    return ret;
+    (void)emu;
+    library_t* lib = my_lib;
+    void* f = lib ? dlsym(lib->w.lib, "mkstemps64") : NULL;
+    if(!f && lib) f = dlsym(lib->w.lib, "mkstemps");
+    if(!f) {
+        errno = ENOSYS;
+        return -1;
+    }
+    return ((iFpi_t)f)(template, suffixlen);
 }
 
 EXPORT int32_t my32_ftw(x64emu_t* emu, void* pathname, void* B, int32_t nopenfd)
