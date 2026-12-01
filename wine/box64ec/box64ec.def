@@ -11,6 +11,7 @@ EXPORTS
   BTCpu64NotifyMemoryDirty
   BTCpu64NotifyReadFile
   NotifyMapViewOfSection
+  NotifyMemoryAlloc
   NotifyMemoryFree
   NotifyMemoryProtect
   NotifyUnmapViewOfSection
