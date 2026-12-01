@@ -218,6 +218,7 @@ static void fillSystemInfo(SYSTEM_INFO* si, const SYSTEM_BASIC_INFORMATION__* ba
 
     switch (cpu_info->ProcessorArchitecture) {
         case PROCESSOR_ARCHITECTURE_ARM64:
+        case PROCESSOR_ARCHITECTURE_AMD64: // what Wine reports to an ARM64EC process
             si->dwProcessorType = 0;
             break;
         default:
