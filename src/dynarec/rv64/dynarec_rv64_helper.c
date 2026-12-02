@@ -286,6 +286,7 @@ uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, 
     if (rex.is67 && IS_GPR(ret) && !rex.seg) {
         ZEXTW2(hint, ret); // truncate for is67 case only (is32bits case regs are already 32bits only)
         ret = hint;
+        if (!IS_GPR(ret)) SCRATCH_USAGE(1);
     }
     if (rex.seg && !seg_done) {
         if (scratch == ret)
@@ -315,6 +316,7 @@ uintptr_t geted16(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop
     if (!n && (m & 7) == 6) {
         offset = F16;
         MOV32w(ret, offset);
+        if (!IS_GPR(ret)) SCRATCH_USAGE(1);
     } else {
         switch (n) {
             case 0: offset = 0; break;
