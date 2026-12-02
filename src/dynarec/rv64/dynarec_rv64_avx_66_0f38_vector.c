@@ -893,10 +893,8 @@ uintptr_t dynarec64_AVX_66_0F38_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
             rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW32, grouping, width);
             VMSLT_VX(VMASK, q0, xZR, VECTOR_UNMASKED);
             VLUXEI64_V(q2, offsets, x5, VECTOR_MASKED, VECTOR_NFIELD1);
-            VAND_VX(q0, q0, xZR, VECTOR_MASKED);
             PUTGY_vector(q2, VECTOR_SEW32);
-            gd = vex.v;
-            PUTGY_vector(q0, VECTOR_SEW32);
+            simd_commit(dyn, ninst, vex.v, 0, SIMD_YMM);
             break;
         }
         case 0x98:
