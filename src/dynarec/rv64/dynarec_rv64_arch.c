@@ -338,18 +338,17 @@ void* populate_arch(dynarec_rv64_t* dyn, void* p, size_t sz)
 
 void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
 {
-    if(!db->arch_size || !db->arch)
+    if (!db->arch_size || !db->arch)
         return;
     int ninst = getX64AddressInst(db, x64pc);
     dynarec_log(LOG_INFO, "adjust_arch(...), db=%p, x64pc=%p, nints=%d", db, (void*)x64pc, ninst);
-    if(ninst<0 || ninst >= db->isize) {
-    dynarec_log(LOG_INFO, "\n");
+    if (ninst < 0 || ninst >= db->isize) {
+        dynarec_log(LOG_INFO, "\n");
         return;
     }
-    if(ninst==0) {
-    dynarec_log(LOG_INFO, "\n");
+    if (ninst == 0) {
+        dynarec_log(LOG_INFO, "\n");
         CHECK_FLAGS(emu);
-        return;
     }
     // look for state at ninst.
     arch_arch_t* arch = db->arch;
