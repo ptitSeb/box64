@@ -1581,6 +1581,10 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
                     GETGX_vector(q0, 1, dyn->vector_eew);
                     if (MODREG) {
                         ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                        if (rex.w)
+                            UP32_WRITE64(ed);
+                        else
+                            UP32_WRITE32(ed);
                         u8 = F8;
                         if (u8 & (rex.w ? 1 : 3)) {
                             if (cpuext.xtheadvector) {

@@ -443,7 +443,9 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 SCRATCH_USAGE(0);
                 i64 = F32S;
                 ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                MARKREGd(ed);
                 MOV64xw(ed, i64);
+                if (!rex.w) UP32_ZERO(ed);
             } else { // mem <= i32
                 IF_UNALIGNED(ip) {
                     addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, &lock, (1 << (2 + rex.w)) - 1, 4);

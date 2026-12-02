@@ -485,7 +485,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                             } else {
                                 INST_NAME("LOCK XADD Gd, Ed");
                                 SETFLAGS(X_ALL, SF_SET_PENDING, NAT_FLAGS_FUSION);
-                                GETGD;
+                                GETGDsd;
                                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
                                 AMOADDxw(x1, gd, wback, 1, 1);
                                 IFXORNAT (X_ALL | X_PEND) {
@@ -493,6 +493,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     emit_add32(dyn, ninst, rex, x2, gd, x3, x4, x5);
                                 }
                                 MVxw(gd, x1);
+                                if (!rex.w) UP32_ZERO(gd);
                             }
                             break;
                         default:
