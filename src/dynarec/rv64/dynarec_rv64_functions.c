@@ -407,8 +407,7 @@ int fpuCacheNeedsTransform(dynarec_rv64_t* dyn, int ninst)
     for (int a = 0; a < 16; ++a) {
         const simd_cache_t* src = &dyn->e.simd[a];
         const simd_cache_t* dst = &cache_i2.simd[a];
-        unsigned kill = (dyn->insts[i2].simd_kill >> (a * 4)) & SIMD_YMM;
-        if ((src->dirty & ~kill & ~dst->dirty) || (dst->valid & ~(src->valid & ~kill))) return 1;
+        if ((src->dirty & ~dst->dirty) || (dst->valid & ~src->valid)) return 1;
     }
     return ret;
 }
@@ -1109,7 +1108,6 @@ static void simd_analyze_entries(dynarec_rv64_t* dyn)
         instruction_rv64_t* entry = &dyn->insts[i];
         entry->simd_entry = 0;
         entry->simd_live = entry->simd_carry = 0;
-        entry->simd_kill = 0;
         entry->rvv_entry_config.bits = 0;
         if (!entry->x64.alive || !simd_is_entry(dyn, i) || (entry->x64.barrier & BARRIER_FLOAT)) continue;
         entry->simd_entry = 1;
@@ -1124,9 +1122,8 @@ static void simd_analyze_entries(dynarec_rv64_t* dyn)
             if (inst->x64.jmp || !inst->x64.has_next) break;
         }
         entry->simd_live = read;
-        entry->simd_kill = written & ~read;
         if (flow && work) simd_analyze_loop(dyn, i, flow, work);
-        entry->simd_carry &= ~entry->simd_kill;
+        entry->simd_carry &= ~(written & ~read);
         if (cpuext.vlen < 32) {
             entry->simd_live &= 0x7777777777777777ULL;
             entry->simd_carry &= 0x7777777777777777ULL;

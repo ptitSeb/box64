@@ -1057,21 +1057,6 @@ void simd_reflect_fp_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a)
     simd_flush(dyn, ninst, s1, a, SIMD_YMM, 0);
 }
 
-static void simd_discard(dynarec_rv64_t* dyn, int a, unsigned regions)
-{
-    simd_cache_t* c = &dyn->e.simd[a];
-    if (!((c->valid | c->zero | c->dirty) & regions)) return;
-    simd_snapshot(dyn, a);
-    c->valid &= ~regions;
-    c->zero &= ~regions;
-    c->dirty &= ~regions;
-    if (!c->valid && dyn->e.ssecache[a].v != -1 && dyn->e.ssecache[a].vector) {
-        extcache_free_reg(dyn, dyn->e.ssecache[a].reg);
-        dyn->e.ssecache[a].v = -1;
-    }
-    simd_check(dyn, a);
-}
-
 void simd_prepare_entry(dynarec_rv64_t* dyn, int entry, int emit)
 {
     int ninst = emit && entry ? entry - 1 : entry;
@@ -1082,9 +1067,6 @@ void simd_prepare_entry(dynarec_rv64_t* dyn, int entry, int emit)
     if (inst->nat_flags_live & (1u << s1)) s1 = x2;
     if (inst->nat_flags_live & (1u << s1)) s1 = x3;
     assert(!(inst->nat_flags_live & (1u << s1)));
-    if (!emit && inst->simd_kill)
-        for (int a = 0; a < 16; ++a)
-            simd_discard(dyn, a, (inst->simd_kill >> (a * 4)) & SIMD_YMM);
     uint64_t keep = inst->simd_zero_in;
     for (int a = 0; a < 16; ++a, keep >>= 4) {
         simd_cache_t* c = &dyn->e.simd[a];
@@ -1142,7 +1124,6 @@ void simd_transform(dynarec_rv64_t* dyn, int ninst, int s1, const extcache_t* ta
         const simd_cache_t* want = &target->simd[a];
         sse_cache_t* src = &dyn->e.ssecache[a];
         int join = dyn->insts[ninst].x64.jmp_insts;
-        if (join >= 0) simd_discard(dyn, a, (dyn->insts[join].simd_kill >> (a * 4)) & SIMD_YMM);
         unsigned proven = join >= 0 ? (dyn->insts[join].simd_zero_in >> (a * 4)) & SIMD_YMM : 0;
         assert(!(want->zero & ~(dyn->e.simd[a].zero | proven)));
         if (dst->v != -1 && dst->vector) {
