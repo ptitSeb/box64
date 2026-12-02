@@ -933,6 +933,19 @@ void mctx2emu(x64emu_t* emu, x64_mcontext_t* ctx)
     #undef GO
 }
 #ifdef DYNAREC
+#if defined(ARM64) && !defined(BOX64EC)
+void arm64_restore_signal_rounding(ucontext_t* context)
+{
+    const uintptr_t frame = CONTEXT_REG(context, xSavedSP);
+    const uint64_t saved_fpcr = *(const uint64_t*)(frame + ARM64_FRAME_FPCR_OFFSET);
+    uint64_t fpcr;
+    __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
+    const uint64_t changed = (fpcr ^ saved_fpcr) & ARM64_FPCR_RMODE_MASK;
+    if (changed)
+        __asm__ volatile("msr fpcr, %0" :: "r"(fpcr ^ changed));
+}
+#endif
+
 void copyEmu2USignalCTXreg(ucontext_t* p, x64emu_t* emu, void* new_pc)
 {
     CONTEXT_REG(p, xR8) = R_R8;

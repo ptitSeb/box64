@@ -61,32 +61,31 @@ uintptr_t dynarec64_AVX_F3_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
     switch(opcode) {
 
         case 0xF5:
-            INST_NAME("PEXT Gd, Ed, Vd");
+            INST_NAME("PEXT Gd, Vd, Ed");
             nextop = F8;
             GETGD;
             GETED(0);
             GETVD;
-            if(gd==ed || gd==vd) {
-                gb1 = gd;
-                gd = x4;
-            } else {
-                gb1 = 0;
-            }
-            // x3 = mask of mask, loop while not 0
+            if (ed != x1) MOVx_REG(x1, ed);
+            MOVx_REG(x2, vd);
+            ADDxw_U12(x3, x1, 1);
+            MOVxw_REG(gd, x2);
+            CBZxw_NEXT(x3);
             MOV32w(gd, 0);
-            MOV64x(x3, 1LL<<(rex.w?63:31));
+            CBZxw_NEXT(x1);
             MARK;
-            TSTxw_REG(ed, x3);
-            B_MARK2(cEQ);   // mask not set
-            TSTxw_REG(vd, x3);
-            CSINCxw(gd, gd, gd, cEQ);   // return gd if TRUE, else gd+1
-            RORxw(gd, gd, 1);
-            MARK2;
-            LSRxw_IMM(x3, x3, 1);
-            CBNZxw_MARK(x3);
-            RBITxw(gd, gd);
-            if(gb1)
-                MOVxw_REG(gb1, gd);
+            CLZxw(x3, x1);
+            LSLxw_REG(x2, x2, x3);
+            LSLxw_REG(x1, x1, x3);
+            MVNxw_REG(x3, x1);
+            CLZxw(x3, x3);
+            NEGxw_REG(x4, x3);
+            LSRxw_REG(x4, x2, x4);
+            LSLxw_REG(x2, x2, x3);
+            LSLxw_REG(x1, x1, x3);
+            LSLxw_REG(gd, gd, x3);
+            ORRxw_REG(gd, gd, x4);
+            CBNZxw_MARK(x1);
             break;
 
         case 0xF7:
@@ -95,8 +94,7 @@ uintptr_t dynarec64_AVX_F3_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
             GETGD;
             GETED(0);
             GETVD;
-            ANDx_mask(x3, vd, 1, 0, rex.w?5:4); // mask 0x3f/0x1f
-            ASRxw_REG(gd, ed, x3);
+            ASRxw_REG(gd, ed, vd);
             break;
 
         default:

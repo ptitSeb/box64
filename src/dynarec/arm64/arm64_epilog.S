@@ -4,6 +4,8 @@
 //called with pointer to emu as 1st parameter
 //and address to jump to as 2nd parameter
 
+#include "arm64_mapping.h"
+
 .text
 .align 4
 
@@ -19,6 +21,7 @@ arm64_epilog:
     stp     x22, x23, [x0, (8 * 12)]
     stp     x24, x25, [x0, (8 * 14)]
     stp     x26, x27, [x0, (8 * 16)] // put back reg value in emu, including EIP (so x27 must be EIP now)
+    arm64_restore_rounding 2, 3
     //restore all used register
 #ifdef _WIN32
     ldr     x18, [x0, 3104]
@@ -34,7 +37,7 @@ arm64_epilog:
     ldp     d10, d11, [sp, (8 *12)]
     ldp     d12, d13, [sp, (8 *14)]
     ldp     d14, d15, [sp, (8 *16)]
-    add     sp,  sp, (8 * 18)
+    add     sp,  sp, (ARM64_FRAME_FPCR_OFFSET + 16)
     ldp     x30, x29, [sp], 16  // saved lr
     //end, return...
     ret

@@ -57,6 +57,9 @@ void adjustregs(x64emu_t* emu, void* pc);
 void copyUCTXreg2Emu(x64emu_t* emu, ucontext_t* p, dynablock_t* db, uintptr_t ip);
 #ifdef DYNAREC
 void copyEmu2USignalCTXreg(ucontext_t* p, x64emu_t* emu, void* new_pc);
+#if defined(ARM64) && !defined(BOX64EC)
+void arm64_restore_signal_rounding(ucontext_t* context);
+#endif
 #endif
 
 //1<<1 is mutex_prot, 1<<8 is mutex_dyndump

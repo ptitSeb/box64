@@ -36,8 +36,7 @@ void emit_shl32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3
     }
     if(BOX64ENV(cputype)) {
         IFX(X_CF | X_OF) {
-            MOV32w(s4, rex.w?64:32);
-            SUBxw_REG(s4, s4, s2);
+            NEGw_REG(s4, s2);
             LSRxw_REG(s4, s1, s4);
             BFIw(xFlags, s4, F_CF, 1);
         }
@@ -48,8 +47,7 @@ void emit_shl32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3
             BFIw(xFlags, s4, F_OF, 1);
         }
         IFX(X_CF) {
-            MOV32w(s4, rex.w?64:32);
-            SUBxw_REG(s4, s4, s2);
+            NEGw_REG(s4, s2);
             LSRxw_REG(s4, s1, s4);
             BFIw(xFlags, s4, F_CF, 1);
         }
@@ -1351,42 +1349,31 @@ void emit_rcl32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3
 // emit RCR32/RCR64 instruction, from s1 , shift s2 (destroyed), store result in s1 using s3 and s4 as scratch
 void emit_rcr32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3, int s4)
 {
-    MAYUSE(s1); MAYUSE(s3); MAYUSE(s4);
-
     IFX2(X_OF, && !BOX64ENV(cputype)) {
-        EORxw_REG_LSR(s3, xFlags, s1, rex.w?63:31);
+        EORxw_REG_LSR(s3, xFlags, s1, rex.w ? 63 : 31);
         BFIw(xFlags, s3, F_OF, 1);
     }
-    SUBw_U12(s4, s2, 1);
+    SUBw_U12(s2, s2, 1);
+    CBNZw(s2, GETMARK - dyn->native_size);
     IFX(X_CF) {
-        LSRxw_REG(s3, s1, s4);
-        BFIw(xFlags, s3, F_res2, 1); // saving the value without reserving s3
+        MOVw_REG(s3, s1);
     }
-    CBNZw(s4, 4+4*3);
-    /*if(c==1)*/
-    {
-        LSRxw(s1, s1, 1);
-        BFIxw(s1, xFlags, rex.w?63:31, 1);
-        B(4+4*9);
-    } 
-    /*else*/
-    {
-        LSRxw_REG(s4, s1, s2);
-        MOVZw(s3, (rex.w?64:32));
-        SUBx_REG(s3, s3, s2);
-        UBFXw(s2, xFlags, 0, 1);    // s2 is not needed anymore
-        LSLxw_REG(s2, s2, s3);
-        ORRxw_REG(s4, s4, s2);
-        ADDx_U12(s3, s3, 1);
-        LSLxw_REG(s1, s1, s3);
-        ORRxw_REG(s1, s1, s4);
-    }
+    LSRxw(s1, s1, 1);
+    BFIxw(s1, xFlags, rex.w ? 63 : 31, 1);
+    B(GETMARK2 - dyn->native_size);
+    MARK;
+    MVNw_REG(s3, s2);
+    LSLxw(s4, s1, 1);
+    BFIxw(s4, xFlags, 0, 1);
+    LSLxw_REG(s4, s4, s3);
+    LSRxw_REG(s3, s1, s2);
+    ORRxw_REG_LSR(s1, s4, s3, 1);
+    MARK2;
     IFX(X_CF) {
-        BFXILw(xFlags, xFlags, F_res2, 1);
-        BFCw(xFlags, F_res2, 1);
+        BFIw(xFlags, s3, F_CF, 1);
     }
     IFX2(X_OF, && BOX64ENV(cputype)) {
-        LSRxw(s4, s1, rex.w?62:30);
+        LSRxw(s4, s1, rex.w ? 62 : 30);
         EORw_REG_LSR(s4, s4, s4, 1);
         BFIw(xFlags, s4, F_OF, 1);
     }
@@ -1530,8 +1517,7 @@ void emit_shrd32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
         RORxw_REG(s1, s1, s5);
     } else {
         LSRxw_REG(s1, s1, s5);
-        SUBxw_U12(s3, s5, rex.w?64:32);
-        NEGxw_REG(s3, s3);
+        NEGw_REG(s3, s5);
         LSLxw_REG(s3, s2, s3);
         ORRxw_REG(s1, s1, s3);
     }
@@ -1579,8 +1565,7 @@ void emit_shld32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     } else {
         SET_DFNONE();
     }
-    MOV32w(s3, (rex.w?64:32));
-    SUBw_REG(s3, s3, s5);
+    NEGw_REG(s3, s5);
     if(BOX64ENV(cputype)) {
         IFX(X_CF|X_OF) {
             LSRxw_REG(s4, s1, s3);

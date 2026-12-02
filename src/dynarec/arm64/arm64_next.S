@@ -2,6 +2,8 @@
 //arm update linker table for dynarec
 //called with pointer to emu as 1st parameter
 
+#include "arm64_mapping.h"
+
 .text
 .align 4
 
@@ -32,6 +34,7 @@ arm64_next:
     mov     x2, x30      // "from" is in lr, so put in x2
     add     x3, sp, 8*11    // x3 is address to change rip
     // call the function
+    arm64_restore_rounding 4, 5
     bl      LinkNext
     // preserve return value
     mov     x3, x0
@@ -43,6 +46,9 @@ arm64_next:
     ldp     x16, x17, [sp, (8 *  8)]
     ldp     x18, x27, [sp, (8 * 10)]
     add     sp,  sp, (8 * 12)
+    mrs     x5, fpcr
+    str     x5, [x28, ARM64_FRAME_FPCR_OFFSET]
+    arm64_sync_rounding 4, 5
     // return offset is jump address
     br      x3
 
@@ -67,6 +73,7 @@ arm64_next_invalid:
     mov     x2, x30      // "from" is in lr, so put in x2
     add     x3, sp, 8*11    // x3 is address to change rip
     // call the function
+    arm64_restore_rounding 4, 5
     bl      LinkNextInvalid
     // preserve return value
     mov     x3, x0
@@ -78,6 +85,9 @@ arm64_next_invalid:
     ldp     x16, x17, [sp, (8 *  8)]
     ldp     x18, x27, [sp, (8 * 10)]
     add     sp,  sp, (8 * 12)
+    mrs     x5, fpcr
+    str     x5, [x28, ARM64_FRAME_FPCR_OFFSET]
+    arm64_sync_rounding 4, 5
     // return offset is jump address
     br      x3
 

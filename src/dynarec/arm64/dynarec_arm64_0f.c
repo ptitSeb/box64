@@ -41,7 +41,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
     int d0, d1;
     int s0;
     int mask;
-    uint64_t tmp64u;
     int64_t j64;
     int64_t fixedaddress;
     int unscaled;
@@ -491,9 +490,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETGX(v0, 1);
             GETEM(q1, 0);
             d0 = fpu_get_scratch(dyn, ninst);
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
             SCVTFS(d0, q1);
-            x87_restoreround(dyn, ninst, u8);
             VMOVeD(v0, 0, d0, 0);
             break;
         case 0x2B:
@@ -549,12 +546,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETGM(q0);
             GETEXSD(v1, 0, 0);
             if (BOX64ENV(dynarec_fastround)) {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 VFRINTIS(q0, v1);
-                x87_restoreround(dyn, ninst, u8);
                 VFCVTZSS(q0, q0);
             } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
                 if(cpuext.frintts) {
                     VFRINT32XS(q0, v1);
                     VFCVTZSS(q0, q0);
@@ -578,7 +572,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         VMOVQSfrom(q0, i, x1);
                     }
                 }
-                x87_restoreround(dyn, ninst, u8);
             }
             break;
         case 0x2E:
@@ -707,12 +700,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_8(v0, q0);     // get NEG
-                    CMLT_0_8(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);  // put back positive values
-                    CMEQ_0_8(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_8(v0, q1, 7);
+                    SRSHR_8(v0, v0, 7);
+                    VMUL_8(q0, q0, v0);
                     break;
                 case 0x09:
                     INST_NAME("PSIGNW Gm,Em");
@@ -720,12 +710,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_16(v0, q0);     // get NEG
-                    CMLT_0_16(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);   // put back positive values
-                    CMEQ_0_16(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_16(v0, q1, 15);
+                    SRSHR_16(v0, v0, 15);
+                    VMUL_16(q0, q0, v0);
                     break;
                 case 0x0A:
                     INST_NAME("PSIGND Gm,Em");
@@ -733,12 +720,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    v1 = fpu_get_scratch(dyn, ninst);
-                    NEG_32(v0, q0);     // get NEG
-                    CMLT_0_32(v1, q1);  // calculate mask
-                    VBIF(v0, q0, v1);   // put back positive values
-                    CMEQ_0_32(v1, q1);  // handle case where Ex is 0
-                    VBIC(q0, v0, v1);
+                    SQSHL_32(v0, q1, 31);
+                    SRSHR_32(v0, v0, 31);
+                    VMUL_32(q0, q0, v0);
                     break;
                 case 0x0B:
                     INST_NAME("PMULHRSW Gm,Em");
@@ -778,13 +762,12 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v0 = fpu_get_scratch(dyn, ninst);
-                    VEORQ(v0, v0, v0);
                     if(cpuext.sha1) {
-                        v1 = fpu_get_scratch(dyn, ninst);
-                        VMOVeS(v1, 0, q0, 3);
-                        SHA1H(v1, v1);
-                        VMOVeS(v0, 3, v1, 0);
+                        VDUP_32(v0, q0, 3);
+                        SHA1H(v0, v0);
+                        VEXTQ_8(v0, v0, v0, 4);
                     } else {
+                        VEORQ(v0, v0, v0);
                         VMOVSto(x1, q0, 3);
                         RORw(x1, x1, 2);    // i.e. ROL 30
                         VMOVQSfrom(v0, 3, x1);
@@ -803,9 +786,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 case 0xCA:
                     INST_NAME("SHA1MSG2 Gx, Ex");
                     nextop = F8;
+                    GETGX(q0, 1);
+                    GETEX(q1, 0, 0);
                     if(cpuext.sha1) {
-                        GETGX(q0, 1);
-                        GETEX(q1, 0, 0);
                         VEXTQ_8(q0, q0, q0, 8);
                         VREV64Q_32(q0, q0);
                         if(MODREG) {
@@ -825,21 +808,16 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         VEXTQ_8(q0, q0, q0, 8);
                         VREV64Q_32(q0, q0);
                     } else {
-                        if(MODREG) {
-                            ed = (nextop&7)+(rex.b<<3);
-                            sse_reflect_reg(dyn, ninst, ed);
-                            ADDx_U12(x2, xEmu, offsetof(x64emu_t, xmm[ed]));
-                        } else {
-                            SMREAD();
-                            addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                            if(wback!=x2) {
-                                MOVx_REG(x2, wback);
-                            }
-                        }
-                        GETG;
-                        sse_forget_reg(dyn, ninst, gd);
-                        ADDx_U12(x1, xEmu, offsetof(x64emu_t, xmm[gd]));
-                        CALL(const_sha1msg2, -1);
+                        int words = fpu_get_scratch(dyn, ninst);
+                        int rotated = fpu_get_scratch(dyn, ninst);
+                        VEXTQ_8(words, q0, q1, 12);
+                        VEORQ(words, q0, words);
+                        VSHLQ_32(rotated, words, 1);
+                        VSRIQ_32(rotated, words, 31);
+                        VEXTQ_8(words, rotated, q1, 12);
+                        VEORQ(words, q0, words);
+                        VSHLQ_32(q0, words, 1);
+                        VSRIQ_32(q0, words, 31);
                     }
                     break;
                 case 0xCB:
@@ -848,32 +826,18 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if(cpuext.sha2) {
                         GETGX(q0, 1);
                         GETEX(q1, 0, 0);
-                        d0 = sse_get_reg(dyn, ninst, x1, 0, 0);
-                        v0 = fpu_get_scratch(dyn, ninst);
-                        d1 = fpu_get_scratch(dyn, ninst);
-                        if(MODREG) {
-                            v1 = fpu_get_scratch(dyn, ninst);
-                        } else
-                            v1 = q1;
-                        if(q0==d0) {
-                            // move away q0 as it would be overwritten else
-                            int tmp = fpu_get_scratch(dyn, ninst);
-                            VMOVQ(tmp, d0);
-                            d0 = tmp;
-                        }
-                        VREV64Q_32(q0, q0);
-                        if(q0==q1) {
-                            VMOVQ(v1, q0);
-                        } else {
-                            VREV64Q_32(v1, q1);
-                        }
-                        VZIP1Q_64(v0, v1, q0);
-                        VZIP2Q_64(v1, v1, q0);
-                        SHA256H(v1, v0, d0);
-                        VREV64Q_32(d1, q1);
-                        VZIP2Q_64(d1, d1, q0);
-                        SHA256H2(v0, d1, d0);
-                        VZIP2Q_64(q0, v0, v1);
+                        int message = sse_get_reg(dyn, ninst, x1, 0, 0);
+                        int abcd = fpu_get_scratch(dyn, ninst);
+                        int efgh = fpu_get_scratch(dyn, ninst);
+                        int next_abcd = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VZIP1Q_64(efgh, q1, q0);
+                        VZIP2Q_64(abcd, q1, q0);
+                        VREV64Q_32(efgh, efgh);
+                        VREV64Q_32(abcd, abcd);
+                        VMOVQ(next_abcd, abcd);
+                        SHA256H(next_abcd, efgh, message);
+                        SHA256H2(efgh, abcd, message);
+                        VZIP2Q_64(q0, efgh, next_abcd);
                         VREV64Q_32(q0, q0);
                     } else {
                         if(MODREG) {
@@ -897,26 +861,24 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 case 0xCC:
                     INST_NAME("SHA256MSG1 Gx, Ex");
                     nextop = F8;
+                    GETGX(q0, 1);
+                    GETEX(q1, 0, 0);
                     if(cpuext.sha2) {
-                        GETGX(q0, 1);
-                        GETEX(q1, 0, 0);
                         SHA256SU0(q0, q1);
                     } else {
-                        if(MODREG) {
-                            ed = (nextop&7)+(rex.b<<3);
-                            sse_reflect_reg(dyn, ninst, ed);
-                            ADDx_U12(x2, xEmu, offsetof(x64emu_t, xmm[ed]));
-                        } else {
-                            SMREAD();
-                            addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                            if(wback!=x2) {
-                                MOVx_REG(x2, wback);
-                            }
-                        }
-                        GETG;
-                        sse_forget_reg(dyn, ninst, gd);
-                        ADDx_U12(x1, xEmu, offsetof(x64emu_t, xmm[gd]));
-                        CALL(const_sha256msg1, -1);
+                        int words = fpu_get_scratch(dyn, ninst);
+                        int rotated7 = fpu_get_scratch(dyn, ninst);
+                        int rotated18 = fpu_get_scratch(dyn, ninst);
+                        int shifted = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VEXTQ_8(words, q0, q1, 4);
+                        VSHLQ_32(rotated7, words, 25);
+                        VSRIQ_32(rotated7, words, 7);
+                        VSHLQ_32(rotated18, words, 14);
+                        VSRIQ_32(rotated18, words, 18);
+                        VSHRQ_32(shifted, words, 3);
+                        VEORQ(rotated7, rotated7, rotated18);
+                        VEORQ(rotated7, rotated7, shifted);
+                        VADDQ_32(q0, q0, rotated7);
                     }
                     break;
                 case 0xCD:
@@ -925,16 +887,11 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if(cpuext.sha2) {
                         GETGX(q0, 1);
                         GETEX(q1, 0, 0);
-                        v0 = fpu_get_scratch(dyn, ninst);
-                        v1 = fpu_get_scratch(dyn, ninst);
-                        d0 = fpu_get_scratch(dyn, ninst);
-                        VEORQ(v1, v1, v1);
-                        VMOVQ(v0, q0);
-                        SHA256SU1(v0, v1, q1);  // low v0 are ok and also need to be feed again SHA256SU1 to get the high part
-                        VTRNQ1_64(d0, v0, v0);  // duplicate low to hi
-                        VEXTQ_8(q0, q0, q0, 8); // invert low/high now
-                        SHA256SU1(q0, v1, d0);  // low is destination high
-                        VEXTQ_8(q0, d0, q0, 8);
+                        int zero = fpu_get_scratch(dyn, ninst);
+                        int schedule = MODREG ? fpu_get_scratch(dyn, ninst) : q1;
+                        VEORQ(zero, zero, zero);
+                        VZIP2Q_64(schedule, zero, q1);
+                        SHA256SU1(q0, zero, schedule);
                     } else {
                         if(MODREG) {
                             ed = (nextop&7)+(rex.b<<3);
@@ -1103,23 +1060,20 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             INST_NAME("MOVMSKPS Gd, Ex");
             nextop = F8;
             GETGD;
-            MOV32w(gd, 0);
             if(MODREG) {
                 // EX is an xmm reg
                 q0 = fpu_get_scratch(dyn, ninst);
                 GETEX(v0, 0, 0);
-                SQXTN_16(q0, v0);   // reduces the 4 32bits to 4 16bits
-                VMOVQDto(x1, q0, 0);
-                LSRx(x1, x1, 15);
-                BFIx(gd, x1, 0, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 1, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 2, 1);
-                LSRx(x1, x1, 16);
-                BFIx(gd, x1, 3, 1);
+                q1 = fpu_get_scratch(dyn, ninst);
+                TABLE64C(x1, const_4s_0_1_2_3);
+                VLDR128_U12(q1, x1, 0);
+                VSHRQ_32(q0, v0, 31);
+                USHLQ_32(q0, q0, q1);
+                UADDLVQ_32(q0, q0);
+                VMOVSto(gd, q0, 0);
             } else {
                 // EX is memory
+                MOV32w(gd, 0);
                 SMREAD();
                 addr = geted(dyn, addr, ninst, nextop, &ed, x2, &fixedaddress, NULL, 0x3f<<3, 7, rex, NULL, 1, 0);
                 LDPx_S7_offset(x1, x2, ed, fixedaddress);
@@ -1139,15 +1093,10 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETEX(q0, 0, 0);
             GETGX_empty(q1);
             if(!BOX64ENV(dynarec_fastnan)) {
-                v0 = fpu_get_scratch(dyn, ninst);
-                v1 = fpu_get_scratch(dyn, ninst);
-                // check if any input value was NAN
-                VFCMEQQS(v0, q0, q0);    // 0 if NAN, 1 if not NAN
+                const int signs = fpu_get_scratch(dyn, ninst);
+                VSHRQ_32(signs, q0, 31);
                 VFSQRTQS(q1, q0);
-                VFCMEQQS(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
-                VSHLQ_32(v1, v1, 31);   // only keep the sign bit
-                VORRQ(q1, q1, v1);      // NAN -> -NAN
+                VSLIQ_32(q1, signs, 31);
             } else {
                 VFSQRTQS(q1, q0);
             }
@@ -1484,7 +1433,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 if(rex.w) {
                     FMOVDx(v0, ed);
                 } else {
-                    VEOR(v0, v0, v0);
                     FMOVSw(v0, ed);
                 }
             } else {
@@ -1518,42 +1466,22 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 u8 = F8;
                 v1 = mmx_get_reg(dyn, ninst, x1, x2, x3, (nextop&7));
                 v0 = mmx_get_reg_empty(dyn, ninst, x1, x2, x3, gd);
-                if(u8==0x4E) {
-                    if(v0==v1) {
-                        VEXT_8(v0, v0, v0, 4); // Swap Up/Lower 32bits parts
-                    } else {
-                        VMOVeS(v0, 0, v1, 1);
-                        VMOVeS(v0, 1, v1, 0);
-                    }
-                } else if(u8==0x00) {
-                    // duplicate lower 16bits to all spot
-                    VDUP_16(v0, v1, 0);
-                } else if(u8==0x55) {
-                    // duplicate 16bits slot 1 to all spot
-                    VDUP_16(v0, v1, 1);
-                } else if(u8==0xAA) {
-                    // duplicate 16bits slot 2 to all spot
-                    VDUP_16(v0, v1, 2);
-                } else if(u8==0xFF) {
-                    // duplicate 16bits slot 3 to all spot
-                    VDUP_16(v0, v1, 3);
-                } else if(v0!=v1) {
-                    VMOVeH(v0, 0, v1, (u8>>(0*2))&3);
-                    VMOVeH(v0, 1, v1, (u8>>(1*2))&3);
-                    VMOVeH(v0, 2, v1, (u8>>(2*2))&3);
-                    VMOVeH(v0, 3, v1, (u8>>(3*2))&3);
+                if (u8 == 0xe4) {
+                    if (v0 != v1)
+                        FMOVD(v0, v1);
+                } else if (u8 == 0x4e) {
+                    VEXT_8(v0, v1, v1, 4);
+                } else if (u8 == 0x00 || u8 == 0x55 || u8 == 0xaa || u8 == 0xff) {
+                    VDUP_16(v0, v1, u8 & 3);
                 } else {
-                    uint64_t swp[4] = {
-                        (0)|(1<<8),
-                        (2)|(3<<8),
-                        (4)|(5<<8),
-                        (6)|(7<<8)
-                    };
+                    uint64_t mask = 0;
+                    for (int lane = 0; lane < 4; ++lane) {
+                        uint64_t source_byte = ((u8 >> (lane * 2)) & 3) * 2;
+                        mask |= (source_byte | ((source_byte + 1) << 8)) << (lane * 16);
+                    }
                     d0 = fpu_get_scratch(dyn, ninst);
-                    tmp64u = swp[(u8>>(0*2))&3] | (swp[(u8>>(1*2))&3]<<16);
-                    tmp64u |= (swp[(u8>>(2*2))&3]<<32) | (swp[(u8>>(3*2))&3]<<48);
-                    MOV64x(x2, tmp64u);
-                    VMOVQDfrom(d0, 0, x2);
+                    TABLE64_(x2, mask);
+                    FMOVDx(d0, x2);
                     VTBL1_8(v0, v1, d0);
                 }
             } else {
@@ -1897,6 +1825,12 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SETFLAGS(X_ALL, SF_SET_PENDING);
             GETGD;
             GETED(0);
+            UFLAG_IF2(==0 && MODREG && ed==gd) {
+                SET_DFNONE();
+                NEGw_REG(x3, xRCX);
+                RORxw_REG(ed, ed, x3);
+                break;
+            }
             if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
             if(rex.w) {
                 ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
@@ -1987,6 +1921,11 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SETFLAGS(X_ALL, SF_SET_PENDING);
             GETGD;
             GETED(0);
+            UFLAG_IF2(==0 && MODREG && ed==gd) {
+                SET_DFNONE();
+                RORxw_REG(ed, ed, xRCX);
+                break;
+            }
             if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
             if(rex.w) {
                 ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
@@ -2034,43 +1973,14 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                         if(ed!=x1) {MOVx_REG(x1, ed);}
                         CALL(rex.is32bits?const_fpu_fxrstor32:const_fpu_fxrstor64, -1);
-                        SYNC_FPCR_ROUND(x1, x2);
+                        #ifdef BOX64EC
+                        simd_sync_rounding(dyn, ninst, xZR, x1, x2);
+                        #endif
                         break;
                     case 2:
                         INST_NAME("LDMXCSR Md");
                         GETED(0);
-                        STRw_U12(ed, xEmu, offsetof(x64emu_t, mxcsr));
-                        SYNC_FPCR_ROUND(x2, x3);
-                        if(BOX64ENV(sse_flushto0)) {
-                            MRS_fpcr(x2);                   // get fpscr
-                            LSRw_IMM(x3, ed, 15);           // get FZ bit
-                            BFIw(x2, x3, 24, 1);            // inject FZ bit
-                            EORw_REG_LSR(x3, x3, ed, 1);    // FZ xor DAZ
-                            BFIw(x2, x3, 1, 1);             // inject AH bit
-                            MSR_fpcr(x2);                   // put new fpscr
-                        }
-                        if(BOX64ENV(sse_flushto0)) {
-                            // try to sync mxcsr with fpsr on the flag side
-                            /* mapping is
-                                ARM <-> X86
-                                 0  <->  0  // Invalid operation
-                                 1  <->  2  // Divide by 0
-                                 2  <->  3  // Overflow
-                                 3  <->  4  // underflow
-                                 4  <->  5  // Inexact
-                                 5  <->  1  // denormal
-                            */
-                            // doing X86 -> ARM here, 543210 => 432150
-                            if(ed!=x1)
-                                MOVw_REG(x1, ed);   // x1 = 543210
-                            UBFXw(x2, x1, 1, 5);   // x2 = 54321
-                            BFIw(x1, x2, 2, 4); // x1 = 432110
-                            LSRw(x2, x2, 4);    // x2 = 5
-                            BFIw(x1, x2, 1, 1); // x1 = 432150
-                            MRS_fpsr(x2);
-                            BFIx(x2, x1, 0, 6);
-                            MSR_fpsr(x2);
-                        }
+                        emit_ldmxcsr(dyn, ninst, ed);
                         break;
                     case 3:
                         INST_NAME("STMXCSR Md");
@@ -2106,7 +2016,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         if(ed!=x1) {MOVx_REG(x1, ed);}
                         MOV32w(x2, rex.is32bits);
                         CALL(const_fpu_xrstor, -1);
-                        SYNC_FPCR_ROUND(x1, x2);
+                        #ifdef BOX64EC
+                        simd_sync_rounding(dyn, ninst, xZR, x1, x2);
+                        #endif
                         break;
                     case 7:
                         INST_NAME("CLFLUSH Ed");
@@ -2493,8 +2405,8 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             TSTxw_REG(ed, ed);
             B_MARK(cEQ);
             CLZxw(gd, ed);    // gd gets leading 0
-            SUBxw_U12(gd, gd, rex.w?63:31);
-            NEGxw_REG(gd, gd);   // complement
+            // For nonzero inputs, XOR with width - 1 converts CLZ to the BSR index.
+            EORxw_mask(gd, gd, rex.w?1:0, 0, rex.w?5:4);
             if (BOX64DRENV(dynarec_safeflags) && !BOX64ENV(cputype)) {
                 IFX(X_PF)
                     MOVxw_REG(x3, gd);
@@ -2637,7 +2549,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 LDRH_U12(gd, wback, u8*2);
             }
             break;
-        case 0xC6:
+        case 0xC6: {
             INST_NAME("SHUFPS Gx, Ex, Ib");
             nextop = F8;
             GETGX(v0, 1);
@@ -2647,47 +2559,67 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             } else
                 v1 = sse_get_reg(dyn, ninst, x1, (nextop&7)+(rex.b<<3), 0);
             u8 = F8;
-            if(v0==v1 && (u8&0x3)==((u8>>2)&3) && (u8&0xf)==((u8>>4)&0xf)) {
-                VDUPQ_32(v0, v0, u8&3);
-            } else if(v0==v1 && (u8==0xe0)) {   // easy special case
+            if (v0 == v1 && (u8 == 0x00 || u8 == 0x55 || u8 == 0xaa || u8 == 0xff)) {
+                VDUPQ_32(v0, v0, u8 & 3);
+            } else if (v0 == v1 && u8 == 0xe0) {
                 VMOVeS(v0, 1, v0, 0);
-            } else if(v0==v1 && (u8==0xe5)) {   // easy special case
+            } else if (v0 == v1 && u8 == 0xe5) {
                 VMOVeS(v0, 0, v0, 1);
-            } else if(v0==v1 && (u8==0x39)) {
+            } else if (v0 == v1 && u8 == 0x39) {
                 VEXTQ_8(v0, v0, v0, 4);
-            } else if(u8==0x4E && MODREG) {
+            } else if (v0 == v1 && u8 == 0xb1) {
+                VREV64Q_32(v0, v0);
+            } else if (MODREG && u8 == 0x44) {
+                VZIP1Q_64(v0, v0, v1);
+            } else if (MODREG && u8 == 0xee) {
+                VZIP2Q_64(v0, v0, v1);
+            } else if (MODREG && u8 == 0x4e) {
                 VEXTQ_8(v0, v0, v1, 8);
+            } else if (MODREG && u8 == 0x88) {
+                VUZP1Q_32(v0, v0, v1);
+            } else if (MODREG && u8 == 0xdd) {
+                VUZP2Q_32(v0, v0, v1);
+            } else if (MODREG && u8 == 0xe4) {
+                if (v0 != v1)
+                    VMOVeD(v0, 1, v1, 1);
             } else {
-                d0 = fpu_get_scratch(dyn, ninst);
-                // first two elements from Gx
-                if((u8&0xf)==0x04)
-                    VMOVeD(d0, 0, v0, 0);
-                else if((u8&0xf)==0x0e)
-                    VMOVeD(d0, 0, v0, 1);
-                else
-                    for(int i=0; i<2; ++i) {
-                        VMOVeS(d0, i, v0, (u8>>(i*2))&3);
-                }
-                // second two from Ex
-                if(MODREG) {
-                    if((u8&0xf0)==0x40)
-                        VMOVeD(d0, 1, v1, 0);
-                    else if((u8&0xf0)==0xe0)
-                        VMOVeD(d0, 1, v1, 1);
-                    else
-                        for(int i=2; i<4; ++i) {
-                            VMOVeS(d0, i, v1, (u8>>(i*2))&3);
+                int pairs[2];
+                for (int pair = 0; pair < 2; ++pair) {
+                    int source = pair ? v1 : v0;
+                    int selector = (u8 >> (4 * pair)) & 15;
+                    int first = selector & 3;
+                    int second = selector >> 2;
+                    if (pair && !MODREG) {
+                        SMREAD();
+                        pairs[pair] = fpu_get_scratch(dyn, ninst);
+                        if (selector == 4 || selector == 14) {
+                            VLDR64_U12(pairs[pair], ed, first * 4);
+                        } else if (first == second) {
+                            if (first) ADDx_U12(x2, ed, first * 4);
+                            VLD1R_32(pairs[pair], first ? x2 : ed);
+                        } else {
+                            VLDR32_U12(pairs[pair], ed, first * 4);
+                            if (second) ADDx_U12(x2, ed, second * 4);
+                            VLD1_32(pairs[pair], 1, second ? x2 : ed);
+                        }
+                    } else if (selector == 4) {
+                        pairs[pair] = source;
+                    } else {
+                        pairs[pair] = fpu_get_scratch(dyn, ninst);
+                        if (selector == 14) {
+                            VDUPQ_64(pairs[pair], source, 1);
+                        } else if (selector == 1) {
+                            VREV64_32(pairs[pair], source);
+                        } else {
+                            VDUP_32(pairs[pair], source, first);
+                            if (first != second) VMOVeS(pairs[pair], 1, source, second);
+                        }
                     }
-                } else {
-                    SMREAD();
-                    for(int i=2; i<4; ++i) {
-                        ADDx_U12(x2, ed, ((u8>>(i*2))&3)*4);
-                        VLD1_32(d0, i, x2);
-                    }
                 }
-                VMOVQ(v0, d0);
+                VZIP1Q_64(v0, pairs[0], pairs[1]);
             }
             break;
+        }
         case 0xC7:
             nextop = F8;
             if(MODREG) switch((nextop>>3)&7) {

@@ -555,6 +555,89 @@ void iret_to_next(dynarec_arm_t* dyn, uintptr_t ip, int ninst, int is32bits, int
     jump_to_epilog(dyn, 0, xRIP, ninst);
 }
 
+static void apply_mxcsr_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    RBITw(scratch, mxcsr);
+    LSRw(scratch, scratch, 17);
+    EORw_REG_LSR(scratch, scratch, fpcr, 22);
+    ANDw_mask(scratch, scratch, 0, 1);
+    CBZw(scratch, 12);
+    EORx_REG_LSL(fpcr, fpcr, scratch, 22);
+    MSR_fpcr(fpcr);
+}
+
+void simd_sync_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr)
+{
+    if (mxcsr == xZR) {
+        LDRw_U12(scratch, xEmu, offsetof(x64emu_t, mxcsr));
+        mxcsr = scratch;
+    }
+    MRS_fpcr(fpcr);
+    apply_mxcsr_rounding(dyn, ninst, mxcsr, scratch, fpcr);
+}
+
+void emit_ldmxcsr(dynarec_arm_t* dyn, int ninst, int mxcsr)
+{
+    STRw_U12(mxcsr, xEmu, offsetof(x64emu_t, mxcsr));
+    if (!BOX64ENV(sse_flushto0)) {
+        simd_sync_rounding(dyn, ninst, mxcsr, x2, x3);
+        return;
+    }
+
+    const int control = x2;
+    const int original = x3;
+    const int bits = x4;
+    MRS_fpcr(original);
+    MOVx_REG(control, original);
+    LSRw(bits, mxcsr, 15);
+    BFIx(control, bits, 24, 1);
+    EORw_REG_LSR(bits, bits, mxcsr, 1);
+    BFIx(control, bits, 1, 1);
+    RBITw(bits, mxcsr);
+    LSRw(bits, bits, 17);
+    BFIx(control, bits, 22, 2);
+    EORx_REG(bits, control, original);
+    CBZx(bits, 8);
+    MSR_fpcr(control);
+
+    UBFXw(bits, mxcsr, 1, 5);
+    BFIw(mxcsr, bits, 2, 4);
+    LSRw(bits, bits, 4);
+    BFIw(mxcsr, bits, 1, 1);
+    MRS_fpsr(original);
+    EORw_REG(bits, mxcsr, original);
+    ANDw_mask(bits, bits, 0, 5);
+    CBZw(bits, 12);
+    EORx_REG(original, original, bits);
+    MSR_fpsr(original);
+}
+
+#ifndef BOX64EC
+_Static_assert(offsetof(x64emu_t, mxcsr) == ARM64_EMU_MXCSR_OFFSET, "arm64 MXCSR offset");
+
+static void restore_host_rounding(dynarec_arm_t* dyn, int ninst)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    LDRx_U12(8, xSavedSP, ARM64_FRAME_FPCR_OFFSET);
+    MRS_fpcr(9);
+    EORx_REG(8, 8, 9);
+    ANDw_mask(8, 8, 10, 1);
+    CBZw(8, 12);
+    EORx_REG(9, 9, 8);
+    MSR_fpcr(9);
+}
+
+static void save_host_rounding(dynarec_arm_t* dyn, int ninst)
+{
+    MAYUSE(dyn); MAYUSE(ninst);
+    MRS_fpcr(9);
+    STRx_U12(9, xSavedSP, ARM64_FRAME_FPCR_OFFSET);
+    LDRw_U12(8, xEmu, offsetof(x64emu_t, mxcsr));
+    apply_mxcsr_rounding(dyn, ninst, 8, 8, 9);
+}
+#endif
+
 void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret, int saveflags, int savereg)
 {
     MAYUSE(fnc);
@@ -587,6 +670,9 @@ void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret,
     LDRx_U12(xTEB, xEmu, offsetof(x64emu_t, win64_teb));
     #endif
     TABLE64C(reg, fnc);
+#ifndef BOX64EC
+    if (ret != -2 && !dyn->x87round_active) restore_host_rounding(dyn, ninst);
+#endif
     BLR(reg);
     if(ret>=0) {
         MOVx_REG(ret, xEmu);
@@ -595,6 +681,9 @@ void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret,
         for(int i=dyn->n.fpu_scratch-1; i>=0; --i)
             VLDR128_S9_postindex(SCRATCH0+i, xSP, 16);
         LDPx_S7_postindex(xEmu, savereg, xSP, 16);
+#ifndef BOX64EC
+        if (!dyn->x87round_active) save_host_rounding(dyn, ninst);
+#endif
         #define GO(A, B) if(ret==x##A) {                                        \
             LDRx_U12(x##B, xEmu, offsetof(x64emu_t, regs[_##B]));               \
         } else if(ret==x##B) {                                                  \
@@ -658,6 +747,9 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
     if(arg2!=-1)
         FMOVD(1, arg2);
     TABLE64C(x87pc, fnc);
+#ifndef BOX64EC
+    if (!dyn->x87round_active) restore_host_rounding(dyn, ninst);
+#endif
     BLR(x87pc);
     if(ret!=-1)
         FMOVD(ret, 0);  // will not work if ret is 0..7 and XMM are used
@@ -665,6 +757,9 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
         LDPx_S7_postindex((sav1>0)?sav1:xZR, (sav2>0)?sav2:xZR, xSP, 16);
     }
     LDPx_S7_postindex(xEmu, x87pc, xSP, 16);
+#ifndef BOX64EC
+    if (!dyn->x87round_active) save_host_rounding(dyn, ninst);
+#endif
     #define GO(A, B) LDPx_S7_offset(x##A, x##B, xEmu, offsetof(x64emu_t, regs[_##A]))
     GO(RAX, RCX);
     GO(RDX, RBX);
@@ -718,6 +813,9 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     // Note that if need_reloc is active, the TABLE64 will trigger cancel block, 
     // because native function might be very different on a next run: different function address, different brick, different everything basicaly
     // and we don't have a relocation mecanism here, it's too complex
+#ifndef BOX64EC
+    restore_host_rounding(dyn, ninst);
+#endif
     BLR(16);
     // put return value in x64 regs
     if(w>0) {
@@ -726,6 +824,9 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     }
     // all done, restore all regs
     LDPx_S7_postindex(xEmu, xRBX, xSP, 16);
+#ifndef BOX64EC
+    save_host_rounding(dyn, ninst);
+#endif
     #define GO(A, B) LDPx_S7_offset(x##A, x##B, xEmu, offsetof(x64emu_t, regs[_##A]))
     GO(RSP, RBP);
     #undef GO
@@ -1449,6 +1550,7 @@ int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
 {
     MAYUSE(dyn); MAYUSE(ninst);
     MAYUSE(s1); MAYUSE(s2);
+    dyn->x87round_active = 1;
     LDRw_U12(s1, xEmu, offsetof(x64emu_t, cw));
     BFXILw(s1, s1, 10, 2);
     UBFXw(s2, s1, 1, 1);        // bit 1 of round in bit 0 (zero extented) of s2
@@ -1460,27 +1562,13 @@ int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     return s3;
 }
 
-// Set rounding according to mxcsr flags, return reg to restore flags
-int sse_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
-{
-    MAYUSE(dyn); MAYUSE(ninst);
-    MAYUSE(s1); MAYUSE(s2);
-    LDRw_U12(s1, xEmu, offsetof(x64emu_t, mxcsr));
-    RBITw(s2, s1);              // round is on bits 13-14 on x64,
-    LSRw(s2, s2, 17);           // but we want the reverse of that
-    MRS_fpcr(s1);               // get fpscr
-    MOVx_REG(s3, s1);
-    BFIx(s1, s2, 22, 2);     // inject new round
-    MSR_fpcr(s1);               // put new fpscr
-    return s3;
-}
-
 // Restore round flag
 void x87_restoreround(dynarec_arm_t* dyn, int ninst, int s1)
 {
     MAYUSE(dyn); MAYUSE(ninst);
     MAYUSE(s1);
-    MSR_fpcr(s1);               // put back fpscr
+    dyn->x87round_active = 0;
+    MSR_fpcr(s1);
 }
 
 // MMX helpers
@@ -2959,73 +3047,377 @@ void doLeaveBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     MESSAGE(LOG_INFO, "-------- doLeave\n");
 }
 
+void emit_aes_mixcolumns_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, int inverse, const int scratch[4])
+{
+    int product = scratch[0];
+    int polynomial = scratch[1];
+    int column = scratch[2];
+    int adjacent = scratch[3];
+
+    MOVIQ_8(polynomial, 0x1b);
+    if (inverse) {
+        VREV32Q_16(product, src);
+        VEORQ(product, product, src);
+        for (int power = 0; power < 2; ++power) {
+            VSSHRQ_8(column, product, 7);
+            VANDQ(column, column, polynomial);
+            VADDQ_8(product, product, product);
+            VEORQ(product, product, column);
+        }
+        VEORQ(product, product, src);
+        src = product;
+    }
+    VSHRQ_32(adjacent, src, 8);
+    VSLIQ_32(adjacent, src, 24);
+    VEORQ(adjacent, adjacent, src);
+    VREV32Q_16(column, adjacent);
+    VEORQ(column, column, src);
+    VEORQ(column, column, adjacent);
+    VSSHRQ_8(product, adjacent, 7);
+    VANDQ(product, product, polynomial);
+    VADDQ_8(adjacent, adjacent, adjacent);
+    VEORQ(adjacent, adjacent, product);
+    VEORQ(dest, column, adjacent);
+}
+
+static void emit_aes_substitute_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, arm64_consts_t shuffle, int inverse, const int scratch[6])
+{
+    int table = scratch[0];
+    int indices = scratch[4];
+    int stride = scratch[5];
+
+    TABLE64C(x1, shuffle);
+    VLDR128_U12(stride, x1, 0);
+    VTBLQ1_8(indices, src, stride);
+    TABLE64C(x1, inverse ? const_aes_invsubbytes : const_aes_subbytes);
+    MOVIQ_8(stride, 64);
+    VLDP128_I7(table, table + 1, x1, 0);
+    VLDP128_I7(table + 2, table + 3, x1, 32);
+    VTBLQ4_8(dest, table, indices);
+    for (int offset = 64; offset < 256; offset += 64) {
+        VSUBQ_8(indices, indices, stride);
+        VLDP128_I7(table, table + 1, x1, offset);
+        VLDP128_I7(table + 2, table + 3, x1, offset + 32);
+        VTBXQ4_8(dest, table, indices);
+    }
+}
+
+void emit_aes_round(dynarec_arm_t* dyn, int ninst, int dest, int state, int key, int inverse, int final_round, const int scratch[7])
+{
+    if (cpuext.aes) {
+        int round = scratch[0];
+        VEORQ(round, state, key);
+        if (inverse) {
+            AESD(round, key);
+            if (!final_round) AESIMC(round, round);
+        } else {
+            AESE(round, key);
+            if (!final_round) AESMC(round, round);
+        }
+        VEORQ(dest, round, key);
+        return;
+    }
+
+    int substituted = scratch[6];
+    emit_aes_substitute_neon(dyn, ninst, substituted, state,
+                            inverse ? const_aes_invshiftrows : const_aes_shiftrows, inverse, scratch);
+    if (!final_round) emit_aes_mixcolumns_neon(dyn, ninst, substituted, substituted, inverse, scratch);
+    VEORQ(dest, substituted, key);
+}
+
+void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uint8_t round_constant)
+{
+    int constant;
+    if (cpuext.aes) {
+        constant = fpu_get_scratch(dyn, ninst);
+        int shuffle = fpu_get_scratch(dyn, ninst);
+        TABLE64C(x2, const_aeskeygen_shuffle);
+        VLDR128_U12(shuffle, x2, 0);
+        VEORQ(constant, constant, constant);
+        if (dest != src) VMOVQ(dest, src);
+        AESE(dest, constant);
+        VTBLQ1_8(dest, dest, shuffle);
+    } else {
+        int scratch[6];
+        for (int index = 0; index < 6; ++index) {
+            scratch[index] = fpu_get_scratch(dyn, ninst);
+        }
+        emit_aes_substitute_neon(dyn, ninst, dest, src, const_aeskeygen_neon_shuffle, 0, scratch);
+        constant = scratch[5];
+    }
+    if (round_constant) {
+        MOVZx_LSL(x2, round_constant, 32);
+        VDUPQD(constant, x2);
+        VEORQ(dest, dest, constant);
+    }
+}
+
+void emit_crc32c_fallback(dynarec_arm_t* dyn, int ninst, int dest, int src, int bytes)
+{
+    if (cpuext.pmull && bytes >= 4) {
+        const int product = fpu_get_scratch(dyn, ninst);
+        const int factors = fpu_get_scratch(dyn, ninst);
+        if (bytes == 8) {
+            MOVw_REG(x4, dest);
+            EORx_REG(x4, x4, src);
+        } else {
+            EORw_REG(x4, dest, src);
+            LSLx_IMM(x4, x4, 32);
+        }
+        TABLE64C(x2, const_crc32c_pmull);
+        VLDR128_U12(factors, x2, 0);
+        FMOVDx(product, x4);
+        PMULL_128(product, product, factors);
+        VEXTQ_8(factors, factors, factors, 8);
+        PMULL_128(product, product, factors);
+        FMOVxD1(dest, product);
+        return;
+    }
+
+    if (bytes == 8) {
+        MOVw_REG(x4, dest);
+        EORx_REG(dest, x4, src);
+    } else {
+        EORw_REG(dest, dest, src);
+    }
+    TABLE64C(x2, const_crc32c_byte_table);
+    for (int byte = 0; byte < bytes; ++byte) {
+        ANDw_mask(x4, dest, 0, 7);
+        LDRw_REG_LSL2(x4, x2, x4);
+        EORx_REG_LSR(dest, x4, dest, 8);
+    }
+}
+
+void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5])
+{
+    int zero = scratch[0];
+    int coefficients_low = scratch[1];
+    int coefficients_high = scratch[2];
+    int partial = scratch[3];
+    int shifted = scratch[4];
+    int right_byte = (select & 16) ? 8 : 0;
+
+    VEORQ(zero, zero, zero);
+    VDUPQ_8(partial, right, right_byte);
+    if(select & 1) PMULL2(coefficients_low, left, partial);
+    else PMULL(coefficients_low, left, partial);
+
+    for(int byte = 1; byte < 8; ++byte) {
+        VDUPQ_8(partial, right, right_byte + byte);
+        if(select & 1) PMULL2(partial, left, partial);
+        else PMULL(partial, left, partial);
+        VEXTQ_8(shifted, zero, partial, 16 - 2 * byte);
+        VEORQ(coefficients_low, coefficients_low, shifted);
+        if(byte == 1) {
+            VEXTQ_8(coefficients_high, partial, zero, 14);
+        } else {
+            VEXTQ_8(shifted, partial, zero, 16 - 2 * byte);
+            VEORQ(coefficients_high, coefficients_high, shifted);
+        }
+    }
+
+    VUZP1Q_8(partial, coefficients_low, coefficients_high);
+    VUZP2Q_8(shifted, coefficients_low, coefficients_high);
+    VEXTQ_8(shifted, zero, shifted, 15);
+    VEORQ(dest, partial, shifted);
+}
+
+void emit_x87_round_value(dynarec_arm_t* dyn, int ninst, int dest, int src, int single)
+{
+    LDRH_U12(x5, xEmu, offsetof(x64emu_t, cw));
+    UBFXw(x5, x5, 10, 2);
+    CBNZw(x5, 3 * 4);
+    if (single) FRINTRRS(dest, src, 0);
+    else FRINTRRD(dest, src, 0);
+    B(GETMARKF - dyn->native_size);
+    TBNZ(x5, 0, 3 * 4);
+    if (single) FRINTRRS(dest, src, 1);
+    else FRINTRRD(dest, src, 1);
+    B(GETMARKF - dyn->native_size);
+    TBNZ(x5, 1, 3 * 4);
+    if (single) FRINTRRS(dest, src, 2);
+    else FRINTRRD(dest, src, 2);
+    B(GETMARKF - dyn->native_size);
+    if (single) FRINTZS(dest, src);
+    else FRINTZD(dest, src);
+    MARKF;
+}
+
+int emit_x87_integer_store_value(dynarec_arm_t* dyn, int ninst, int src, int bits, int single, int truncate)
+{
+    const int result = fpu_get_scratch(dyn, ninst);
+    if (cpuext.frintts && bits == 64) {
+        if (truncate) {
+            FRINT64ZD(result, src);
+        } else if (BOX64ENV(sse_flushto0)) {
+            FRINT64XD(result, src);
+        } else {
+            emit_x87_round_value(dyn, ninst, result, src, single);
+            FRINT64ZD(result, result);
+        }
+        VFCVTZSd(result, result);
+        return result;
+    }
+
+    if (BOX64ENV(sse_flushto0)) {
+        MRS_fpsr(x5);
+        BFCw(x5, FPSR_IOC, 1);
+        if (bits != 64) {
+            BFCw(x5, FPSR_QC, 1);
+        }
+        MSR_fpsr(x5);
+    }
+    if (!truncate) {
+        if (BOX64ENV(sse_flushto0)) {
+            if (single) FRINTXS(result, src);
+            else FRINTXD(result, src);
+        } else {
+            emit_x87_round_value(dyn, ninst, result, src, single);
+        }
+        src = result;
+    } else if (bits != 16) {
+        FRINTZD(result, src);
+        src = result;
+    }
+
+    const int below_limit = fpu_get_scratch(dyn, ninst);
+    const int indefinite = fpu_get_scratch(dyn, ninst);
+    if (single) {
+        MOVIQ_32_lsl(below_limit, 0x47, 3);
+        FCMGTS(below_limit, below_limit, src);
+        VFCVTZSs(result, src);
+    } else {
+        MOV64x(x5, (uint64_t)(1023 + bits - 1) << 52);
+        FMOVDx(below_limit, x5);
+        FCMGTD(below_limit, below_limit, src);
+        VFCVTZSd(result, src);
+        if (bits != 64) {
+            SQXTN_S_D(result, result);
+        }
+    }
+    if (bits == 16) {
+        SQXTN_H_S(result, result);
+        MOVIQ_16(indefinite, 0x80, 1);
+    } else if (bits == 32) {
+        MOVIQ_32_lsl(indefinite, 0x80, 3);
+    } else {
+        MOV64x(x5, 0x8000000000000000ULL);
+        FMOVDx(indefinite, x5);
+    }
+    VBIFQ(result, indefinite, below_limit);
+    return result;
+}
+
+void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate)
+{
+    int strict = !BOX64ENV(dynarec_fastround);
+    if(strict && cpuext.frintts) {
+        int rounded = fpu_get_scratch(dyn, ninst);
+        if(is_double) {
+            if(rex.w) {
+                if(truncate) FRINT64ZD(rounded, src);
+                else FRINT64XD(rounded, src);
+            } else {
+                if(truncate) FRINT32ZD(rounded, src);
+                else FRINT32XD(rounded, src);
+            }
+        } else {
+            if(rex.w) {
+                if(truncate) FRINT64ZS(rounded, src);
+                else FRINT64XS(rounded, src);
+            } else {
+                if(truncate) FRINT32ZS(rounded, src);
+                else FRINT32XS(rounded, src);
+            }
+        }
+        src = rounded;
+    } else {
+        if(!truncate) {
+            int rounded = fpu_get_scratch(dyn, ninst);
+            if(is_double) FRINTID(rounded, src);
+            else FRINTIS(rounded, src);
+            src = rounded;
+        }
+        if(strict) {
+            int below_limit = fpu_get_scratch(dyn, ninst);
+            int negative_infinity = fpu_get_scratch(dyn, ninst);
+            if(is_double) {
+                MOV64x(x4, rex.w ? 0x43e0000000000000ULL : 0x41e0000000000000ULL);
+                FMOVDx(below_limit, x4);
+                MOV64x(x4, 0xfff0000000000000ULL);
+                FMOVDx(negative_infinity, x4);
+                FCMGTD(below_limit, below_limit, src);
+            } else {
+                MOV32w(x4, rex.w ? 0x5f000000 : 0x4f000000);
+                FMOVSw(below_limit, x4);
+                MOV32w(x4, 0xff800000);
+                FMOVSw(negative_infinity, x4);
+                FCMGTS(below_limit, below_limit, src);
+            }
+            VBSLQ(below_limit, src, negative_infinity);
+            src = below_limit;
+        }
+    }
+    if(is_double) FCVTZSxwD(dest, src);
+    else FCVTZSxwS(dest, src);
+}
+
 void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2)
 {
+    const int comparison_flags = (1 << F_ZF) | (1 << F_PF) | (1 << F_CF);
+    int cleared = 0;
     IFX(X_OF|X_AF|X_SF) {
-        MOV32w(s2, 0b100011010101);
+        MOV32w(s2, comparison_flags | (1 << F_OF) | (1 << F_AF) | (1 << F_SF));
         BICw_REG(xFlags, xFlags, s2);
+        cleared = 1;
     }
     IFX(X_CF|X_PF|X_ZF) {
-        int nonative = 0;
-        int needCZ = 0;
-        if(isfloat)
-            FCMPS(d1, d2);
-        else
-            FCMPD(d1, d2);
+        int software = 0;
+        int adjust_nzcv = 0;
+        if (isfloat) FCMPS(d1, d2);
+        else FCMPD(d1, d2);
         IFX(X_ZF) {
             IFNATIVE(NF_EQ) {
-                // add ZF if VS is set
-                needCZ = 1;
+                adjust_nzcv = 1;
             } else {
-                nonative = 1;
+                software |= X_ZF;
             }
         }
         IFX(X_CF) {
             IFNATIVE(NF_CF) {
-                // no need to add CF if VS, because it's a reverse carry (so already "un"set)
                 GEN_INVERTED_CARRY();
-                needCZ = 1;
+                adjust_nzcv = 1;
             } else {
-                nonative = 1;
+                software |= X_CF;
             }
         }
         IFX(X_PF) {
-            IFNATIVE(NF_PF_V) {
-            } else {
-                nonative = 1;
+            IFNATIVE(NF_PF_V) {} else {
+                software |= X_PF;
             }
         }
-        if(needCZ) {
-            #if 1
-            // retest is VF is clear, set NZCV to 0101 if VF is set, to match x86 behaviour (also, inversed Carry)
-            // probably faster like that then the conditionnal jump + reading / reseting the flags
-            if(isfloat)
-                FCCMPS(d1, d2, 0b0101, cVC);
-            else
-                FCCMPD(d1, d2, 0b0101, cVC);
-            #else
-            if(cpuext.flagm) {
-                Bcond(cVC, 4+2*4);
-                MOV32w(s1, 0b0100); //new flags
-                RMIF(s1, 0, 0b0110);    // ZC flags only
-            } else {
-                Bcond(cVC, 4+3*4);
-                MRS_nzcv(s1);
-                EORx_mask(s1, s1, 1, 0b100011, 0b000001);  // mask = (1<<NZCV_Z)|(1<<NZCV_C) == 0x60000000
-                MSR_nzcv(s1);
-            }
-            #endif
-        }
-        if(nonative) {
-            MOV32w(s2, 0b01000101);
-            IFX(X_OF|X_AF|X_SF) {} else {BICw_REG(xFlags, xFlags, s2);}
-            CSETw(s1, cMI); /* 1 if less than, 0 else */
-            /*s2 already set */     /* unordered */
+        if (software == X_CF) {
+            CSETw(s1, cLT);
+            BFIw(xFlags, s1, F_CF, 1);
+        } else if (software == X_PF) {
+            CSETw(s1, cVS);
+            BFIw(xFlags, s1, F_PF, 1);
+        } else if (software == X_ZF) {
+            CSETw(s1, cEQ);
+            CSINCw(s1, s1, xZR, cVC);
+            BFIw(xFlags, s1, F_ZF, 1);
+        } else if (software) {
+            MOV32w(s2, comparison_flags);
+            if (!cleared) BICw_REG(xFlags, xFlags, s2);
+            CSETw(s1, cMI);
             CSELw(s1, s2, s1, cVS);
-            MOV32w(s2, 0b01000000); /* zero */
+            MOV32w(s2, 1 << F_ZF);
             CSELw(s1, s2, s1, cEQ);
-            /* greater than leave 0 */
             ORRw_REG(xFlags, xFlags, s1);
+        }
+        if (adjust_nzcv) {
+            if (isfloat) FCCMPS(d1, d2, 0b0101, cVC);
+            else FCCMPD(d1, d2, 0b0101, cVC);
         }
     }
     SET_DFNONE();

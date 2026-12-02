@@ -1065,10 +1065,10 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
         snprintf(buff, sizeof(buff), "VMUL V%d.%s, V%d.%s, V%d.%s", Rd, Vd, Rn, Vd, Rm, Vd);
         return buff;
     }
-    // VBIT / VBIF
-    if(isMask(opcode, "0Q1011101o1mmmmm000111nnnnnddddd", &a)) {
+    if(isMask(opcode, "0Q101110ff1mmmmm000111nnnnnddddd", &a) && sf) {
+        const char* names[] = {"", "VBSL", "VBIT", "VBIF"};
         char q = a.Q?'Q':'D';
-        snprintf(buff, sizeof(buff), "VBI%c %c%d, %c%d, %c%d", a.o?'F':'T', q, Rd, q, Rn, q, Rm);
+        snprintf(buff, sizeof(buff), "%s %c%d, %c%d, %c%d", names[sf], q, Rd, q, Rn, q, Rm);
         return buff;
     }
     // CMP
@@ -1141,6 +1141,14 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
     }
 
     // Shift
+    if(isMask(opcode, "0Q0011110hhhhrrr100001nnnnnddddd", &a) && a.h && a.h < 8) {
+        const char* narrow[] = {"8B", "16B", "4H", "8H", "2S", "4S"};
+        const char* wide[] = {"8H", "4S", "2D"};
+        int size = a.h >= 4 ? 2 : (a.h >= 2 ? 1 : 0);
+        int amount = (16 << size) - ((a.h << 3) | a.r);
+        snprintf(buff, sizeof(buff), "SHRN%s V%d.%s, V%d.%s, #%d", a.Q ? "2" : "", Rd, narrow[size * 2 + a.Q], Rn, wide[size], amount);
+        return buff;
+    }
     if(isMask(opcode, "0QU011110hhhhrrr000001nnnnnddddd", &a)) {
         const char* Y[] = {"8B", "16B", "4H", "8H", "2S", "4S", "??", "2D"};
         const char* Vd ="??";
@@ -1239,6 +1247,13 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
     if(isMask(opcode, "00011110ff1mmmmm001010nnnnnddddd", &a)) {
         char s = (sf==0)?'S':((sf==1)?'D':'?');
         snprintf(buff, sizeof(buff), "FADD %c%d, %c%d, %c%d", s, Rd, s, Rn, s, Rm);
+        return buff;
+    }
+
+    if(isMask(opcode, "011011101f0mmmmm111001nnnnnddddd", &a)) {
+        char element = sf?'D':'S';
+        int lanes = sf?2:4;
+        snprintf(buff, sizeof(buff), "FCADD V%d.%d%c, V%d.%d%c, V%d.%d%c, #90", Rd, lanes, element, Rn, lanes, element, Rm, lanes, element);
         return buff;
     }
 
@@ -1970,13 +1985,13 @@ const char* arm64_print(uint32_t opcode, uintptr_t addr)
         snprintf(buff, sizeof(buff), "SETF%d %s", 8<<sf, Xt[Rn]);
         return buff;
     }
-    // REV64
-    if(isMask(opcode, "0Q001110ff100000000010nnnnnddddd", &a)) {
+    // REV64 / REV32
+    if(isMask(opcode, "0QU01110ff100000000010nnnnnddddd", &a)) {
         const char* T[] = {"8B", "16B", "4H", "8H", "2S", "4S", "??", "??"};
         int sz = sf;
         const char* Vn = T[(sz<<1)|a.Q];
         const char* Vd = T[(sz<<1)|a.Q];
-        snprintf(buff, sizeof(buff), "REV64 V%d.%s, V%d.%s",Rd, Vd, Rn, Vn);
+        snprintf(buff, sizeof(buff), "REV%d V%d.%s, V%d.%s", a.U ? 32 : 64, Rd, Vd, Rn, Vn);
         return buff;
     }
     //TRNx

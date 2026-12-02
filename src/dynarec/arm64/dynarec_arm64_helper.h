@@ -595,20 +595,6 @@
 #else
 #define CALL_S(F, ret) call_c(dyn, ninst, F, xLR, ret, 0, 0)
 #endif
-// FPCR rounding follows emu->mxcsr while x64 code runs on ARM64EC: redo it each time the guest loads MXCSR
-#ifdef BOX64EC
-#define SYNC_FPCR_ROUND(s1, s2) do {                                       \
-    LDRw_U12(s1, xEmu, offsetof(x64emu_t, mxcsr));                         \
-    RBITw(s1, s1);              /* round is on bits 13-14 on x64, */       \
-    LSRw(s1, s1, 17);           /* but we want the reverse of that */      \
-    MRS_fpcr(s2);                                                          \
-    BFIx(s2, s1, 22, 2);                                                   \
-    MSR_fpcr(s2);                                                          \
-} while (0)
-#else
-#define SYNC_FPCR_ROUND(s1, s2)
-#endif
-
 // Set the MXCSR precision (PE) flag if the IXC flag is set in the given FPSR
 #define emit_mxcsr_raise_precision_fpsr(fpsr, s1)      \
     do {                                               \
@@ -1250,6 +1236,7 @@
 #define dynarec64_AVX_F3_0F     STEPNAME(dynarec64_AVX_F3_0F)
 #define dynarec64_AVX_66_0F38   STEPNAME(dynarec64_AVX_66_0F38)
 #define dynarec64_AVX_66_0F3A   STEPNAME(dynarec64_AVX_66_0F3A)
+#define dynarec64_pcmpstr        STEPNAME(dynarec64_pcmpstr)
 #define dynarec64_AVX_F2_0F38   STEPNAME(dynarec64_AVX_F2_0F38)
 #define dynarec64_AVX_F2_0F3A   STEPNAME(dynarec64_AVX_F2_0F3A)
 #define dynarec64_AVX_F3_0F38   STEPNAME(dynarec64_AVX_F3_0F38)
@@ -1370,6 +1357,14 @@
 
 #define emit_pf         STEPNAME(emit_pf)
 #define emit_fcomi      STEPNAME(emit_fcomi)
+#define emit_scalar_fp_to_int STEPNAME(emit_scalar_fp_to_int)
+#define emit_pclmul_neon STEPNAME(emit_pclmul_neon)
+#define emit_aes_mixcolumns_neon STEPNAME(emit_aes_mixcolumns_neon)
+#define emit_aes_round STEPNAME(emit_aes_round)
+#define emit_aes_keygenassist STEPNAME(emit_aes_keygenassist)
+#define emit_crc32c_fallback STEPNAME(emit_crc32c_fallback)
+#define emit_x87_integer_store_value STEPNAME(emit_x87_integer_store_value)
+#define emit_x87_round_value STEPNAME(emit_x87_round_value)
 
 #define x87_do_push         STEPNAME(x87_do_push)
 #define x87_do_push_empty   STEPNAME(x87_do_push_empty)
@@ -1387,7 +1382,8 @@
 #define x87_swapreg     STEPNAME(x87_swapreg)
 #define x87_setround    STEPNAME(x87_setround)
 #define x87_restoreround STEPNAME(x87_restoreround)
-#define sse_setround    STEPNAME(sse_setround)
+#define simd_sync_rounding STEPNAME(simd_sync_rounding)
+#define emit_ldmxcsr STEPNAME(emit_ldmxcsr)
 #define mmx_get_reg     STEPNAME(mmx_get_reg)
 #define mmx_get_reg_empty STEPNAME(mmx_get_reg_empty)
 #define sse_get_reg     STEPNAME(sse_get_reg)
@@ -1546,6 +1542,14 @@ void emit_shld16(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s5, int s3, 
 
 void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4);
 void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int d1, int d2);
+void emit_scalar_fp_to_int(dynarec_arm_t* dyn, int ninst, rex_t rex, int dest, int src, int is_double, int truncate);
+void emit_pclmul_neon(dynarec_arm_t* dyn, int ninst, int dest, int left, int right, uint8_t select, const int scratch[5]);
+void emit_aes_mixcolumns_neon(dynarec_arm_t* dyn, int ninst, int dest, int src, int inverse, const int scratch[4]);
+void emit_aes_round(dynarec_arm_t* dyn, int ninst, int dest, int state, int key, int inverse, int final_round, const int scratch[7]);
+void emit_aes_keygenassist(dynarec_arm_t* dyn, int ninst, int dest, int src, uint8_t round_constant);
+void emit_crc32c_fallback(dynarec_arm_t* dyn, int ninst, int dest, int src, int bytes);
+int emit_x87_integer_store_value(dynarec_arm_t* dyn, int ninst, int src, int bits, int single, int truncate);
+void emit_x87_round_value(dynarec_arm_t* dyn, int ninst, int dest, int src, int single);
 
 // x87 helper
 // cache of the local stack counter, to avoid update at every call, return old internal stack counter
@@ -1580,8 +1584,8 @@ void x87_swapreg(dynarec_arm_t* dyn, int ninst, int s1, int s2, int a, int b);
 int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
 // Restore round flag
 void x87_restoreround(dynarec_arm_t* dyn, int ninst, int s1);
-// Set rounding according to mxcsr flags, return reg to restore flags
-int sse_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
+void simd_sync_rounding(dynarec_arm_t* dyn, int ninst, int mxcsr, int scratch, int fpcr);
+void emit_ldmxcsr(dynarec_arm_t* dyn, int ninst, int mxcsr);
 // purge ymm_zero mask according to purge_ymm
 void avx_purge_ymm(dynarec_arm_t* dyn, int ninst, uint16_t mask, int s1);
 
@@ -1709,6 +1713,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
 uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);
 uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);
 uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);
+uintptr_t dynarec64_pcmpstr(dynarec_arm_t* dyn, uintptr_t addr, int ninst, rex_t rex, uint8_t opcode, int vex);
 uintptr_t dynarec64_AVX_F2_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);
 uintptr_t dynarec64_AVX_F2_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);
 uintptr_t dynarec64_AVX_F3_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, vex_t vex, int* ok, int* need_epilog);

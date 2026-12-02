@@ -38,7 +38,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
     int q0, q1, q2;
     int d0, d1, d2;
     int s0;
-    uint64_t tmp64u, u64;
+    uint64_t tmp64u;
     int64_t j64;
     int64_t fixedaddress;
     int unscaled;
@@ -124,16 +124,10 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             GETGX_empty_VX(v0, v1);
             GETED(0);
             d1 = fpu_get_scratch(dyn, ninst);
-            if(BOX64ENV(dynarec_fastround)<2) {
-                u8 = sse_setround(dyn, ninst, x3, x4, x5);
-            }
             if(rex.w) {
                 SCVTFDx(d1, ed);
             } else {
                 SCVTFDw(d1, ed);
-            }
-            if(BOX64ENV(dynarec_fastround)<2) {
-                x87_restoreround(dyn, ninst, u8);
             }
             if(v0!=v1) VMOVQ(v0, v1);
             VMOVeD(v0, 0, d1, 0);
@@ -141,102 +135,39 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             break;
 
         case 0x2C:
-            INST_NAME("VCVTTSD2SI Gd, Ex");
-            nextop = F8;
-            GETGD;
-            GETEXSD(q0, 0, 0);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);
-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                MSR_fpsr(x5);
-            }
-            if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
-                v0 = fpu_get_scratch(dyn, ninst);
-                if(rex.w) {
-                    FRINT64ZD(v0, q0);
-                } else {
-                    FRINT32ZD(v0, q0);
-                }
-                FCVTZSxwD(gd, v0);
-            } else {
-                FCVTZSxwD(gd, q0);
-            }
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                TBZ_NEXT(x5, FPSR_IOC);
-                if(rex.w) {
-                    ORRx_mask(gd, xZR, 1, 1, 0);    //0x8000000000000000
-                } else {
-                    MOV32w(gd, 0x80000000);
-                }
-            }
-            break;
         case 0x2D:
-            INST_NAME("VCVTSD2SI Gd, Ex");
+            INST_NAME(opcode == 0x2C ? "VCVTTSD2SI Gd, Ex" : "VCVTSD2SI Gd, Ex");
             nextop = F8;
             GETGD;
             GETEXSD(q0, 0, 0);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);
-                BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                MSR_fpsr(x5);
-            }
-            u8 = sse_setround(dyn, ninst, x1, x2, x3);
-            d1 = fpu_get_scratch(dyn, ninst);
-            if(!BOX64ENV(dynarec_fastround) && cpuext.frintts) {
-                if(rex.w) {
-                    FRINT64XD(d1, q0);
-                } else {
-                    FRINT32XD(d1, q0);
-                }
-            } else {
-                FRINTID(d1, q0);
-            }
-            x87_restoreround(dyn, ninst, u8);
-            FCVTZSxwD(gd, d1);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
-                MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                TBZ_NEXT(x5, FPSR_IOC);
-                if(rex.w) {
-                    ORRx_mask(gd, xZR, 1, 1, 0);    //0x8000000000000000
-                } else {
-                    MOV32w(gd, 0x80000000);
-                }
-            }
+            emit_scalar_fp_to_int(dyn, ninst, rex, gd, q0, 1, opcode == 0x2C);
             break;
 
         case 0x51:
             INST_NAME("VSQRTSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q0 = fpu_get_scratch(dyn, ninst);
-                q1 = fpu_get_scratch(dyn, ninst);
-                // check if any input value was NAN
-                FCMEQD(q0, v1, v1);    // 0 if NAN, 1 if not NAN
+                USHR_64(q0, v1, 63);
             }
             FSQRTD(d1, v1);
             if(!BOX64ENV(dynarec_fastnan)) {
-                FCMEQD(q1, d1, d1);    // 0 => out is NAN
-                VBIC(q1, q0, q1);      // forget it in any input was a NAN already
-                SHL_64(q1, q1, 63);   // only keep the sign bit
-                VORR(d1, d1, q1);      // NAN -> -NAN
+                VSLIQ_64(d1, q0, 63);
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
 
         case 0x58:
             INST_NAME("VADDSD Gx, Vx, Ex");
             nextop = F8;
-            q2 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            q2 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q0 = fpu_get_scratch(dyn, ninst);
@@ -256,18 +187,16 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             } else {
                 FADDD(q2, v1, v2);  // the high part of the vector is erased...
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, q2, 0);
+            if (v0 == v2) VMOVeD(v0, 0, q2, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x59:
             INST_NAME("VMULSD Gx, Vx, Ex");
             nextop = F8;
-            q2 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            q2 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             if(!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q0 = fpu_get_scratch(dyn, ninst);
@@ -287,10 +216,8 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             } else {
                 FMULD(q2, v1, v2);  // the high part of the vector is erased...
             }
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, q2, 0);
+            if (v0 == v2) VMOVeD(v0, 0, q2, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x5A:
@@ -299,13 +226,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
-            if(BOX64ENV(dynarec_fastround)==2) {
-                FCVT_S_D(d1, v1);
-            } else {
-                u8 = sse_setround(dyn, ninst, x1, x2, x3);
-                FCVT_S_D(d1, v1);
-                x87_restoreround(dyn, ninst, u8);
-            }
+            FCVT_S_D(d1, v1);
             if(v0!=v2) {
                 VMOVQ(v0, v2);
             }
@@ -347,16 +268,14 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5D:
             INST_NAME("VMINSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             // VMINSD: if any input is NaN, or Ex[0]<Gx[0], copy Ex[0] -> Gx[0]
             FCMPD(v2, v1);
             FCSELD(d1, v1, v2, cCS);    //CS: NAN or == or Vx > Ex
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);   // to not erase uper part
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
         case 0x5E:
@@ -393,15 +312,13 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
         case 0x5F:
             INST_NAME("VMAXSD Gx, Vx, Ex");
             nextop = F8;
-            d1 = fpu_get_scratch(dyn, ninst);
             GETEXSD(v1, 0, 0);
             GETGX_empty_VX(v0, v2);
+            d1 = v0 == v2 ? fpu_get_scratch(dyn, ninst) : v0;
             FCMPD(v1, v2);
             FCSELD(d1, v1, v2, cCS);    //CS: NAN or == or Ex > Vx
-            if(v0!=v2) {
-                VMOVQ(v0, v2);
-            }
-            VMOVeD(v0, 0, d1, 0);   // to not erase uper part
+            if (v0 == v2) VMOVeD(v0, 0, d1, 0);
+            else VMOVeD(v0, 1, v2, 1);
             YMM0(gd);
             break;
 
@@ -409,31 +326,32 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             INST_NAME("VPSHUFLW Gx, Ex, Ib");
             nextop = F8;
             d0 = fpu_get_scratch(dyn, ninst);
-            for(int l=0; l<1+vex.l; ++l) {
-                if(!l) { GETEX_Y(v1, 0, 1); GETGX(v0, 1); u8 = F8; } else { GETGY(v0, 1, MODREG?((nextop&7)+(rex.b<<3)):-1, -1, -1); GETEY(v1); }
-                if(u8==0b00000000 || u8==0b01010101 || u8==0b10101010 || u8==0b11111111) {
-                    if(v0==v1) {
-                        VMOVQ(d0, v1);
+            for (int l = 0; l < 1 + vex.l; ++l) {
+                if (!l) { GETGX_empty_EX(v0, v1, 1); u8 = F8; } else { GETGY_empty_EY(v0, v1); }
+                if (u8 == 0xe4) {
+                    if (v0 != v1)
+                        VMOVQ(v0, v1);
+                } else if (u8 == 0x00 || u8 == 0x55 || u8 == 0xaa || u8 == 0xff) {
+                    if (v0 == v1) {
+                        VDUP_16(d0, v1, u8 & 3);
+                        VMOVeD(v0, 0, d0, 0);
+                    } else {
+                        VDUP_16(v0, v1, u8 & 3);
+                        VMOVeD(v0, 1, v1, 1);
                     }
-                    VDUP_16(v0, v1, u8&3);
-                    if(v0==v1)
-                        v1 = d0;
                 } else {
-                    // only low part need to be suffled. VTBL only handle 8bits value, so the 16bits suffles need to be changed in 8bits
-                    if(!l) {
-                        u64 = 0;
-                        for (int i=0; i<4; ++i) {
-                            u64 |= ((uint64_t)((u8>>(i*2))&3)*2+0)<<(i*16+0);
-                            u64 |= ((uint64_t)((u8>>(i*2))&3)*2+1)<<(i*16+8);
+                    if (!l) {
+                        uint64_t mask_low = 0;
+                        for (int lane = 0; lane < 4; ++lane) {
+                            uint64_t source_byte = ((u8 >> (lane * 2)) & 3) * 2;
+                            mask_low |= (source_byte | ((source_byte + 1) << 8)) << (lane * 16);
                         }
-                        MOV64x(x2, u64);
+                        TABLE64_(x2, mask_low);
+                        FMOVDx(d0, x2);
+                        TABLE64_(x2, UINT64_C(0x0f0e0d0c0b0a0908));
+                        VMOVQDfrom(d0, 1, x2);
                     }
-                    VMOVQDfrom(d0, 0, x2);
-                    VTBL1_8(d0, v1, d0);
-                    VMOVeD(v0, 0, d0, 0);
-                }
-                if(v0!=v1) {
-                    VMOVeD(v0, 1, v1, 1);
+                    VTBLQ1_8(v0, v1, d0);
                 }
             }
             if(!vex.l) YMM0(gd);
@@ -511,21 +429,28 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             nextop = F8;
             GETEXSD(v1, 0, 1);
             GETGX_empty_VX(v0, v2);
-            u8 = F8;
-            if(((u8&15)!=0x0b) && ((u8&15)!=0x0f)) {
-                if((u8&15)>7)
+            u8 = F8 & 15;
+            if (u8 == 0 || u8 == 4) {
+                q0 = fpu_get_scratch(dyn, ninst);
+                FCMEQD(q0, v2, v1);
+                if (u8 == 4) VMVNQ(q0, q0);
+                if (v0 != v2) VMOVQ(v0, v2);
+                VMOVeD(v0, 0, q0, 0);
+                YMM0(gd);
+                break;
+            }
+            if(u8!=0x0b && u8!=0x0f) {
+                if(u8>7)
                     FCMPD(v1, v2);
                 else
                     FCMPD(v2, v1);
             }
             // TODO: create a test for this one, there might be an issue with cases 9, 10 and 13
             if(v0!=v2) VMOVQ(v0, v2);
-            switch(u8&15) {
-                case 0x00: CSETMx(x2, cEQ); break;  // Equal
+            switch(u8) {
                 case 0x01: CSETMx(x2, cCC); break;  // Less than
                 case 0x02: CSETMx(x2, cLS); break;  // Less or equal
                 case 0x03: CSETMx(x2, cVS); break;  // NaN
-                case 0x04: CSETMx(x2, cNE); break;  // Not Equal or unordered
                 case 0x05: CSETMx(x2, cCS); break;  // Greater or equal or unordered
                 case 0x06: CSETMx(x2, cHI); break;  // Greater or unordered
                 case 0x07: CSETMx(x2, cVC); break;  // not NaN
@@ -542,19 +467,27 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             YMM0(gd);
             break;
 
-        case 0xD0:
+        case 0xD0: {
             INST_NAME("VADDSUBPS Gx, Vx, Ex");
             nextop = F8;
+            int use_fcadd = cpuext.fcma && BOX64ENV(dynarec_fastnan);
             q0 = fpu_get_scratch(dyn, ninst);
-            d0 = fpu_get_scratch(dyn, ninst);
+            if (!use_fcadd) {
+                d0 = fpu_get_scratch(dyn, ninst);
+                TABLE64C(x2, const_4f_m1_1_m1_1);
+                VLDR128_U12(q0, x2, 0);
+            }
             if (!BOX64ENV(dynarec_fastnan)) {
                 q1 = fpu_get_scratch(dyn, ninst);
                 q2 = fpu_get_scratch(dyn, ninst);
             }
-            TABLE64C(x2, const_4f_m1_1_m1_1);
-            VLDR128_U12(q0, x2, 0);
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_VXEX(v0, v2, v1, 0); } else { GETGY_empty_VYEY(v0, v2, v1); }
+                if (use_fcadd) {
+                    VREV64Q_32(q0, v1);
+                    VFCADD90QS(v0, v2, q0);
+                    continue;
+                }
                 if (!BOX64ENV(dynarec_fastnan)) {
                     VMOVQ(q2, v2); // save src1
                     VFCMEQQS(q1, v2, v2);
@@ -582,63 +515,57 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             }
             if(!vex.l) YMM0(gd);
             break;
+        }
 
-        case 0xE6:
+        case 0xE6: {
             INST_NAME("VCVTPD2DQ Gx, Ex");
             nextop = F8;
+            int upper_limit, lower_limit, below_max, valid, negative_infinity;
+            if(vex.l || (!BOX64ENV(dynarec_fastround) && !cpuext.frintts))
+                d0 = fpu_get_scratch(dyn, ninst);
+            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
+                upper_limit = fpu_get_scratch(dyn, ninst);
+                lower_limit = fpu_get_scratch(dyn, ninst);
+                below_max = fpu_get_scratch(dyn, ninst);
+                valid = fpu_get_scratch(dyn, ninst);
+                negative_infinity = fpu_get_scratch(dyn, ninst);
+                MOV64x(x4, 0x41e0000000000000ULL);
+                VDUPQD(upper_limit, x4);
+                MOV64x(x4, 0xc1e0000000000000ULL);
+                VDUPQD(lower_limit, x4);
+                MOV64x(x4, 0xfff0000000000000ULL);
+                VDUPQD(negative_infinity, x4);
+            }
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) {
                     GETEX_Y(v1, 0, 0);
                     GETGX_empty(v0);
-                    // after the address, so x2 can keep the old FPCR
-                    u8 = sse_setround(dyn, ninst, x4, x5, x2);
-                    if(!BOX64ENV(dynarec_fastround) || vex.l)
-                        d0 = fpu_get_scratch(dyn, ninst);
                 } else {
                     GETEY(v1);
                 }
+                int converted = l ? d0 : v0;
                 if(BOX64ENV(dynarec_fastround)) {
-                    VFRINTIDQ(l?d0:v0, v1);
-                    VFCVTNSQD(l?d0:v0, l?d0:v0);  // convert double -> int64
-                    if(!l)
-                        SQXTN_32(v0, v0);   // convert int64 -> int32 with saturation in lower part, RaZ high part
-                    else
-                        SQXTN2_32(v0, d0);   // convert int64 -> int32 with saturation in higher part
+                    VFRINTIDQ(converted, v1);
+                } else if(cpuext.frintts) {
+                    VFRINT32XDQ(converted, v1);
                 } else {
-                    if(cpuext.frintts) {
-                        VFRINT32XDQ(l?d0:v0, v1);    // round, handling of overflow and Nan to 0x80000000
-                        VFCVTNSQD(l?d0:v0, l?d0:v0);  // convert double -> int64
-                        if(!l)
-                            SQXTN_32(v0, v0);   // convert int64 -> int32 with saturation in lower part, RaZ high part
-                        else
-                            SQXTN2_32(v0, d0);   // convert int64 -> int32 with saturation in higher part
-                    } else {
-                        if(!l) {
-                            MRS_fpsr(x5);
-                            ORRw_mask(x4, xZR, 1, 0);    //0x80000000
-                        }
-                        for(int i=0; i<2; ++i) {
-                            BFCw(x5, FPSR_IOC, 1);   // reset IOC bit
-                            MSR_fpsr(x5);
-                            if(i) {
-                                VMOVeD(d0, 0, v1, i);
-                                FRINTID(d0, d0);
-                            } else {
-                                FRINTID(d0, v1);
-                            }
-                            FCVTZSwD(x1, d0);
-                            MRS_fpsr(x5);   // get back FPSR to check the IOC bit
-                            TSTw_mask(x5, 0, 0);    // mask = 1 = FPSR_IOC
-                            CSELx(x1, x1, x4, cEQ);
-                            VMOVQSfrom(v0, i+l*2, x1);
-                        }
-                        if(!vex.l && !l) VMOVQDfrom(v0, 1, xZR);
-                    }
+                    VFRINTIDQ(d0, v1);
+                    VFCMGTQD(below_max, upper_limit, d0);
+                    VFCMGEQD(valid, d0, lower_limit);
+                    VANDQ(valid, valid, below_max);
+                    VBSLQ(valid, v1, negative_infinity);
+                    VFRINTXDQ(converted, valid);
+                }
+                VFCVTZSQD(converted, converted);
+                if(!l) {
+                    SQXTN_32(v0, v0);
+                } else {
+                    SQXTN2_32(v0, d0);
                 }
             }
-            x87_restoreround(dyn, ninst, u8);
             YMM0(gd);
             break;
+        }
 
         case 0xF0:
             INST_NAME("VLDDQU Gx,Ex");

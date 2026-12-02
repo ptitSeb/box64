@@ -1070,7 +1070,8 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             break;
         case 0x69:
-            INST_NAME("IMUL Gd, Ed, Id");
+        case 0x6B:
+            INST_NAME(opcode == 0x69 ? "IMUL Gd, Ed, Id" : "IMUL Gd, Ed, Ib");
             if (BOX64DRENV(dynarec_safeflags) > 1 && BOX64ENV(cputype)) {
                 SETFLAGS(X_OF|X_CF, SF_SET_NODF);
             } else {
@@ -1078,48 +1079,61 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             nextop = F8;
             GETGD;
-            GETED(4);
-            i64 = F32S;
-            MOV64xw(x4, i64);
-            if(rex.w) {
-                // 64bits imul
-                UFLAG_IF {
+            GETED(opcode == 0x69 ? 4 : 1);
+            i64 = (opcode == 0x69) ? F32S : F8S;
+            UFLAG_IF {
+                MOV64xw(x4, i64);
+                if (rex.w) {
                     SMULH(x3, ed, x4);
                     MULx(gd, ed, x4);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSx_REG_ASR(x3, gd, 63);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
                 } else {
-                    MULxw(gd, ed, x4);
-                }
-            } else {
-                // 32bits imul
-                UFLAG_IF {
                     SMULL(gd, ed, x4);
                     LSRx(x3, gd, 32);
                     MOVw_REG(gd, gd);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSw_REG_ASR(x3, gd, 31);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
                 }
+                SET_DFNONE();
+                IFX(X_CF | X_OF) {
+                    CMPSxw_REG_ASR(x3, gd, rex.w ? 63 : 31);
+                    CSETw(x1, cNE);
+                    IFX(X_CF) {
+                        BFIw(xFlags, x1, F_CF, 1);
+                    }
+                    IFX(X_OF) {
+                        BFIw(xFlags, x1, F_OF, 1);
+                    }
+                }
+            } else if (i64 == 0) {
+                MOVw_REG(gd, xZR);
+            } else if (i64 == 1) {
+                if (!rex.w || gd != ed) {
+                    MOVxw_REG(gd, ed);
+                }
+            } else if (i64 > 0 && !(i64 & (i64 - 1))) {
+                LSLxw(gd, ed, __builtin_ctzll(i64));
+            } else if (i64 > 0 && !((i64 - 1) & (i64 - 2))) {
+                int shift = __builtin_ctzll(i64 - 1);
+                if (rex.w) {
+                    ADDx_REG_LSL(gd, ed, ed, shift);
+                } else {
+                    ADDw_REG_LSL(gd, ed, ed, shift);
+                }
+            } else if (i64 < 0 && !((-i64) & (-i64 - 1))) {
+                int shift = __builtin_ctzll(-i64);
+                if (rex.w) {
+                    SUBx_REG_LSL(gd, xZR, ed, shift);
+                } else {
+                    SUBw_REG_LSL(gd, xZR, ed, shift);
+                }
+            } else if (i64 < 0 && !((1 - i64) & (-i64))) {
+                int shift = __builtin_ctzll(1 - i64);
+                if (rex.w) {
+                    SUBx_REG_LSL(gd, ed, ed, shift);
+                } else {
+                    SUBw_REG_LSL(gd, ed, ed, shift);
+                }
+            } else {
+                MOV64xw(x4, i64);
+                MULxw(gd, ed, x4);
             }
             IFX2(X_AF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_AF, 1);}
             IFX2(X_ZF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_ZF, 1);}
@@ -1139,66 +1153,6 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 PUSH1z(x3);
             }
             SMWRITE();
-            break;
-        case 0x6B:
-            INST_NAME("IMUL Gd, Ed, Ib");
-            if (BOX64DRENV(dynarec_safeflags) > 1 && BOX64ENV(cputype)) {
-                SETFLAGS(X_OF|X_CF, SF_SET_NODF);
-            } else {
-                SETFLAGS(X_ALL, SF_SET_NODF);
-            }
-            nextop = F8;
-            GETGD;
-            GETED(1);
-            i64 = F8S;
-            MOV64xw(x4, i64);
-            if(rex.w) {
-                // 64bits imul
-                UFLAG_IF {
-                    SMULH(x3, ed, x4);
-                    MULx(gd, ed, x4);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSx_REG_ASR(x3, gd, 63);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
-                }
-            } else {
-                // 32bits imul
-                UFLAG_IF {
-                    SMULL(gd, ed, x4);
-                    LSRx(x3, gd, 32);
-                    MOVw_REG(gd, gd);
-                    SET_DFNONE();
-                    IFX(X_CF | X_OF) {
-                        CMPSw_REG_ASR(x3, gd, 31);
-                        CSETw(x1, cNE);
-                        IFX(X_CF) {
-                            BFIw(xFlags, x1, F_CF, 1);
-                        }
-                        IFX(X_OF) {
-                            BFIw(xFlags, x1, F_OF, 1);
-                        }
-                    }
-                } else {
-                    MULxw(gd, ed, x4);
-                }
-            }
-            IFX2(X_AF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_AF, 1);}
-            IFX2(X_ZF, && !BOX64ENV(cputype)) {BFCw(xFlags, F_ZF, 1);}
-            IFX2(X_SF, && !BOX64ENV(cputype)) {
-                LSRxw(x3, gd, rex.w?63:31);
-                BFIw(xFlags, x3, F_SF, 1);
-            }
-            IFX2(X_PF, && !BOX64ENV(cputype)) emit_pf(dyn, ninst, gd, x3);
             break;
         case 0x6C:
         case 0x6D:
@@ -2041,6 +1995,26 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRSI, xRSI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                const int vector_copy = !rex.is67 && !rex.is32bits && !rex.seg;
+                const int lower = vector_copy ? fpu_get_scratch(dyn, ninst) : -1;
+                const int upper = vector_copy ? fpu_get_scratch(dyn, ninst) : -1;
+                if (vector_copy) {
+                    LSRx(x2, xRCX, 6);
+                    CBZx(x2, GETMARKSEG - dyn->native_size);
+                    ORRw_REG(x1, xRSI, xRDI);
+                    ANDw_mask(x1, x1, 0, 4);
+                    CBNZw(x1, GETMARK3 - dyn->native_size);
+                    LSRx(x2, xRCX, 5);
+                    MARKF;
+                    VLDP128_I7(lower, upper, xRSI, 0);
+                    VSTP128_S7_postindex(lower, upper, xRDI, 32);
+                    ADDx_U12(xRSI, xRSI, 32);
+                    SUBx_U12(xRCX, xRCX, 32);
+                    SUBx_U12(x2, x2, 1);
+                    CBNZx(x2, GETMARKF - dyn->native_size);
+                    CBZx_MARKLOCK(xRCX);
+                    MARKSEG;
+                }
                 IF_UNALIGNED(ip) {
                     MESSAGE(LOG_DEBUG, "\tUnaligned path");
                     // special optim for large RCX value on forward case only
@@ -2053,13 +2027,14 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ORRw_REG(x1, xRSI, xRDI);
                     ANDw_mask(x1, x1, 0, 1);    //mask = 3
                     CBNZw_MARK(x1);
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111110, 0b111101); // mask=0xfffffffffffffffc, so ~3LL
                     CBZx_MARK(x1);  // xRCX<4
                     LDRw_S9_postindex(x1, xRSI, 4);
                     STRw_S9_postindex(x1, xRDI, 4);
                     SUBx_U12(xRCX, xRCX, 4);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 } else {
                     if(BOX64DRENV(dynarec_safeflags)) {
@@ -2068,13 +2043,14 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         B_MARK(cCC);
                     }
                     // special optim for large RCX value on forward case only
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111101, 0b111100); // mask=0xfffffffffffffff8, so ~7LL
                     CBZx_MARK(x1);  // xRCX<8
                     LDRx_S9_postindex(x1, xRSI, 8);
                     STRx_S9_postindex(x1, xRDI, 8);
                     SUBx_U12(xRCX, xRCX, 8);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 }
                 MARK;   // Part with DF==0
@@ -2083,6 +2059,53 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
                 B_MARKLOCK_nocond;
+                if (vector_copy) {
+                    const int page_shift = 12;
+                    const int copy_shift = 5;
+                    const int copy_size = 1 << copy_shift;
+                    const uintptr_t page_edge = dyn->native_size;
+                    MAYUSE(page_edge);
+                    LDRB_U12(x2, xRSI, 0);
+                    STRB_U12(x2, xRDI, 0);
+                    ADDx_U12(xRSI, xRSI, 1);
+                    ADDx_U12(xRDI, xRDI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    SUBw_U12(x1, x1, 1);
+                    CBNZw(x1, page_edge - dyn->native_size);
+                    B(GETMARKF2 - dyn->native_size);
+                    MARK3;
+                    LSRx(x2, xRCX, 8);
+                    CBZx(x2, GETMARKSEG - dyn->native_size);
+                    SUBw_REG(x2, xRDI, xRSI);
+                    SUBw_U12(x2, x2, 1);
+                    UBFXw(x2, x2, copy_shift, page_shift - copy_shift);
+                    CBZw_MARKSEG(x2);
+                    MARKF2;
+                    LSRx(x2, xRCX, copy_shift);
+                    CBZx_MARK(x2);
+                    ANDw_mask(x1, xRSI, 0, page_shift - 1);
+                    ANDw_mask(x3, xRDI, 0, page_shift - 1);
+                    SUBw_REG(x4, x1, x3);
+                    TBZ(x4, 31, 8);
+                    MOVw_REG(x1, x3);
+                    MOV32w(x3, 1 << page_shift);
+                    SUBw_REG(x1, x3, x1);
+                    LSRw(x3, x1, copy_shift);
+                    CBZw(x3, page_edge - dyn->native_size);
+                    SUBx_REG(x4, x2, x3);
+                    TBZ(x4, 63, 8);
+                    MOVx_REG(x3, x2);
+                    const uintptr_t block_loop = dyn->native_size;
+                    MAYUSE(block_loop);
+                    VLDP128_I7(lower, upper, xRSI, 0);
+                    VSTP128_S7_postindex(lower, upper, xRDI, copy_size);
+                    ADDx_U12(xRSI, xRSI, copy_size);
+                    SUBx_U12(xRCX, xRCX, copy_size);
+                    SUBx_U12(x3, x3, 1);
+                    CBNZx(x3, block_loop - dyn->native_size);
+                    CBZx_MARKLOCK(xRCX);
+                    B(GETMARKF2 - dyn->native_size);
+                }
                 MARK2;  // Part with DF==1
                 LDRB_S9_postindex(x1, xRSI, -1);
                 STRB_S9_postindex(x1, xRDI, -1);
@@ -2116,17 +2139,75 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRSI, xRSI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                const int element_shift = 2 + rex.w;
+                const int stride = 1 << element_shift;
+                if (!rex.is67 && !rex.is32bits && !rex.seg) {
+                    const int page_shift = 12;
+                    const int copy_shift = 5;
+                    const int count_shift = copy_shift - element_shift;
+                    const int copy_size = 1 << copy_shift;
+                    const int lower = fpu_get_scratch(dyn, ninst);
+                    const int upper = fpu_get_scratch(dyn, ninst);
+                    LSRx(x2, xRCX, count_shift + 1);
+                    CBZx_MARK(x2);
+                    SUBw_REG(x2, xRDI, xRSI);
+                    SUBw_U12(x2, x2, 1);
+                    UBFXw(x2, x2, copy_shift, page_shift - copy_shift);
+                    CBZw_MARK(x2);
+                    MARKSEG;
+                    LSRx(x2, xRCX, count_shift);
+                    CBZx_MARK(x2);
+                    ANDw_mask(x1, xRSI, 0, page_shift - 1);
+                    ANDw_mask(x3, xRDI, 0, page_shift - 1);
+                    SUBw_REG(x4, x1, x3);
+                    TBZ(x4, 31, 8);
+                    MOVw_REG(x1, x3);
+                    MOV32w(x3, 1 << page_shift);
+                    SUBw_REG(x1, x3, x1);
+                    LSRw(x3, x1, copy_shift);
+                    CBZw(x3, GETMARKLOCK - dyn->native_size);
+                    SUBx_REG(x4, x2, x3);
+                    TBZ(x4, 63, 8);
+                    MOVx_REG(x3, x2);
+                    MARKF;
+                    VLDP128_I7(lower, upper, xRSI, 0);
+                    VSTP128_S7_postindex(lower, upper, xRDI, copy_size);
+                    ADDx_U12(xRSI, xRSI, copy_size);
+                    SUBx_U12(xRCX, xRCX, 1 << count_shift);
+                    SUBx_U12(x3, x3, 1);
+                    CBNZx(x3, GETMARKF - dyn->native_size);
+                    CBZx(xRCX, GETMARKF2 - dyn->native_size);
+                    B(GETMARKSEG - dyn->native_size);
+                    MARKLOCK;
+                    ADDw_U12(x1, x1, stride - 1);
+                    LSRw(x2, x1, element_shift);
+                    MARK3;
+                    LDRxw_U12(x1, xRSI, 0);
+                    STRxw_U12(x1, xRDI, 0);
+                    ADDx_U12(xRSI, xRSI, stride);
+                    ADDx_U12(xRDI, xRDI, stride);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    SUBw_U12(x2, x2, 1);
+                    CBNZw_MARK3(x2);
+                    CBZx(xRCX, GETMARKF2 - dyn->native_size);
+                    B(GETMARKSEG - dyn->native_size);
+                }
                 MARK;   // Part with DF==0
-                LDRxw_S9_postindex(x1, xRSI, rex.w?8:4);
-                STRxw_S9_postindex(x1, xRDI, rex.w?8:4);
+                LDRxw_U12(x1, xRSI, 0);
+                STRxw_U12(x1, xRDI, 0);
+                ADDx_U12(xRSI, xRSI, stride);
+                ADDx_U12(xRDI, xRDI, stride);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
-                B_NEXT_nocond;
+                B(GETMARKF2 - dyn->native_size);
                 MARK2;  // Part with DF==1
-                LDRxw_S9_postindex(x1, xRSI, rex.w?-8:-4);
-                STRxw_S9_postindex(x1, xRDI, rex.w?-8:-4);
+                LDRxw_U12(x1, xRSI, 0);
+                STRxw_U12(x1, xRDI, 0);
+                SUBx_U12(xRSI, xRSI, stride);
+                SUBx_U12(xRDI, xRDI, stride);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK2(xRCX);
+                MARKF2;
                 // done
             } else {
                 INST_NAME("MOVSD");
@@ -2146,7 +2227,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0xA6:
             switch(rex.rep) {
             case 1:
-            case 2:
+            case 2: {
+                const int compare_words = !rex.is32bits && !rex.is67 && !rex.seg;
+                const int stop = (rex.rep == 1) ? cEQ : cNE;
                 if(rex.rep==1) {INST_NAME("REPNZ CMPSB");} else {INST_NAME("REPZ CMPSB");}
                 if(BOX64DRENV(dynarec_safeflags)>1) {
                     READFLAGS(X_ALL);
@@ -2161,25 +2244,146 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRSI, xRSI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                if (compare_words) {
+                    LDRB_U12(x1, xRSI, 0);
+                    LDRB_S9_postindex(x2, xRDI, 1);
+                    ADDx_U12(xRSI, xRSI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSw_REG(x1, x2);
+                    B_MARK3(stop);
+                    CBZx_MARK3(xRCX);
+                    CMPSx_U12(xRCX, 23);
+                    Bcond(cCS, GETMARKF - dyn->native_size);
+                }
                 MARK;   // Part with DF==0
-                LDRB_S9_postindex(x1, xRSI, 1);
+                LDRB_U12(x1, xRSI, 0);
                 LDRB_S9_postindex(x2, xRDI, 1);
+                ADDx_U12(xRSI, xRSI, 1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK(xRCX);
                 B_MARK3_nocond;
                 MARK2;  // Part with DF==1
-                LDRB_S9_postindex(x1, xRSI, -1);
+                LDRB_U12(x1, xRSI, 0);
                 LDRB_S9_postindex(x2, xRDI, -1);
+                SUBx_U12(xRSI, xRSI, 1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK2(xRCX);
+                if (compare_words) {
+                    const int source_low = fpu_get_scratch(dyn, ninst);
+                    const int source_high = fpu_get_scratch(dyn, ninst);
+                    const int dest_low = fpu_get_scratch(dyn, ninst);
+                    const int dest_high = fpu_get_scratch(dyn, ninst);
+                    B_MARK3_nocond;
+                    const uintptr_t vector_hit = dyn->native_size;
+                    MAYUSE(vector_hit);
+                    if (rex.rep == 2) {
+                        CMEQQ_0_8(source_low, source_low);
+                        CMEQQ_0_8(source_high, source_high);
+                    }
+                    SHRN_8(source_low, source_low, 4);
+                    SHRN_8(source_high, source_high, 4);
+                    FMOVxD(x1, source_low);
+                    FMOVxD(x2, source_high);
+                    if (rex.rep == 2) {
+                        MVNx_REG(x1, x1);
+                        MVNx_REG(x2, x2);
+                    }
+                    CMPSx_U12(x1, 0);
+                    CSELx(x1, x1, x2, cNE);
+                    CSETw(x3, cEQ);
+                    RBITx(x1, x1);
+                    CLZx(x1, x1);
+                    LSRx(x1, x1, 2);
+                    ADDx_REG_LSL(x1, x1, x3, 4);
+                    ADDx_REG(xRSI, xRSI, x1);
+                    ADDx_REG(xRDI, xRDI, x1);
+                    SUBx_REG(xRCX, xRCX, x1);
+                    B_MARK_nocond;
+                    MARKF;
+                    ANDw_mask(x3, xRSI, 0, 11);
+                    ANDw_mask(x4, xRDI, 0, 11);
+                    CMPSw_REG(x3, x4);
+                    CSELw(x3, x3, x4, cHI);
+                    MOV32w(x4, 4096);
+                    SUBw_REG(x3, x4, x3);
+                    SUBx_U12(x4, xRCX, 1);
+                    CMPSx_REG(x3, x4);
+                    CSELx(x3, x3, x4, cCC);
+                    LSRw(x4, x3, 3);
+                    CBZw_MARKSEG(x4);
+                    MOV32w(x1, 8);
+                    CMPSw_REG(x4, x1);
+                    CSELw(x4, x4, x1, cCC);
+                    if (rex.rep == 1) {
+                        MOV64x(x5, 0x0101010101010101ULL);
+                    }
+                    MARKLOCK;
+                    LDRx_U12(x1, xRSI, 0);
+                    LDRx_U12(x2, xRDI, 0);
+                    if (rex.rep == 1) {
+                        EORx_REG(x1, x1, x2);
+                        SUBx_REG(x2, x1, x5);
+                        BICx(x2, x2, x1);
+                        TSTx_mask(x2, 0, 1, 48);
+                    } else {
+                        CMPSx_REG(x1, x2);
+                    }
+                    B_MARK(cNE);
+                    ADDx_U12(xRSI, xRSI, 8);
+                    ADDx_U12(xRDI, xRDI, 8);
+                    SUBx_U12(xRCX, xRCX, 8);
+                    SUBSw_U12(x4, x4, 1);
+                    B_MARKLOCK(cNE);
+                    SUBSw_U12(x4, x3, 64);
+                    Bcond(cCC, GETMARKF2 - dyn->native_size);
+                    LSRw(x4, x4, 5);
+                    CBZw(x4, GETMARKF2 - dyn->native_size);
+                    const uintptr_t vector_loop = dyn->native_size;
+                    MAYUSE(vector_loop);
+                    VLDP128_I7(source_low, source_high, xRSI, 0);
+                    VLDP128_I7(dest_low, dest_high, xRDI, 0);
+                    if (rex.rep == 1) {
+                        VCMEQQ_8(source_low, source_low, dest_low);
+                        VCMEQQ_8(source_high, source_high, dest_high);
+                    } else {
+                        VEORQ(source_low, source_low, dest_low);
+                        VEORQ(source_high, source_high, dest_high);
+                    }
+                    VORRQ(dest_low, source_low, source_high);
+                    UMAXVQ_32(dest_low, dest_low);
+                    FMOVwS(x1, dest_low);
+                    CBNZw(x1, vector_hit - dyn->native_size);
+                    ADDx_U12(xRSI, xRSI, 32);
+                    ADDx_U12(xRDI, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, 32);
+                    SUBw_U12(x4, x4, 1);
+                    CBNZw(x4, vector_loop - dyn->native_size);
+                    MARKF2;
+                    CMPSx_U12(xRCX, 9);
+                    Bcond(cCS, GETMARKF - dyn->native_size);
+                    B_MARK_nocond;
+                    MARKSEG;
+                    LDRB_U12(x1, xRSI, 0);
+                    LDRB_S9_postindex(x2, xRDI, 1);
+                    ADDx_U12(xRSI, xRSI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSw_REG(x1, x2);
+                    B_MARK3(stop);
+                    SUBSw_U12(x3, x3, 1);
+                    Bcond(cNE, GETMARKSEG - dyn->native_size);
+                    CMPSx_U12(xRCX, 9);
+                    Bcond(cCS, GETMARKF - dyn->native_size);
+                    B_MARK_nocond;
+                }
                 MARK3;  // end
                 emit_cmp8(dyn, ninst, x1, x2, x3, x4, x5);
                 STOP_NATIVE_FLAGS(dyn, ninst);
                 break;
+            }
             default:
                 INST_NAME("CMPSB");
                 SETFLAGS(X_ALL, SF_SET_PENDING);
@@ -2201,7 +2405,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0xA7:
             switch(rex.rep) {
             case 1:
-            case 2:
+            case 2: {
+                const int stride = rex.w ? 8 : 4;
+                const int stop = rex.rep == 1 ? cEQ : cNE;
                 if(rex.rep==1) {INST_NAME("REPNZ CMPSD");} else {INST_NAME("REPZ CMPSD");}
                 if(BOX64DRENV(dynarec_safeflags)>1) {
                     READFLAGS(X_ALL);
@@ -2216,25 +2422,88 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRSI, xRSI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                if (!rex.is32bits && !rex.is67 && !rex.seg) {
+                    const int element_shift = 2 + rex.w;
+                    const int elements_per_compare = 32 >> element_shift;
+                    const int source_low = fpu_get_scratch(dyn, ninst);
+                    const int source_high = fpu_get_scratch(dyn, ninst);
+                    const int dest_low = fpu_get_scratch(dyn, ninst);
+                    const int dest_high = fpu_get_scratch(dyn, ninst);
+                    LDRxw_U12(x1, xRSI, 0);
+                    LDRxw_S9_postindex(x2, xRDI, stride);
+                    ADDx_U12(xRSI, xRSI, stride);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSxw_REG(x1, x2);
+                    B_MARK3(stop);
+                    CBZx_MARK3(xRCX);
+                    CMPSx_U12(xRCX, elements_per_compare * 2);
+                    B_MARK(cCC);
+                    EORw_REG(x4, xRSI, xRDI);
+                    TSTw_mask(x4, 0, 4);
+                    B_MARK(cNE);
+                    NEGw_REG(x3, xRDI);
+                    ANDw_mask(x3, x3, 0, 4);
+                    CBZw_MARKSEG(x3);
+                    ANDw_mask(x4, x3, 0, element_shift - 1);
+                    CBNZw_MARK(x4);
+                    LSRw(x3, x3, element_shift);
+                    MARKF;
+                    LDRxw_U12(x1, xRSI, 0);
+                    LDRxw_S9_postindex(x2, xRDI, stride);
+                    ADDx_U12(xRSI, xRSI, stride);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSxw_REG(x1, x2);
+                    B_MARK3(stop);
+                    SUBw_U12(x3, x3, 1);
+                    CBNZw(x3, GETMARKF - dyn->native_size);
+                    MARKSEG;
+                    MARKLOCK;
+                    VLDP128_I7(source_low, source_high, xRSI, 0);
+                    VLDP128_I7(dest_low, dest_high, xRDI, 0);
+                    if (rex.rep == 1) {
+                        if (rex.w) {
+                            VCMEQQ_64(source_low, source_low, dest_low);
+                            VCMEQQ_64(source_high, source_high, dest_high);
+                        } else {
+                            VCMEQQ_32(source_low, source_low, dest_low);
+                            VCMEQQ_32(source_high, source_high, dest_high);
+                        }
+                    } else {
+                        VEORQ(source_low, source_low, dest_low);
+                        VEORQ(source_high, source_high, dest_high);
+                    }
+                    VORRQ(source_low, source_low, source_high);
+                    UMAXVQ_32(source_low, source_low);
+                    FMOVwS(x3, source_low);
+                    CBNZw_MARK(x3);
+                    ADDx_U12(xRSI, xRSI, 32);
+                    ADDx_U12(xRDI, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, elements_per_compare);
+                    CMPSx_U12(xRCX, elements_per_compare + 1);
+                    B_MARKLOCK(cCS);
+                }
                 MARK;   // Part with DF==0
-                LDRxw_S9_postindex(x1, xRSI, rex.w?8:4);
-                LDRxw_S9_postindex(x2, xRDI, rex.w?8:4);
+                LDRxw_U12(x1, xRSI, 0);
+                LDRxw_S9_postindex(x2, xRDI, stride);
+                ADDx_U12(xRSI, xRSI, stride);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSxw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK(xRCX);
                 B_MARK3_nocond;
                 MARK2;  // Part with DF==1
-                LDRxw_S9_postindex(x1, xRSI, rex.w?-8:-4);
-                LDRxw_S9_postindex(x2, xRDI, rex.w?-8:-4);
+                LDRxw_U12(x1, xRSI, 0);
+                LDRxw_S9_postindex(x2, xRDI, -stride);
+                SUBx_U12(xRSI, xRSI, stride);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSxw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK2(xRCX);
                 MARK3;  // end
                 emit_cmp32(dyn, ninst, rex, x1, x2, x3, x4, x5);
                 STOP_NATIVE_FLAGS(dyn, ninst);
                 break;
+            }
             default:
                 INST_NAME("CMPSD");
                 SETFLAGS(X_ALL, SF_SET_PENDING);
@@ -2275,6 +2544,27 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRDI, xRDI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                const int vector_fill = !rex.is67 && !rex.is32bits;
+                const int fill = vector_fill ? fpu_get_scratch(dyn, ninst) : -1;
+                if (vector_fill) {
+                    LSRx(x2, xRCX, 6);
+                    CBZx(x2, GETMARKSEG - dyn->native_size);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBNZw(x1, GETMARKF2 - dyn->native_size);
+                    VDUPQB(fill, xRAX);
+                    LSRx(x2, xRCX, 5);
+                    MARKF;
+                    VSTP128_S7_postindex(fill, fill, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, 32);
+                    SUBx_U12(x2, x2, 1);
+                    CBNZx(x2, GETMARKF - dyn->native_size);
+                    CBZx_MARKLOCK(xRCX);
+                    B(GETMARKSEG - dyn->native_size);
+                    MARKF2;
+                    LSRx(x2, xRCX, 8);
+                    CBNZx_MARK3(x2);
+                    MARKSEG;
+                }
                 IF_UNALIGNED(ip) {
                     MESSAGE(LOG_DEBUG, "\tUnaligned path");
                     // special optim for large RCX value on forward case only
@@ -2284,12 +2574,13 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     UXTBw(x3, xRAX);    // prepare x3
                     ORRw_REG_LSL(x3, x3, x3, 8);
                     ORRw_REG_LSL(x3, x3, x3, 16);   // 4bytes ready
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111110, 0b111101); // mask=0xfffffffffffffffc, so ~3LL
                     CBZx_MARK(x1);  // xRCX<4
                     STRw_S9_postindex(x3, xRDI, 4);
                     SUBx_U12(xRCX, xRCX, 4);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 } else {
                     // special optim for large RCX value on forward case only
@@ -2297,12 +2588,13 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ORRw_REG_LSL(x3, x3, x3, 8);
                     ORRw_REG_LSL(x3, x3, x3, 16);
                     ORRx_REG_LSL(x3, x3, x3, 32);   // 8 bytes...
-                    MARK3;
+                    const uintptr_t word_loop = dyn->native_size;
+                    MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111101, 0b111100); // mask=0xfffffffffffffff8, so ~7LL
                     CBZx_MARK(x1);  // xRCX<8
                     STRx_S9_postindex(x3, xRDI, 8);
                     SUBx_U12(xRCX, xRCX, 8);
-                    CBNZx_MARK3(xRCX);
+                    CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 }
                 MARK;   // Part with DF==0
@@ -2310,6 +2602,28 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
                 B_MARKLOCK_nocond;
+                if (vector_fill) {
+                    MARK3;
+                    VDUPQB(fill, xRAX);
+                    FMOVxD(x3, fill);
+                    TBZ(xRDI, 0, 12);
+                    STRB_S9_postindex(xRAX, xRDI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    TBZ(xRDI, 1, 12);
+                    STRH_S9_postindex(x3, xRDI, 2);
+                    SUBx_U12(xRCX, xRCX, 2);
+                    TBZ(xRDI, 2, 12);
+                    STRw_S9_postindex(x3, xRDI, 4);
+                    SUBx_U12(xRCX, xRCX, 4);
+                    TBZ(xRDI, 3, 12);
+                    STRx_S9_postindex(x3, xRDI, 8);
+                    SUBx_U12(xRCX, xRCX, 8);
+                    TBZ(xRDI, 4, 12);
+                    VSTR128_S9_postindex(fill, xRDI, 16);
+                    SUBx_U12(xRCX, xRCX, 16);
+                    LSRx(x2, xRCX, 5);
+                    B(GETMARKF - dyn->native_size);
+                }
                 MARK2;  // Part with DF==1
                 STRB_S9_postindex(xRAX, xRDI, -1);
                 SUBx_U12(xRCX, xRCX, 1);
@@ -2337,6 +2651,32 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRDI, xRDI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                if (!rex.is67 && !rex.is32bits) {
+                    const int element_shift = 2 + rex.w;
+                    const int elements_per_store = 32 >> element_shift;
+                    const int fill = fpu_get_scratch(dyn, ninst);
+                    LSRx(x2, xRCX, 6 - element_shift);
+                    CBZx_MARK(x2);
+                    ANDw_mask(x1, xRDI, 0, element_shift - 1);
+                    CBNZw_MARK(x1);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBZw_MARKSEG(x1);
+                    MARKLOCK;
+                    STRxw_S9_postindex(xRAX, xRDI, 1 << element_shift);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    ANDw_mask(x1, xRDI, 0, 4);
+                    CBNZw_MARKLOCK(x1);
+                    MARKSEG;
+                    if (rex.w) VDUPQD(fill, xRAX);
+                    else VDUPQS(fill, xRAX);
+                    LSRx(x2, xRCX, 5 - element_shift);
+                    MARKF;
+                    VSTP128_S7_postindex(fill, fill, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, elements_per_store);
+                    SUBx_U12(x2, x2, 1);
+                    CBNZx(x2, GETMARKF - dyn->native_size);
+                    CBZx_MARK3(xRCX);
+                }
                 MARK;   // Part with DF==0
                 STRxw_S9_postindex(xRAX, xRDI, rex.w?8:4);
                 SUBx_U12(xRCX, xRCX, 1);
@@ -2361,56 +2701,91 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             SMWRITE();
             break;
         case 0xAC:
+        case 0xAD: {
+            const int element_shift = opcode == 0xAC ? 0 : 2 + rex.w;
+            const int stride = 1 << element_shift;
             if(rex.rep) {
-                INST_NAME("REP LODSB");
+                if (element_shift) { INST_NAME("REP LODSD"); }
+                else { INST_NAME("REP LODSB"); }
             } else {
-                INST_NAME("LODSB");
+                if (element_shift) { INST_NAME("LODSD"); }
+                else { INST_NAME("LODSB"); }
             }
             NOLRCPC();
-            GETDIR(x1, 1);
             SMREAD();
             if(rex.rep) {
                 CBZx_NEXT(xRCX);
-                MARK;
+                if (!rex.is67 && !rex.is32bits && !rex.seg) {
+                    const int count_shift = 4 - element_shift;
+                    const int bytes = fpu_get_scratch(dyn, ninst);
+                    LSRx(x3, xRCX, count_shift);
+                    CBZx_MARK(x3);
+                    TBNZ(xFlags, F_DF, GETMARK - dyn->native_size);
+                    NEGw_REG(x4, xRSI);
+                    ANDw_mask(x4, x4, 0, 3);
+                    CBZw_MARKSEG(x4);
+                    if (element_shift) {
+                        ANDw_mask(x2, x4, 0, element_shift - 1);
+                        CBNZw_MARK(x2);
+                        LSRw(x4, x4, element_shift);
+                    }
+                    SUBx_REG(x3, xRCX, x4);
+                    LSRx(x3, x3, count_shift);
+                    CBZx_MARK(x3);
+                    MARKLOCK;
+                    if (element_shift) {
+                        LDRxw_S9_postindex(xRAX, xRSI, stride);
+                    } else {
+                        LDRB_S9_postindex(x2, xRSI, 1);
+                        BFIx(xRAX, x2, 0, 8);
+                    }
+                    SUBx_U12(xRCX, xRCX, 1);
+                    SUBw_U12(x4, x4, 1);
+                    CBNZw_MARKLOCK(x4);
+                    MARKSEG;
+                    MARK3;
+                    VLDR128_S9_postindex(bytes, xRSI, 16);
+                    if (element_shift) {
+                        if (rex.w) VMOVQDto(xRAX, bytes, 1);
+                        else VMOVSto(xRAX, bytes, 3);
+                    } else {
+                        VMOVBto(x2, bytes, 15);
+                        BFIx(xRAX, x2, 0, 8);
+                    }
+                    SUBx_U12(xRCX, xRCX, 1 << count_shift);
+                    SUBx_U12(x3, x3, 1);
+                    CBNZx_MARK3(x3);
+                    CBZx_NEXT(xRCX);
+                }
             }
+            MARK;
+            SBFXx(x1, xFlags, F_DF, 1);
+            ORRx_mask(x1, x1, 1, 0, 0);
+            if (element_shift) LSLx(x1, x1, element_shift);
+            MARK2;
             if(rex.is67 && !rex.is32bits) {
                 MOVw_REG(xRSI, xRSI);
             }
-            LDRB_U12(x2, xRSI, 0);
-            ADDy_REG(xRSI, xRSI, x1);
-            if(rex.rep) {
-                SUBx_U12(xRCX, xRCX, 1);
-                CBNZx_MARK(xRCX);
-            }
-            BFIx(xRAX, x2, 0, 8);
-            break;
-        case 0xAD:
-            if(rex.rep) {
-                INST_NAME("REP LODSD");
+            if (element_shift) {
+                LDRxw_U12(xRAX, xRSI, 0);
             } else {
-                INST_NAME("LODSD");
+                LDRB_U12(x2, xRSI, 0);
+                BFIx(xRAX, x2, 0, 8);
             }
-            NOLRCPC();
-            GETDIR(x1, rex.w?8:4);
-            if(rex.rep) {
-                CBZx_NEXT(xRCX);
-                MARK;
-            }
-            if(rex.is67 && !rex.is32bits) {
-                MOVw_REG(xRSI, xRSI);
-            }
-            LDRxw_U12(xRAX, xRSI, 0);
             ADDy_REG(xRSI, xRSI, x1);
             if(rex.rep) {
                 SUBx_U12(xRCX, xRCX, 1);
-                CBNZx_MARK(xRCX);
+                CBNZx_MARK2(xRCX);
             }
             break;
+        }
         case 0xAE:
             NOLRCPC();
             switch(rex.rep) {
             case 1:
-            case 2:
+            case 2: {
+                const int scan_words = !rex.is32bits && !rex.is67;
+                const int stop = (rex.rep == 1) ? cEQ : cNE;
                 if(rex.rep==1) {INST_NAME("REPNZ SCASB");} else {INST_NAME("REPZ SCASB");}
                 if(BOX64DRENV(dynarec_safeflags)>1) {
                     READFLAGS(X_ALL);
@@ -2424,23 +2799,151 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 }
                 UBFXw(x1, xRAX, 0, 8);
                 TBNZ_MARK2(xFlags, F_DF);
+                if (scan_words) {
+                    LDRB_S9_postindex(x2, xRDI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSw_REG(x1, x2);
+                    B_MARK3(stop);
+                    CBZx_MARK3(xRCX);
+                    CMPSx_U12(xRCX, 23);
+                    Bcond(cCS, GETMARKF - dyn->native_size);
+                }
                 MARK;   // Part with DF==0
                 LDRB_S9_postindex(x2, xRDI, 1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK(xRCX);
                 B_MARK3_nocond;
                 MARK2;  // Part with DF==1
                 LDRB_S9_postindex(x2, xRDI, -1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CMPSw_REG(x1, x2);
-                B_MARK3((rex.rep==1)?cEQ:cNE);
+                B_MARK3(stop);
                 CBNZx_MARK2(xRCX);
+                if (scan_words) {
+                    const int needle = fpu_get_scratch(dyn, ninst);
+                    const int lower = fpu_get_scratch(dyn, ninst);
+                    const int upper = fpu_get_scratch(dyn, ninst);
+                    const int combined = fpu_get_scratch(dyn, ninst);
+                    B_MARK3_nocond;
+                    MARKF;
+                    NEGw_REG(x3, xRDI);
+                    ANDw_mask(x3, x3, 0, 2);
+                    CBZw_MARKSEG(x3);
+                    const uintptr_t byte_loop = dyn->native_size;
+                    MAYUSE(byte_loop);
+                    LDRB_S9_postindex(x2, xRDI, 1);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSw_REG(x1, x2);
+                    B_MARK3(stop);
+                    SUBSw_U12(x3, x3, 1);
+                    Bcond(cNE, byte_loop - dyn->native_size);
+                    MARKSEG;
+                    MOV64x(x5, 0x0101010101010101ULL);
+                    MULx(x3, x1, x5);
+                    CMPSx_U12(xRCX, 128);
+                    Bcond(cCS, GETMARKF2 - dyn->native_size);
+                    MARKLOCK;
+                    LDRx_U12(x2, xRDI, 0);
+                    EORx_REG(x2, x2, x3);
+                    if (rex.rep == 1) {
+                        SUBx_REG(x4, x2, x5);
+                        BICx(x4, x4, x2);
+                        TSTx_mask(x4, 0, 1, 48);
+                        B_MARK(cNE);
+                    } else {
+                        CBNZx_MARK(x2);
+                    }
+                    ADDx_U12(xRDI, xRDI, 8);
+                    SUBx_U12(xRCX, xRCX, 8);
+                    CMPSx_U12(xRCX, 9);
+                    B_MARKLOCK(cCS);
+                    B_MARK_nocond;
+                    const uintptr_t word_hit = dyn->native_size;
+                    MAYUSE(word_hit);
+                    if (rex.rep == 1) {
+                        UBFXw(x1, xRAX, 0, 8);
+                        B_MARK_nocond;
+                    }
+                    const uintptr_t vector_hit = dyn->native_size;
+                    MAYUSE(vector_hit);
+                    if (rex.rep == 2) {
+                        CMEQQ_0_8(lower, lower);
+                        CMEQQ_0_8(upper, upper);
+                    }
+                    SHRN_8(lower, lower, 4);
+                    SHRN_8(upper, upper, 4);
+                    FMOVxD(x2, lower);
+                    FMOVxD(x4, upper);
+                    if (rex.rep == 2) {
+                        MVNx_REG(x2, x2);
+                        MVNx_REG(x4, x4);
+                    }
+                    CMPSx_U12(x2, 0);
+                    CSELx(x2, x2, x4, cNE);
+                    CSETw(x3, cEQ);
+                    RBITx(x2, x2);
+                    CLZx(x2, x2);
+                    LSRx(x2, x2, 2);
+                    ADDx_REG_LSL(x2, x2, x3, 4);
+                    ADDx_REG(xRDI, xRDI, x2);
+                    SUBx_REG(xRCX, xRCX, x2);
+                    B_MARK_nocond;
+                    const uintptr_t vector_start = dyn->native_size;
+                    MAYUSE(vector_start);
+                    VDUPQB(needle, x1);
+                    const uintptr_t vector_loop = dyn->native_size;
+                    MAYUSE(vector_loop);
+                    VLDP128_I7(lower, upper, xRDI, 0);
+                    if (rex.rep == 1) {
+                        VCMEQQ_8(lower, lower, needle);
+                        VCMEQQ_8(upper, upper, needle);
+                    } else {
+                        VEORQ(lower, lower, needle);
+                        VEORQ(upper, upper, needle);
+                    }
+                    VORRQ(combined, lower, upper);
+                    UMAXVQ_32(combined, combined);
+                    FMOVwS(x2, combined);
+                    CBNZw(x2, vector_hit - dyn->native_size);
+                    ADDx_U12(xRDI, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, 32);
+                    CMPSx_U12(xRCX, 33);
+                    Bcond(cCS, vector_loop - dyn->native_size);
+                    CMPSx_U12(xRCX, 9);
+                    B_MARKLOCK(cCS);
+                    B_MARK_nocond;
+                    MARKF2;
+                    NEGw_REG(x4, xRDI);
+                    UBFXw(x4, x4, 3, 2);
+                    ADDw_U12(x4, x4, 8);
+                    const uintptr_t word_prefix = dyn->native_size;
+                    MAYUSE(word_prefix);
+                    LDRx_U12(x2, xRDI, 0);
+                    EORx_REG(x2, x2, x3);
+                    if (rex.rep == 1) {
+                        SUBx_REG(x1, x2, x5);
+                        BICx(x1, x1, x2);
+                        TSTx_mask(x1, 0, 1, 48);
+                        Bcond(cNE, word_hit - dyn->native_size);
+                    } else {
+                        CBNZx_MARK(x2);
+                    }
+                    ADDx_U12(xRDI, xRDI, 8);
+                    SUBx_U12(xRCX, xRCX, 8);
+                    SUBw_U12(x4, x4, 1);
+                    CBNZw(x4, word_prefix - dyn->native_size);
+                    if (rex.rep == 1) {
+                        UBFXw(x1, xRAX, 0, 8);
+                    }
+                    B(vector_start - dyn->native_size);
+                }
                 MARK3;  // end
                 emit_cmp8(dyn, ninst, x1, x2, x3, x4, x5);
                 STOP_NATIVE_FLAGS(dyn, ninst);
                 break;
+            }
             default:
                 INST_NAME("SCASB");
                 SETFLAGS(X_ALL, SF_SET_PENDING);
@@ -2459,7 +2962,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             NOLRCPC();
             switch(rex.rep) {
             case 1:
-            case 2:
+            case 2: {
                 if(rex.rep==1) {INST_NAME("REPNZ SCASD");} else {INST_NAME("REPZ SCASD");}
                 if(BOX64DRENV(dynarec_safeflags)>1) {
                     READFLAGS(X_ALL);
@@ -2472,6 +2975,62 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MOVw_REG(xRDI, xRDI);
                 }
                 TBNZ_MARK2(xFlags, F_DF);
+                if (!rex.is32bits && !rex.is67) {
+                    const int element_shift = 2 + rex.w;
+                    const int stride = 1 << element_shift;
+                    const int elements_per_scan = 32 >> element_shift;
+                    const int stop = rex.rep == 1 ? cEQ : cNE;
+                    const int needle = fpu_get_scratch(dyn, ninst);
+                    const int lower = fpu_get_scratch(dyn, ninst);
+                    const int upper = fpu_get_scratch(dyn, ninst);
+                    LDRxw_S9_postindex(x2, xRDI, stride);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSxw_REG(xRAX, x2);
+                    B_MARK3(stop);
+                    CBZx_MARK3(xRCX);
+                    CMPSx_U12(xRCX, elements_per_scan * 2);
+                    B_MARK(cCC);
+                    NEGw_REG(x3, xRDI);
+                    ANDw_mask(x3, x3, 0, 4);
+                    CBZw_MARKSEG(x3);
+                    ANDw_mask(x4, x3, 0, element_shift - 1);
+                    CBNZw_MARK(x4);
+                    LSRw(x3, x3, element_shift);
+                    MARKF;
+                    LDRxw_S9_postindex(x2, xRDI, stride);
+                    SUBx_U12(xRCX, xRCX, 1);
+                    CMPSxw_REG(xRAX, x2);
+                    B_MARK3(stop);
+                    SUBw_U12(x3, x3, 1);
+                    CBNZw(x3, GETMARKF - dyn->native_size);
+                    MARKSEG;
+                    if (rex.w) VDUPQD(needle, xRAX);
+                    else VDUPQS(needle, xRAX);
+                    MARKLOCK;
+                    VLDP128_I7(lower, upper, xRDI, 0);
+                    if (rex.w) {
+                        VCMEQQ_64(lower, lower, needle);
+                        VCMEQQ_64(upper, upper, needle);
+                    } else {
+                        VCMEQQ_32(lower, lower, needle);
+                        VCMEQQ_32(upper, upper, needle);
+                    }
+                    if (rex.rep == 1) {
+                        VORRQ(lower, lower, upper);
+                        UMAXVQ_32(lower, lower);
+                        FMOVwS(x3, lower);
+                        CBNZw_MARK(x3);
+                    } else {
+                        VANDQ(lower, lower, upper);
+                        UMINVQ_32(lower, lower);
+                        FMOVwS(x3, lower);
+                        CBZw_MARK(x3);
+                    }
+                    ADDx_U12(xRDI, xRDI, 32);
+                    SUBx_U12(xRCX, xRCX, elements_per_scan);
+                    CMPSx_U12(xRCX, elements_per_scan + 1);
+                    B_MARKLOCK(cCS);
+                }
                 MARK;   // Part with DF==0
                 LDRxw_S9_postindex(x2, xRDI, rex.w?8:4);
                 SUBx_U12(xRCX, xRCX, 1);
@@ -2489,6 +3048,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 emit_cmp32(dyn, ninst, rex, xRAX, x2, x3, x4, x5);
                 STOP_NATIVE_FLAGS(dyn, ninst);
                 break;
+            }
             default:
                 INST_NAME("SCASD");
                 SETFLAGS(X_ALL, SF_SET_PENDING);
@@ -3503,30 +4063,33 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0xD3:
             nextop = F8;
             switch((nextop>>3)&7) {
-                case 0:
+                case 0: {
                     INST_NAME("ROL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_OF|X_CF);
                     }
                     SETFLAGS(X_OF|X_CF, SF_SUBSET);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
+                    int check_count = !MODREG;
                     UFLAG_IF {
+                        check_count = 1;
                         UFLAG_DF(x2, d_none);
                     }
+                    NEGw_REG(x3, xRCX);
+                    if (check_count) {
+                        ANDw_mask(x3, x3, 0, 4 + rex.w);
+                    }
                     GETED(0);
-                    if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                    CBZw_NEXT(x3);
+                    if (check_count) {
+                        if (!rex.w && !rex.is32bits && MODREG) {
+                            MOVw_REG(ed, ed);
+                        }
+                        CBZw_NEXT(x3);
+                    }
                     IFX2(X_OF, && !BOX64ENV(cputype)) {
                         LSRxw(x4, ed, rex.w?62:30);
                         EORw_REG_LSR(x4, x4, x4, 1);
                         BFIw(xFlags, x4, F_OF, 1);
                     }
-                    MOV64xw(x4, (rex.w?64:32));
-                    SUBx_REG(x3, x4, x3);
                     RORxw_REG(ed, ed, x3);
                     WBACK;
                     IFX2(X_OF, && BOX64ENV(cputype)) {
@@ -3537,26 +4100,31 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         BFIw(xFlags, ed, F_CF, 1);
                     }
                     break;
-                case 1:
+                }
+                case 1: {
                     INST_NAME("ROR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_OF|X_CF);
                     }
                     SETFLAGS(X_OF|X_CF, SF_SUBSET);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
+                    int check_count = !MODREG;
+                    UFLAG_IF { check_count = 1; }
+                    if (check_count) {
+                        ANDw_mask(x3, xRCX, 0, 4 + rex.w);
                     }
                     SET_DFNONE();
                     GETED(0);
-                    if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                    CBZw_NEXT(x3);
+                    if (check_count) {
+                        if (!rex.w && !rex.is32bits && MODREG) {
+                            MOVw_REG(ed, ed);
+                        }
+                        CBZw_NEXT(x3);
+                    }
                     IFX2(X_OF, && !BOX64ENV(cputype)) {
                         EORxw_REG_LSR(x4, ed, ed, rex.w?63:31);
                         BFIw(xFlags, x4, F_OF, 1);
                     }
-                    RORxw_REG(ed, ed, x3);
+                    RORxw_REG(ed, ed, xRCX);
                     WBACK;
                     IFX2(X_OF, && BOX64ENV(cputype)) {
                         LSRxw(x2, ed, rex.w?62:30); // x2 = d>>30
@@ -3567,6 +4135,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         BFXILxw(xFlags, ed, rex.w?63:31, 1);
                     }
                     break;
+                }
                 case 2:
                     INST_NAME("RCL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
@@ -3606,66 +4175,63 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     WBACK;
                     break;
                 case 4:
-                case 6:
+                case 6: {
                     INST_NAME("SHL Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_shl32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_shl32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
-                case 5:
+                }
+                case 5: {
                     INST_NAME("SHR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_shr32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_shr32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
-                case 7:
+                }
+                case 7: {
                     INST_NAME("SAR Ed, CL");
                     if(BOX64DRENV(dynarec_safeflags)>1) {
                         READFLAGS(X_ALL);
                         SETFLAGS(X_ALL, SF_SET_NODF);
                     } else
                         SETFLAGS(X_ALL, SF_SET_PENDING);
-                    if(rex.w) {
-                        ANDx_mask(x3, xRCX, 1, 0, 0b00101);  //mask=0x000000000000003f
-                    } else {
-                        ANDw_mask(x3, xRCX, 0, 0b00100);  //mask=0x00000001f
-                    }
                     GETED(0);
+                    int count = xRCX;
                     UFLAG_IF {
+                        count = x3;
+                        ANDw_mask(count, xRCX, 0, 4 + rex.w);
                         if(!rex.w && !rex.is32bits && MODREG) {MOVw_REG(ed, ed);}
-                        CBZw_NEXT(x3);
+                        CBZw_NEXT(count);
                     }
-                    emit_sar32(dyn, ninst, rex, ed, x3, x5, x4);
+                    emit_sar32(dyn, ninst, rex, ed, count, x5, x4);
                     WBACK;
                     break;
+                }
             }
             break;
         case 0xD4:

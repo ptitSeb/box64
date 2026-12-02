@@ -806,13 +806,14 @@ int convert_bitmask(uint64_t bitmask);
 #define VSTR16_U12(Ht, Rn, imm13)           EMIT(VMEM_gen(0b01, 0b00, ((uint32_t)((imm13)>>1))&0xfff, Rn, Ht))
 
 //VLDP/VSTP
-#define VMEMP_vector(opc, L, imm7, Rt2, Rn, Rt) ((opc)<<30 | 0b101<<27 | 1<<26 | 0b010<<23 | (L)<<22 | (imm7)<<15 | (Rt2)<<10 | (Rn)<<5 | (Rt))
-#define VLDP32_I7(Rt1, Rt2, Rn, imm9)       EMIT(VMEMP_vector(0b00, 1, (((int64_t)(imm9))>>2)&0x7f, Rt2, Rn, Rt1))
-#define VLDP64_I7(Rt1, Rt2, Rn, imm10)      EMIT(VMEMP_vector(0b01, 1, (((int64_t)(imm10))>>3)&0x7f, Rt2, Rn, Rt1))
-#define VLDP128_I7(Rt1, Rt2, Rn, imm11)     EMIT(VMEMP_vector(0b10, 1, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
-#define VSTP32_I7(Rt1, Rt2, Rn, imm9)       EMIT(VMEMP_vector(0b00, 0, (((int64_t)(imm9))>>2)&0x7f, Rt2, Rn, Rt1))
-#define VSTP64_I7(Rt1, Rt2, Rn, imm10)      EMIT(VMEMP_vector(0b01, 0, (((int64_t)(imm10))>>3)&0x7f, Rt2, Rn, Rt1))
-#define VSTP128_I7(Rt1, Rt2, Rn, imm11)     EMIT(VMEMP_vector(0b10, 0, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
+#define VMEMP_vector(opc, L, idx, imm7, Rt2, Rn, Rt) ((opc)<<30 | 0b101<<27 | 1<<26 | (idx)<<23 | (L)<<22 | (imm7)<<15 | (Rt2)<<10 | (Rn)<<5 | (Rt))
+#define VLDP32_I7(Rt1, Rt2, Rn, imm9)       EMIT(VMEMP_vector(0b00, 1, 0b010, (((int64_t)(imm9))>>2)&0x7f, Rt2, Rn, Rt1))
+#define VLDP64_I7(Rt1, Rt2, Rn, imm10)      EMIT(VMEMP_vector(0b01, 1, 0b010, (((int64_t)(imm10))>>3)&0x7f, Rt2, Rn, Rt1))
+#define VLDP128_I7(Rt1, Rt2, Rn, imm11)     EMIT(VMEMP_vector(0b10, 1, 0b010, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
+#define VSTP32_I7(Rt1, Rt2, Rn, imm9)       EMIT(VMEMP_vector(0b00, 0, 0b010, (((int64_t)(imm9))>>2)&0x7f, Rt2, Rn, Rt1))
+#define VSTP64_I7(Rt1, Rt2, Rn, imm10)      EMIT(VMEMP_vector(0b01, 0, 0b010, (((int64_t)(imm10))>>3)&0x7f, Rt2, Rn, Rt1))
+#define VSTP128_I7(Rt1, Rt2, Rn, imm11)     EMIT(VMEMP_vector(0b10, 0, 0b010, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
+#define VSTP128_S7_postindex(Rt1, Rt2, Rn, imm11) EMIT(VMEMP_vector(0b10, 0, 0b001, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
 
 #define VMEMUR_vector(size, opc, imm9, Rn, Rt)  ((size)<<30 | 0b111<<27 | 1<<26 | (opc)<<22 | (imm9)<<12 | (Rn)<<5 | (Rt))
 // signed offset, no alignement!
@@ -938,6 +939,16 @@ int convert_bitmask(uint64_t bitmask);
 #define USHLQ_32(Vd, Vn, Vm)                EMIT(SHL_vector_vector(1, 1, 0b10, Vm, 0, 0, Vn, Vd))
 #define USHLQ_64(Vd, Vn, Vm)                EMIT(SHL_vector_vector(1, 1, 0b11, Vm, 0, 0, Vn, Vd))
 
+#define QSHL_vector(Q, U, immh, immb, Rn, Rd) ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b011101<<10 | (Rn)<<5 | (Rd))
+#define SQSHL_8(Vd, Vn, shift)              EMIT(QSHL_vector(0, 0, 0b0001, (shift)&7, Vn, Vd))
+#define SQSHL_16(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b0010 | (((shift)>>3)&1), (shift)&7, Vn, Vd))
+#define SQSHL_32(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b0100 | (((shift)>>3)&3), (shift)&7, Vn, Vd))
+#define SQSHL_64(Vd, Vn, shift)             EMIT(QSHL_vector(0, 0, 0b1000 | (((shift)>>3)&7), (shift)&7, Vn, Vd))
+#define SQSHLQ_8(Vd, Vn, shift)             EMIT(QSHL_vector(1, 0, 0b0001, (shift)&7, Vn, Vd))
+#define SQSHLQ_16(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b0010 | (((shift)>>3)&1), (shift)&7, Vn, Vd))
+#define SQSHLQ_32(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b0100 | (((shift)>>3)&3), (shift)&7, Vn, Vd))
+#define SQSHLQ_64(Vd, Vn, shift)            EMIT(QSHL_vector(1, 0, 0b1000 | (((shift)>>3)&7), (shift)&7, Vn, Vd))
+
 #define SHR_vector(Q, U, immh, immb, Rn, Rd)  ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b00000<<11 | 1<<10 | (Rn)<<5 | (Rd))
 #define VSHRQ_8(Vd, Vn, shift)              EMIT(SHR_vector(1, 1, 0b0001, (8-(shift))&7, Vn, Vd))
 #define VSHRQ_16(Vd, Vn, shift)             EMIT(SHR_vector(1, 1, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&7, Vn, Vd))
@@ -953,6 +964,9 @@ int convert_bitmask(uint64_t bitmask);
 #define VSSHR_8(Vd, Vn, shift)              EMIT(SHR_vector(0, 0, 0b0001, (8-(shift))&7, Vn, Vd))
 #define VSSHR_16(Vd, Vn, shift)             EMIT(SHR_vector(0, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&7, Vn, Vd))
 #define VSSHR_32(Vd, Vn, shift)             EMIT(SHR_vector(0, 0, 0b0100 | (((32-(shift))>>3)&3), (32-(shift))&7, Vn, Vd))
+
+#define SHRN_vector(Q, immh, immb, Rn, Rd)  ((Q)<<30 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 0b10000<<11 | 1<<10 | (Rn)<<5 | (Rd))
+#define SHRN_8(Vd, Vn, shift)              EMIT(SHRN_vector(0, 0b0001, (8-(shift))&7, Vn, Vd))
 
 #define SHR_scalar_imm(U, immh, immb, o1, o0, Rn, Rd)   (0b01<<30 | (U)<<29 | 0b111110<<23 | (immh)<<19 | (immb)<<16 | (o1)<<13 | (o0)<<12 | 1<<10 | (Rn)<<5 | (Rd))
 #define SSHR_64(Vd, Vn, shift)              EMIT(SHR_scalar_imm(0, 0b1000 | (((64-(shift))>>3)&7), (64-(shift))&7, 0, 0, Vn, Vd))
@@ -990,6 +1004,7 @@ int convert_bitmask(uint64_t bitmask);
 #define VREV64Q_32(Vd, Vn)                  EMIT(VREVx_vector(1, 0, 0b10, 0, Vn, Vd))
 #define VREV64Q_16(Vd, Vn)                  EMIT(VREVx_vector(1, 0, 0b01, 0, Vn, Vd))
 #define VREV64Q_8(Vd, Vn)                   EMIT(VREVx_vector(1, 0, 0b00, 0, Vn, Vd))
+#define VREV32Q_16(Vd, Vn)                  EMIT(VREVx_vector(1, 1, 0b01, 0, Vn, Vd))
 
 // Integer MATH
 #define ADDSUB_vector(Q, U, size, Rm, Rn, Rd)   ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b10000<<11 | 1<<10 | (Rn)<<5 | (Rd))
@@ -1121,6 +1136,10 @@ int convert_bitmask(uint64_t bitmask);
 #define VFSUBQS(Vd, Vn, Vm)         EMIT(FADDSUB_vector(1, 0, 1, 0, Vm, Vn, Vd))
 #define VFSUBQD(Vd, Vn, Vm)         EMIT(FADDSUB_vector(1, 0, 1, 1, Vm, Vn, Vd))
 #define VFSUBS(Dd, Dn, Dm)          EMIT(FADDSUB_vector(0, 0, 1, 0, Dm, Dn, Dd))
+
+#define FCADD90_vector(sz, Rm, Rn, Rd) ((0b011011101<<23) | ((sz)<<22) | ((Rm)<<16) | (0b111001<<10) | ((Rn)<<5) | (Rd))
+#define VFCADD90QS(Vd, Vn, Vm)      EMIT(FCADD90_vector(0, Vm, Vn, Vd))
+#define VFCADD90QD(Vd, Vn, Vm)      EMIT(FCADD90_vector(1, Vm, Vn, Vd))
 
 #define FADDSUB_scalar(type, Rm, op, Rn, Rd)    (0b11110<<24 | (type)<<22 | 1<<21 | (Rm)<<16 | 0b001<<13 | (op)<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
 #define FADDS(Sd, Sn, Sm)           EMIT(FADDSUB_scalar(0b00, Sm, 0, Sn, Sd))
@@ -1429,6 +1448,8 @@ int convert_bitmask(uint64_t bitmask);
 #define VFRINTIS(Vd,Vn)             EMIT(FRINT_vector(0, 1, 1, 0, 1, Vn, Vd))
 #define VFRINTISQ(Vd,Vn)            EMIT(FRINT_vector(1, 1, 1, 0, 1, Vn, Vd))
 #define VFRINTIDQ(Vd,Vn)            EMIT(FRINT_vector(1, 1, 1, 1, 1, Vn, Vd))
+#define VFRINTXSQ(Vd,Vn)            EMIT(FRINT_vector(1, 1, 0, 0, 1, Vn, Vd))
+#define VFRINTXDQ(Vd,Vn)            EMIT(FRINT_vector(1, 1, 0, 1, 1, Vn, Vd))
 // round with mode, mode is 0 = TieEven, 1=+inf, 2=-inf, 3=zero
 #define VFRINTRDQ(Vd,Vn, mode)      EMIT(FRINT_vector(1, 0, (mode)&1, 1, ((mode)>>1)&1, Vn, Vd))
 // round with mode, mode is 0 = TieEven, 1=+inf, 2=-inf, 3=zero
@@ -1547,6 +1568,7 @@ int convert_bitmask(uint64_t bitmask);
 #define VUZP2Q_64(Rt, Rn, Rm)       EMIT(UZP_gen(1, 0b11, Rm, 1, Rn, Rt))
 
 #define BITBIF_gen(Q, opc2, Rm, Rn, Rd) ((Q)<<30 | 0b101110<<24 | (opc2)<<22 | 1<<21 | (Rm)<<16 | 0b000111<<10 | (Rn)<<5 | (Rd))
+#define VBSLQ(Vd, Vn,Vm)            EMIT(BITBIF_gen(1, 0b01, Vm, Vn, Vd))
 // Bitwise insert Vn in Vd if Vm is "0"
 #define VBIF(Vd, Vn,Vm)             EMIT(BITBIF_gen(0, 0b11, Vm, Vn, Vd))
 // Bitwise insert Vn in Vd if Vm is "0"
@@ -1759,6 +1781,8 @@ int convert_bitmask(uint64_t bitmask);
 #define FCMP_op_scalar(U, E, sz, Rm, ac, Rn, Rd)    (0b01<<30 | (U)<<29 | 0b11110<<24 | (E)<<23 | (sz)<<22 | 1<<21 | (Rm)<<16 | 0b1110<<12 | (ac)<<11 | 1<<10 | (Rn)<<5 | (Rd))
 #define FCMEQS(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(0, 0, 0, (Rm), 0, (Rn), (Rd)))
 #define FCMEQD(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(0, 0, 1, (Rm), 0, (Rn), (Rd)))
+#define FCMGTS(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(1, 1, 0, (Rm), 0, (Rn), (Rd)))
+#define FCMGTD(Rd, Rn, Rm)          EMIT(FCMP_op_scalar(1, 1, 1, (Rm), 0, (Rn), (Rd)))
 
 // UMULL / SMULL
 #define MULL_vector(Q, U, size, Rm, Rn, Rd) ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b1100<<12 |(Rn)<<5 |(Rd))
@@ -1819,6 +1843,7 @@ int convert_bitmask(uint64_t bitmask);
 #define SABD_8(Rd, Rn, Rm)          EMIT(AD_vector(0, 0, 0b00, Rm, 0, Rn, Rd))
 #define SABD_16(Rd, Rn, Rm)         EMIT(AD_vector(0, 0, 0b01, Rm, 0, Rn, Rd))
 #define SABD_32(Rd, Rn, Rm)         EMIT(AD_vector(0, 0, 0b10, Rm, 0, Rn, Rd))
+#define UABDQ_8(Rd, Rn, Rm)         EMIT(AD_vector(1, 1, 0b00, Rm, 0, Rn, Rd))
 
 #define ADL_vector(Q, U, size, Rm, op, Rn, Rd)  ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b01<<14 | (op)<<13 | 1<<12 | (Rn)<<5 | (Rd))
 #define SABAL_8(Rd, Rn, Rm)         EMIT(ADL_vector(0, 0, 0b00, Rm, 0, Rn, Rd))
@@ -1860,6 +1885,7 @@ int convert_bitmask(uint64_t bitmask);
 #define UADDLP_8(Rd, Rn)            EMIT(ADDLP_vector(0, 1, 0b00, 0, Rn, Rd))
 #define UADDLP_16(Rd, Rn)           EMIT(ADDLP_vector(0, 1, 0b01, 0, Rn, Rd))
 #define UADDLP_32(Rd, Rn)           EMIT(ADDLP_vector(0, 1, 0b10, 0, Rn, Rd))
+#define UADALPQ_8(Rd, Rn)           EMIT(ADDLP_vector(1, 1, 0b00, 1, Rn, Rd))
 
 // Add accros vector
 #define ADDLV_vector(Q, U, size, Rn, Rd)    ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 0b11000<<17 | 0b00011<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
@@ -2050,7 +2076,14 @@ int convert_bitmask(uint64_t bitmask);
 
 //SRSHR/URSHR
 #define RSHR(Q, U, immh, immb, Rn, Rd)      ((Q)<<30 | (U)<<29 | 0b011110<<23 | (immh)<<19 | (immb)<<16 | 1<<13 | 0<<12 | 1<<10 | (Rn)<<5 | (Rd))
+#define SRSHR_8(Vd, Vn, shift)      EMIT(RSHR(0, 0, 0b0001, (8-(shift))&0b111, Vn, Vd))
+#define SRSHR_16(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&0b111, Vn, Vd))
+#define SRSHR_32(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b0100 | (((32-(shift))>>3)&0b11), (32-(shift))&0b111, Vn, Vd))
+#define SRSHR_64(Vd, Vn, shift)     EMIT(RSHR(0, 0, 0b1000 | (((64-(shift))>>3)&0b111), (64-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_8(Vd, Vn, shift)     EMIT(RSHR(1, 0, 0b0001, (8-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_16(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b0010 | (((16-(shift))>>3)&1), (16-(shift))&0b111, Vn, Vd))
 #define SRSHRQ_32(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b0100 | (((32-(shift))>>3)&0b11), (32-(shift))&0b111, Vn, Vd))
+#define SRSHRQ_64(Vd, Vn, shift)    EMIT(RSHR(1, 0, 0b1000 | (((64-(shift))>>3)&0b111), (64-(shift))&0b111, Vn, Vd))
 
 // QRDMULH Signed saturating (Rounding) Doubling Multiply returning High half
 #define QDMULH_vector(Q, U, size, Rm, Rn, Rd)   ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 1<<21 | (Rm)<<16 | 0b10110<<11 | 1<<10 | (Rn)<<5 | (Rd))
@@ -2259,6 +2292,7 @@ int convert_bitmask(uint64_t bitmask);
 #define CASxw(Rs, Rt, Rn)               EMIT(CAS_gen(0b10+rex.w, 0, Rs, 0, Rn, Rt))
 #define CASAxw(Rs, Rt, Rn)              EMIT(CAS_gen(0b10+rex.w, 1, Rs, 0, Rn, Rt))
 #define CASALxw(Rs, Rt, Rn)             EMIT(CAS_gen(0b10+rex.w, 1, Rs, 1, Rn, Rt))
+#define CASALx(Rs, Rt, Rn)              EMIT(CAS_gen(0b11, 1, Rs, 1, Rn, Rt))
 #define CASLxw(Rs, Rt, Rn)              EMIT(CAS_gen(0b10+rex.w, 0, Rs, 1, Rn, Rt))
 #define CASB(Rs, Rt, Rn)                EMIT(CAS_gen(0b00, 0, Rs, 0, Rn, Rt))
 #define CASAB(Rs, Rt, Rn)               EMIT(CAS_gen(0b00, 1, Rs, 0, Rn, Rt))
