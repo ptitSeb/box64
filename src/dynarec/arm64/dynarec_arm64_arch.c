@@ -8,6 +8,7 @@
 #include "dynablock.h"
 #include "x64emu.h"
 #include "emu/x64emu_private.h"
+#include "emu/x87emu_private.h"
 #include "emu/x64run_private.h"
 #include "dynarec/dynablock_private.h"
 #include "dynarec_arm64_arch.h"
@@ -407,7 +408,17 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, arm_signal_context_t* p, uintpt
     }
     if(x87) {
         dynarec_log_prefix(0, LOG_INFO, " x87[%x, pos=%x, type=%x (fpsimd=%p)] ", x87->x87, x87->x87_pos, x87->x87_type, fpsimd);
-        if (x87->delta) emu->top = (emu->top - x87->delta) & 7;
+        int delta = x87->delta;
+        if(delta) {
+            emu->fpu_stack += delta;
+            emu->top = (emu->top - delta) & 7;
+            if(delta > 0) {
+                emu->fpu_tags = delta >= 8 ? 0 : (uint16_t)(emu->fpu_tags << (2 * delta));
+            } else {
+                uint32_t tags = (uint16_t)emu->fpu_tags | ((uint32_t)TAGS_EMPTY << 16);
+                emu->fpu_tags = delta <= -8 ? TAGS_EMPTY : (uint16_t)(tags >> (-2 * delta));
+            }
+        }
         for(int i=0; i<8; ++i) {
             if(x87->x87&(1<<i)) {
                 int idx = EMM0 + ((x87->x87_pos>>(i*4))&0x0f);
