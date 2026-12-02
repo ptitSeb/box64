@@ -76,7 +76,10 @@ void emit_add32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s3, s5);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -100,7 +103,10 @@ void emit_add32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
             MOV64x(s2, c);
             ADD(s1, s1, s2);
         }
-        UP32_WRITE32(s1);
+        if (rex.w)
+            UP32_WRITE64(s1);
+        else
+            UP32_WRITE32(s1);
         if (!rex.w) {
             ZEROUP_RESULT(s1);
         }
@@ -165,7 +171,10 @@ void emit_add32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s3, s5);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -482,7 +491,10 @@ void emit_sub32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s3, s4);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -512,7 +524,10 @@ void emit_sub32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
             MOV64xw(s2, c);
             SUBxw(s1, s1, s2);
         }
-        UP32_WRITE32(s1);
+        if (rex.w)
+            UP32_WRITE64(s1);
+        else
+            UP32_WRITE32(s1);
         if (!rex.w) {
             ZEROUP_RESULT(s1);
         }
@@ -567,7 +582,10 @@ void emit_sub32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s3, s4);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -729,7 +747,10 @@ void emit_inc32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s4, s5);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -783,7 +804,10 @@ void emit_dec32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s4, s5);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -1144,7 +1168,10 @@ void emit_sbb32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s3, s4);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -1210,7 +1237,10 @@ void emit_neg32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s4, s5);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }
@@ -1481,7 +1511,10 @@ void emit_adc32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_SF) {
         SET_FLAGS_LTZ(s1, F_SF, s5, s6);
     }
-    UP32_WRITE32(s1);
+    if (rex.w)
+        UP32_WRITE64(s1);
+    else
+        UP32_WRITE32(s1);
     if (!rex.w && NEED_ZEROUP32(s1) && (IS_GPR(s1) || dyn->insts[ninst].nat_flags_fusion)) {
         ZEROUP_RESULT(s1);
     }

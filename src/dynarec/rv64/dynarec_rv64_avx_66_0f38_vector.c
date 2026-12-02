@@ -857,6 +857,7 @@ uintptr_t dynarec64_AVX_66_0F38_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
                 MOV64x(x5, i64);
             } else {
                 ed = TO_NAT((u8 & 7) + (rex.b << 3));
+                UP32_READ(ed);
                 MV(x5, ed);
             }
             if (nextop & 0x40)
