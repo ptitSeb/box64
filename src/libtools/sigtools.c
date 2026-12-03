@@ -957,6 +957,21 @@ void copyEmu2USignalCTXreg(ucontext_t* p, x64emu_t* emu, void* new_pc)
     if (cpuext.lbt) {
         uint64_t f = emu->eflags.x64;
         __asm__ __volatile__("x86mtflag %0, 0b111111" : : "r"(f));
+        // the kernel restores the LBT state from the signal frame on sigreturn,
+        // so keep its eflags in sync with the native flags set above
+        #ifndef LA64_ABI_1
+        struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
+        while (info->magic) {
+            if (info->magic == LBT_CTX_MAGIC) {
+                struct lbt_context* lbt_ctx = (struct lbt_context*)((uintptr_t)info + sizeof(struct sctx_info));
+                lbt_ctx->eflags = (uint32_t)(f & 0b100011010101);
+                break;
+            }
+            info = (struct sctx_info*)((uintptr_t)info + info->size);
+        }
+        #else
+        *(uint32_t*)(((struct sigcontext*)&p->uc_mcontext)->sc_reserved) = (uint32_t)(f & 0b100011010101);
+        #endif
     }
     #endif
     #ifdef RV64
