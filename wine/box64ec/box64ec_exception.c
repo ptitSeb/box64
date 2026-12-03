@@ -287,7 +287,13 @@ void WINAPI ResetToConsistentState(EXCEPTION_RECORD* record, CONTEXT* context,
         jit_arm_context_to_emu(arm_context, emu);
         R_RIP = x64pc ? x64pc : arm_context->X27;
         if (x64pc) {
-            adjustregs(emu, (void*)(uintptr_t)arm_context->Pc);
+            /* adjustregs undoes the RSP/RSI update of a POP m or MOVS stopped after it, but a
+             * faulting read and the UDF traps (suspend, invalid opcode) all come before that update */
+            int read_fault = (record->ExceptionCode == STATUS_ACCESS_VIOLATION || record->ExceptionCode == STATUS_GUARD_PAGE_VIOLATION ||
+                              record->ExceptionCode == STATUS_IN_PAGE_ERROR || record->ExceptionCode == STATUS_STACK_OVERFLOW) &&
+                             record->NumberParameters >= 2 && record->ExceptionInformation[0] == 0;
+            if (!read_fault && record->ExceptionCode != STATUS_ILLEGAL_INSTRUCTION)
+                adjustregs(emu, (void*)(uintptr_t)arm_context->Pc);
             adjust_arch(db, emu, arm_context, x64pc);
         }
         if (record->ExceptionCode == STATUS_ILLEGAL_INSTRUCTION) {
