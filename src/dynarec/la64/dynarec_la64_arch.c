@@ -69,28 +69,30 @@ static int arch_build(dynarec_la64_t* dyn, int ninst, arch_build_t* arch)
     // pending 32-bit zero-ups at this instruction
     arch->up32 = dyn->insts[ninst].up32_pending;
     arch->ymm_zero = dyn->insts[ninst].vector_liveness.ymm_pending;
-    arch->xmm_upper_zero = dyn->insts[ninst].lsx.upper_clear_pending;
-    arch->df_stale = (dyn->insts[ninst].f_entry != status_set);
+    // deferred flags are live unless they are known to be none
+    arch->df_stale = (dyn->insts[ninst].f_entry != status_set && dyn->insts[ninst].f_entry != status_unk);
     arch->rsp = dyn->insts[ninst].rsp_entry;
-    arch->x87delta = dyn->insts[ninst].lsx.x87stack;
+    lsxcache_t entry = dyn->insts[ninst].lsx;
+    lsxcacheUnwind(&entry);
+    arch->xmm_upper_zero = entry.upper_clear_pending;
+    arch->x87delta = entry.x87stack;
     for (int i = 0; i < 16; ++i) {
-        if (dyn->insts[ninst].lsx.ssecache[i].v != -1) arch->xmm |= (uint16_t)(1 << i);
-        if (dyn->insts[ninst].lsx.avxcache[i].v != -1) arch->ymm |= (uint16_t)(1 << i);
+        if (entry.ssecache[i].v != -1) arch->xmm |= (uint16_t)(1 << i);
+        if (entry.avxcache[i].v != -1) arch->ymm |= (uint16_t)(1 << i);
     }
     for (int i = 0; i < 8; ++i) arch->scalar[i] = 0xFF;
     int scalar_used = 0;
     for (int i = 16; i < 24; ++i) {
-        int n = dyn->insts[ninst].lsx.lsxcache[i].n;
-        if (dyn->insts[ninst].lsx.lsxcache[i].v) {
-            switch (dyn->insts[ninst].lsx.lsxcache[i].t) {
+        int n = entry.lsxcache[i].n;
+        if (entry.lsxcache[i].v) {
+            switch (entry.lsxcache[i].t) {
                 case LSX_CACHE_ST_D:
                 case LSX_CACHE_ST_F:
                 case LSX_CACHE_ST_I64:
                     if (n < 0 || n > 7) break;
                     arch->x87 |= (uint8_t)(1 << n);
                     arch->x87_pos |= (uint32_t)(i - 16) << (n * 3);
-                    arch->x87_type |= (uint16_t)(dyn->insts[ninst].lsx.lsxcache[i].t -
-                                                 LSX_CACHE_ST_D)
+                    arch->x87_type |= (uint16_t)(entry.lsxcache[i].t - LSX_CACHE_ST_D)
                                       << (n * 2);
                     break;
                 case LSX_CACHE_MM:
@@ -98,7 +100,7 @@ static int arch_build(dynarec_la64_t* dyn, int ninst, arch_build_t* arch)
                     break;
                 case LSX_CACHE_XMM_S:
                 case LSX_CACHE_XMM_D:
-                    arch->scalar[i - 16] = (uint8_t)((n & 0x0F) | ((dyn->insts[ninst].lsx.lsxcache[i].t == LSX_CACHE_XMM_D) ? 0x10 : 0));
+                    arch->scalar[i - 16] = (uint8_t)((n & 0x0F) | ((entry.lsxcache[i].t == LSX_CACHE_XMM_D) ? 0x10 : 0));
                     scalar_used = 1;
                     break;
                 default: break;
@@ -240,6 +242,8 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
     int ninst = getX64AddressInst(db, x64pc);
     if(ninst < 0 || ninst >= db->isize) return;
     arch_arch_t* arch = arch_for_ninst(db, ninst);
+    // an interrupt in the prefix can arrive before the preloaded vector state is live
+    int prefix = (ninst == 0) && (p->uc_mcontext.__pc < (uintptr_t)db->block + db->prefixsize);
     if (arch->df_stale) emu->df = d_none;
     uint16_t up32 = arch->up32;
     while(up32) {
@@ -269,7 +273,7 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                 emu->fpu_tags = (uint16_t)((emu->fpu_tags >> s) | (TAGS_EMPTY << (16 - s)));
         }
     }
-    if (arch->vec && !arch->host_call) {
+    if (arch->vec && !arch->host_call && !prefix) {
         struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
         uint64_t* vec = NULL;
         int stride = 0;
