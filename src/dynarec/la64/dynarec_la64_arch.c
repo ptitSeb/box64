@@ -274,9 +274,13 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
         }
     }
     if (arch->vec && !arch->host_call && !prefix) {
-        struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
         uint64_t* vec = NULL;
         int stride = 0;
+        #ifdef LA64_ABI_1
+        vec = (uint64_t*)p->uc_mcontext.__fpregs;
+        stride = 4;
+        #else
+        struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
         while (info->magic && !vec) {
             if (info->magic == LSX_CTX_MAGIC || info->magic == LASX_CTX_MAGIC ||
                 info->magic == FPU_CTX_MAGIC) {
@@ -288,6 +292,7 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                 info = (struct sctx_info*)((uintptr_t)info + info->size);
             }
         }
+        #endif
         if (vec) {
             uint16_t xmm = arch->xmm;
             uint16_t ymm = arch->ymm;
