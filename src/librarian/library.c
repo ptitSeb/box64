@@ -1146,6 +1146,16 @@ int GetNeededLibsN(library_t* lib) {
     }
     return 0;
 }
+
+int GetNeededLibsInitN(library_t* lib)
+{
+    switch (lib->type) {
+        case LIB_WRAPPED: return lib->w.needed?lib->w.needed->init_size:0;
+        case LIB_EMULATED: return lib->e.elf->needed?lib->e.elf->needed->init_size:0;
+    }
+    return 0;
+}
+
 library_t* GetNeededLib(library_t* lib, int idx)
 {
     switch (lib->type) {
