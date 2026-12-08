@@ -719,7 +719,7 @@ void call_c(dynarec_rv64_t* dyn, int ninst, rv64_consts_t fnc, int reg, int ret,
     CLEARIP();
 }
 
-void call_n(dynarec_rv64_t* dyn, int ninst, void* fnc, int w)
+void call_n(dynarec_rv64_t* dyn, int ninst, void* fnc, int w, uintptr_t retaddr)
 {
 #if STEP == 0
     if (ninst >= 0 && ninst < dyn->size) dyn->insts[ninst].simd_opaque = 1;
@@ -729,9 +729,11 @@ void call_n(dynarec_rv64_t* dyn, int ninst, void* fnc, int w)
     CHECK_DFNONE(1);
     UP32_READALL();
     fpu_pushcache(dyn, ninst, x3, 1);
-    // save RSP in case there are x86 callbacks...
     SD(xRSP, xEmu, offsetof(x64emu_t, regs[_SP]));
     SD(xRBP, xEmu, offsetof(x64emu_t, regs[_BP]));
+    // publish RIP for signals in native code.
+    MOV64x(x3, retaddr);
+    SD(x3, xEmu, offsetof(x64emu_t, ip));
     // check if additional sextw needed
     int sextw_mask = ((w > 0 ? w : -w) >> 4) & 0b111111;
     for (int i = 0; i < 6; i++) {

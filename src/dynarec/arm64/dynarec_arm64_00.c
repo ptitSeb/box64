@@ -3609,8 +3609,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         // return value will be on the stack, so the stack depth needs to be updated
                         x87_purgecache(dyn, ninst, 0, x3, x1, x4);
                     if ((BOX64ENV(log)<2 && !BOX64ENV(rolling_log) && !BOX64ENV(dynarec_test)) && tmp) {
-                        //GETIP(ip+3+8+8); // read the 0xCC
-                        call_n(dyn, ninst, (void*)(addr+8), tmp);
+                        call_n(dyn, ninst, (void*)(addr+8), tmp, addr + 16);
                         SMWRITE2();
                         addr+=8+8;
                     } else {
@@ -4464,8 +4463,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     // return value will be on the stack, so the stack depth needs to be updated
                         x87_purgecache(dyn, ninst, 0, x3, x1, x4);
                     if ((BOX64ENV(log)<2 && !BOX64ENV(rolling_log)) && dyn->insts[ninst].natcall && tmp) {
-                        //GETIP(ip+3+8+8); // read the 0xCC
-                        call_n(dyn, ninst, (void*)(dyn->insts[ninst].natcall+2+8), tmp);
+                        call_n(dyn, ninst, (void*)(dyn->insts[ninst].natcall+2+8), tmp, dyn->insts[ninst].natcall + 2 + 8 + 8);
                         SMWRITE2();
                         POP1(xRIP);   // pop the return address
                         dyn->last_ip = addr;

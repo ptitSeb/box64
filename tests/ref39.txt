@@ -1,0 +1,2 @@
+direct: signal=1 current RIP=1
+indirect: signal=1 current RIP=1
