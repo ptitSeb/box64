@@ -5486,7 +5486,7 @@ typedef struct clone_arg_s {
  int flags;
  void* tls;
  int new_process;
- int new_vm;    // no CLONE_VM: the child is a copy of the process
+ int new_vm;
 } clone_arg_t;
 void box64_clone_lock_stdio(void);
 void box64_clone_unlock_stdio(void);
@@ -5555,8 +5555,6 @@ EXPORT int my_clone(x64emu_t* emu, void* fn, void* stack, int flags, void* args,
             arg->new_process = 1;
         }
     }
-    // fork-like: use fork() so the atfork handlers reset Box64's and glibc's locks in the child
-    // (see is_fork_like_clone() in x64syscall.c); the callback runs on the native stack copy.
     int is_fork_like_clone(uint64_t flags);
     if(is_fork_like_clone((uint32_t)flags)) {
         if(arg->stack_clone_used) {

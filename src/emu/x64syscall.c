@@ -508,7 +508,7 @@ typedef struct clone_s {
     void* stack2free;
     void* tls;
     int set_tls;
-    int new_vm;     // no CLONE_VM: the child is a copy of the process, see box64_reset_locks_in_new_process()
+    int new_vm;
 } clone_t;
 
 void box64_clone_lock_stdio(void);
@@ -540,28 +540,18 @@ static int clone_fn_syscall(void* arg)
     _exit(ret);
 }
 
-// A fork-like clone (own address space, SIGCHLD on exit, no thread/namespace flags) is done with
-// fork() instead of clone(): fork() runs the pthread_atfork handlers, which reset Box64's own
-// mutexes (mutex_dyndump, custommem's mutex_blocks/mutex_prot, ...) and glibc's malloc locks in
-// the child. clone() leaves a lock that another thread held at that moment locked forever, and the
-// child deadlocks on its first dynarec block or malloc (Chromium's ForkWithFlags, steamwebhelper).
-// Like the kernel, no x86 atfork handlers run for a raw clone.
 int is_fork_like_clone(uint64_t flags)
 {
     const uint64_t allowed = CSIGNAL | CLONE_SETTLS | CLONE_PARENT_SETTID | CLONE_CHILD_SETTID | CLONE_CHILD_CLEARTID;
     return !(flags & ~allowed) && (flags & CSIGNAL) == SIGCHLD;
 }
 
-// A clone that creates a process (no CLONE_THREAD) without going through fork(): worth a line in
-// the log, the child may inherit locked mutexes (see is_fork_like_clone).
 void log_raw_clone(const char* where, uint64_t flags)
 {
     if(!(flags & CLONE_THREAD))
         printf_log(LOG_INFO, "clone(%s): process-creating clone not done with fork(), flags=0x%lx\n", where, (unsigned long)flags);
 }
 
-// Returns the child pid in the parent, 0 in the child (which resumes the emulated code on `stack`
-// if given, with the guest TLS applied), -1 with errno on failure.
 static long fork_like_clone(x64emu_t* emu, uint64_t flags, uintptr_t stack, int* ptid, int* ctid, void* tls)
 {
     pid_t pid = fork();
