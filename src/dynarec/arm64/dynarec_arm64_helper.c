@@ -35,7 +35,7 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
     int lock = l?((l==LOCK_LOCK)?1:2):0;
     if(lock==2) *l = 0;
 
-    if(dyn->insts[ninst].use_lrcpc) { 
+    if(dyn->insts[ninst].use_lrcpc) {
         if(!unscaled) {
             NOLRCPC();
         } else { absmax = 0; mask=0;}
@@ -775,7 +775,7 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
     //SET_NODF();
 }
 
-void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
+void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w, uintptr_t retaddr)
 {
     MAYUSE(fnc);
     dyn->insts[ninst].host_call = 1;
@@ -790,6 +790,9 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     // RDI, RSI, RDX, RCX, R8, R9 are used for function call
     STPx_S7_preindex(xEmu, xRBX, xSP, -16);   // ARM64 stack needs to be 16byte aligned
     STPx_S7_offset(xRSP, xRBP, xEmu, offsetof(x64emu_t, regs[_SP]));
+    // publish RIP for signals in native code.
+    MOV64x(x3, retaddr);
+    STRx_U12(x3, xEmu, offsetof(x64emu_t, ip));
     // float and double args
     if(abs(w)>1) {
         MESSAGE(LOG_DUMP, "Getting %d XMM args\n", abs(w)-1);
@@ -810,7 +813,7 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w)
     MOVx_REG(x5, xR9);
     // native call
     TABLE64_(16, *(uintptr_t*)fnc);    // using x16 as scratch regs for call address
-    // Note that if need_reloc is active, the TABLE64 will trigger cancel block, 
+    // Note that if need_reloc is active, the TABLE64 will trigger cancel block,
     // because native function might be very different on a next run: different function address, different brick, different everything basicaly
     // and we don't have a relocation mecanism here, it's too complex
 #ifndef BOX64EC
@@ -2258,7 +2261,7 @@ static void fpuCacheTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2, int
         if(dyn->n.stack_next)
             need_purge = 1;
         for(int i=0; i<32 && !need_purge; ++i)
-            if(dyn->n.neoncache[i].v) 
+            if(dyn->n.neoncache[i].v)
                 need_purge = 1;
         if(dyn->ymm_zero)
             need_purge = 1;
