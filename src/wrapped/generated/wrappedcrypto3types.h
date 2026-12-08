@@ -66,7 +66,9 @@ typedef void* (*pFpppppppp_t)(void*, void*, void*, void*, void*, void*, void*, v
 	GO(BIO_printf, iFppV_t) \
 	GO(OPENSSL_sk_deep_copy, pFppp_t) \
 	GO(OSSL_PARAM_construct_int, pFppp_t) \
+	GO(OSSL_PARAM_construct_size_t, pFppp_t) \
 	GO(OSSL_PARAM_construct_uint, pFppp_t) \
+	GO(OSSL_PARAM_construct_uint64, pFppp_t) \
 	GO(ERR_set_error, vFiipV_t) \
 	GO(ERR_vset_error, vFiipA_t) \
 	GO(RSA_generate_key, pFiLpp_t) \

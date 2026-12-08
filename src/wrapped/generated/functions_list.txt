@@ -4439,7 +4439,9 @@ wrappedcrypto3:
 - pFppp:
   - OPENSSL_sk_deep_copy
   - OSSL_PARAM_construct_int
+  - OSSL_PARAM_construct_size_t
   - OSSL_PARAM_construct_uint
+  - OSSL_PARAM_construct_uint64
 - vFiipV:
   - ERR_set_error
 - vFiipA:
@@ -6742,6 +6744,8 @@ wrappedlibssl3:
   - SSL_CTX_set_cert_verify_callback
   - SSL_CTX_set_next_proto_select_cb
   - SSL_set_cert_cb
+- iFppp:
+  - SSL_set_quic_tls_cbs
 - lFpip:
   - SSL_CTX_callback_ctrl
   - SSL_callback_ctrl
