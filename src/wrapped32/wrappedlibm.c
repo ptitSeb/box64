@@ -141,10 +141,6 @@ F1D(log)
 #undef F1F
 #undef FINITE
 
-// i386 FE_DFL_ENV is ((const fenv_t *) -1) and FE_NOMASK_ENV is ((const fenv_t *) -2): sentinels,
-// not pointers. A 32-bit guest passes them as 0xffffffff / 0xfffffffe, which the native libm
-// would dereference (SIGSEGV in fesetenv; seen with Unity 2018 32-bit players). Same translation
-// as the 64-bit wrapper (x86_to_native_fenv in wrapped/wrappedlibm.c).
 static const fenv_t* x86_to_native_fenv32(void* envp)
 {
     uint32_t v = (uint32_t)(uintptr_t)envp;
