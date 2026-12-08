@@ -202,5 +202,7 @@ GO(FcUtf8ToUcs4, iFppi)
 //GO(FcValueSave, 
 GO(FcWeightFromOpenTypeDouble, dFd)
 GO(FcWeightToOpenTypeDouble, dFd)
+GO(FcWeightFromOpenType, iFi)
+GO(FcWeightToOpenType, iFi)
 //GO(_fini, 
 //GO(_init, 
