@@ -186,14 +186,18 @@ static void new_elf_hash_dump(elfheader_t* h)
 
 Elf32_Sym* ElfLookup32(elfheader_t* h, const char* symname, int ver, const char* vername, int local, int veropt)
 {
+    if (!h)
+        return NULL;
     if(h->gnu_hash)
         return new_elf_lookup(h, symname, ver, vername, local, veropt);
+    if (!h->hash)
+        return NULL;
     return old_elf_lookup(h, symname, ver, vername, local, veropt);
 }
 
 Elf32_Sym* ElfSymTabLookup32(elfheader_t* h, const char* symname)
 {
-    if(!h->SymTab._32)
+    if (!h || !h->SymTab._32)
         return 0;
     for(size_t i=0; i<h->numSymTab; ++i) {
         Elf32_Sym* sym = &h->SymTab._32[i];
@@ -209,7 +213,7 @@ Elf32_Sym* ElfSymTabLookup32(elfheader_t* h, const char* symname)
 
 Elf32_Sym* ElfDynSymLookup32(elfheader_t* h, const char* symname)
 {
-    if(!h->DynSym._32)
+    if (!h || !h->DynSym._32)
         return 0;
     for(size_t i=0; i<h->numDynSym; ++i) {
         Elf32_Sym* sym = &h->DynSym._32[i];

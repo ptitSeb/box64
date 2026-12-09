@@ -458,7 +458,7 @@ int GetNoSelfSymbolStartEnd(lib_t *maplib, const char* name, uintptr_t* start, u
             if(self!=GetElf(my_context->preload->libs[i]) && GetLibGlobalSymbolStartEnd(my_context->preload->libs[i], name, start, end, size, &weak, &version, &vername, 0, &veropt, elfsym)) {
                 return 1;
             }
-    if(maplib==my_context->maplib) {
+    if (maplib == my_context->maplib && my_context->elfs[0]) {
         // search non-weak symbol
         if(self!=my_context->elfs[0] && (sym = ElfGetGlobalSymbolStartEnd(my_context->elfs[0], start, end, name, &version, &vername, 0, &veropt))) {
             if(elfsym) *elfsym = sym;
@@ -474,7 +474,7 @@ int GetNoSelfSymbolStartEnd(lib_t *maplib, const char* name, uintptr_t* start, u
     }
 
     // GetSymbolStartEnd should not change start/end if symbol is not found
-    if(self!=my_context->elfs[0] && (sym = ElfGetWeakSymbolStartEnd(my_context->elfs[0], start, end, name, &version, &vername, 0, &veropt))) {
+    if (my_context->elfs[0] && self != my_context->elfs[0] && (sym = ElfGetWeakSymbolStartEnd(my_context->elfs[0], start, end, name, &version, &vername, 0, &veropt))) {
         if(elfsym) *elfsym = sym;
         weak = 1;
     }
@@ -519,7 +519,7 @@ int GetNextSymbolStartEnd(lib_t *maplib, const char* name, uintptr_t* start, uin
             }
         }
     if(maplib==my_context->maplib) {
-        if(next) {
+        if (next && my_context->elfs[0]) {
             if((sym = ElfGetGlobalSymbolStartEnd(my_context->elfs[0], start, end, name, &version, &vername, 0, &veropt))) {
                 if(elfsym) *elfsym = sym;
                 return 1;

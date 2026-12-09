@@ -428,7 +428,7 @@ void KillAllInstances()
     closedir(proc_dir);
 }
 
-static void addLibPaths(box64context_t* context)
+void addLibPaths(box64context_t* context)
 {
     if(BOX64ENV(emulated_libs)) {
         char* p = BOX64ENV(emulated_libs);
@@ -747,7 +747,8 @@ void endBox64()
     box64_quit = 1;
     x64emu_t* emu = thread_get_emu();
     void startTimedExit();
-    startTimedExit();
+    if (!my_context->no_main_elf) // never force-exit the host process in libbox64 mode
+        startTimedExit();
     printf_log(LOG_DEBUG, "Calling thread_local destructors (exiting box64)\n");
     CallThreadCleanup(emu);
     // atexit first
@@ -756,11 +757,13 @@ void endBox64()
     printf_log(LOG_DEBUG, "Calling fini for all loaded elfs and unload native libs\n");
     //void closeAllDLOpened();
     //closeAllDLOpened();    // close residual dlopened libs. Disabled, seems like a bad idea, better to unload with proper dependancies
-    RunElfFini(my_context->elfs[0], emu);
+    if (my_context->elfs && my_context->elfs[0])
+        RunElfFini(my_context->elfs[0], emu);
     printf_log(LOG_DEBUG, "Finished calling fini for dlopened libs\n");
     finiPendingDLOpenedNoUnload(emu);   // call fini for dlopened libs, but don't unload them, as they might be needed by the main elf fini
     // unload needed libs
-    needed_libs_t* needed = my_context->elfs[0]->needed;
+    // without a main elf (libbox64), loaded libs are owned by their dlopen handles
+    needed_libs_t* needed = (my_context->elfs && my_context->elfs[0]) ? my_context->elfs[0]->needed : NULL;
     printf_log(LOG_DEBUG, "Unloaded main elf: Will Dec RefCount of %d libs\n", needed?needed->size:0);
     int workers = atomic_load_explicit(&g_active_emu_workers, memory_order_relaxed);
     if (workers > 0) {

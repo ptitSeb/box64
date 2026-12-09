@@ -10,6 +10,8 @@ uint64_t RunFunction(uintptr_t fnc, int nargs, ...);
 uint64_t RunFunctionFmt(uintptr_t fnc, const char* fmt, ...);
 uint64_t RunFunctionFmtNoAlt(uintptr_t fnc, const char* fmt, ...);
 double RunFunctionFmtD(uintptr_t fnc, const char* fmt, ...);
+uint64_t RunFunctionFmtArray(uintptr_t fnc, const char* fmt, const uint64_t* values);
+double RunFunctionFmtArrayD(uintptr_t fnc, const char* fmt, const uint64_t* values);
 // save all modified register
 uint64_t RunSafeFunction(uintptr_t fnc, int nargs, ...);
 // use emu state to run function

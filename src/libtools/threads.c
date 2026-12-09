@@ -284,6 +284,8 @@ x64emu_t* thread_get_emu(void)
 	if(!et) {
 		// this should not happens. So if it happens, use a small stack
 		int stacksize = 256*1024;
+		if (my_context && my_context->no_main_elf && my_context->stacksz > 256 * 1024)
+			stacksize = my_context->stacksz;
 		void* stack = NULL;
 		if(box64_is32bits)
 			stack = mmap(NULL, stacksize, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_32BIT, -1, 0);

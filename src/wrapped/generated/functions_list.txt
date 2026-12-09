@@ -85,6 +85,7 @@
 #() fFx
 #() dFv
 #() dFi
+#() dFI
 #() dFu
 #() dFd
 #() dFL
@@ -100,6 +101,7 @@
 #() lFd
 #() lFD
 #() lFl
+#() lFL
 #() lFp
 #() lFS
 #() LFv
@@ -151,6 +153,7 @@
 #() vFif
 #() vFid
 #() vFip
+#() vFIp
 #() vFWW
 #() vFWp
 #() vFuc
@@ -188,6 +191,7 @@
 #() vFpl
 #() vFpL
 #() vFpp
+#() vFpV
 #() vFpS
 #() vFSi
 #() vFSl
@@ -214,6 +218,7 @@
 #() iFip
 #() iFiS
 #() iFIi
+#() iFIp
 #() iFWW
 #() iFui
 #() iFuu
@@ -394,6 +399,7 @@
 #() pFdu
 #() pFdd
 #() pFli
+#() pFlu
 #() pFll
 #() pFlp
 #() pFLc
@@ -413,6 +419,7 @@
 #() pFpl
 #() pFpL
 #() pFpp
+#() pFpV
 #() pFpS
 #() pFSi
 #() pFSp
@@ -501,6 +508,7 @@
 #() vFlii
 #() vFlip
 #() vFllp
+#() vFlpi
 #() vFlpp
 #() vFLup
 #() vFLpL
@@ -620,6 +628,7 @@
 #() iFupp
 #() iFUpp
 #() iFfff
+#() iFdpi
 #() iFLip
 #() iFLpi
 #() iFLpL
@@ -663,6 +672,7 @@
 #() iFpdd
 #() iFpdp
 #() iFpli
+#() iFplu
 #() iFpll
 #() iFplL
 #() iFplp
@@ -683,6 +693,7 @@
 #() iFppl
 #() iFppL
 #() iFppp
+#() iFppV
 #() iFppH
 #() iFpOi
 #() iFpOu
@@ -713,6 +724,7 @@
 #() CFipp
 #() CFuUu
 #() CFuff
+#() CFppi
 #() CFppp
 #() WFWpL
 #() WFpip
@@ -884,8 +896,10 @@
 #() pFiip
 #() pFiuu
 #() pFiup
+#() pFilp
 #() pFiLL
 #() pFipi
+#() pFipl
 #() pFipL
 #() pFipp
 #() pFIpi
@@ -917,6 +931,7 @@
 #() pFLpi
 #() pFLpp
 #() pFpcL
+#() pFpic
 #() pFpii
 #() pFpiu
 #() pFpif
@@ -925,6 +940,7 @@
 #() pFpiL
 #() pFpip
 #() pFpiS
+#() pFpIp
 #() pFpCi
 #() pFpWi
 #() pFpWW
@@ -939,6 +955,7 @@
 #() pFpdu
 #() pFpdd
 #() pFplc
+#() pFpli
 #() pFplu
 #() pFpll
 #() pFplp
@@ -954,6 +971,7 @@
 #() pFppl
 #() pFppL
 #() pFppp
+#() pFppV
 #() pFppS
 #() pFppA
 #() pFpSp
@@ -1121,6 +1139,7 @@
 #() vFpldi
 #() vFplll
 #() vFpllL
+#() vFplpl
 #() vFplpp
 #() vFpLii
 #() vFpLip
@@ -1178,6 +1197,7 @@
 #() iFEpup
 #() iFEpuV
 #() iFEpUi
+#() iFEplp
 #() iFEpLi
 #() iFEpLp
 #() iFEppi
@@ -1323,6 +1343,7 @@
 #() iFpllp
 #() iFplpi
 #() iFplpp
+#() iFplpV
 #() iFpLii
 #() iFpLiL
 #() iFpLip
@@ -1366,6 +1387,7 @@
 #() iFppdi
 #() iFppdd
 #() iFppdp
+#() iFpplc
 #() iFppli
 #() iFppll
 #() iFpplL
@@ -1383,6 +1405,7 @@
 #() iFpppl
 #() iFpppL
 #() iFpppp
+#() iFpppV
 #() iFpONN
 #() iFpHpp
 #() iFSpii
@@ -1524,17 +1547,21 @@
 #() lFipLL
 #() lFipLp
 #() lFippL
+#() lFlppl
 #() lFpili
 #() lFpilp
 #() lFpipL
 #() lFpuip
 #() lFplip
 #() lFplup
+#() lFpllu
 #() lFplpi
 #() lFplpp
 #() lFpLpp
 #() lFppii
 #() lFppip
+#() lFppli
+#() lFppll
 #() lFpplp
 #() lFppLi
 #() lFppLp
@@ -1619,8 +1646,10 @@
 #() pFuppp
 #() pFffff
 #() pFdipp
+#() pFdddi
 #() pFdddd
 #() pFDipp
+#() pFlplp
 #() pFLiip
 #() pFLLup
 #() pFLLLL
@@ -1657,6 +1686,7 @@
 #() pFpupp
 #() pFplil
 #() pFplip
+#() pFplpi
 #() pFplpl
 #() pFplpp
 #() pFpLii
@@ -1680,6 +1710,7 @@
 #() pFppuu
 #() pFppup
 #() pFppdd
+#() pFppli
 #() pFppll
 #() pFpplp
 #() pFppLi
@@ -1688,8 +1719,10 @@
 #() pFppLp
 #() pFpppi
 #() pFpppu
+#() pFpppl
 #() pFpppL
 #() pFpppp
+#() pFpppV
 #() pFpONN
 #() pFpSuu
 #() pFpbiu
@@ -1755,6 +1788,8 @@
 #() vFipipu
 #() vFipipp
 #() vFipupi
+#() vFippic
+#() vFipppp
 #() vFucccc
 #() vFuwwww
 #() vFuiiii
@@ -1939,6 +1974,7 @@
 #() iFEppip
 #() iFEppup
 #() iFEpplp
+#() iFEppLL
 #() iFEpppi
 #() iFEpppL
 #() iFEpppp
@@ -2056,6 +2092,8 @@
 #() iFpdddd
 #() iFplupp
 #() iFplluu
+#() iFplppp
+#() iFplppV
 #() iFpLiup
 #() iFpLilp
 #() iFpLiLi
@@ -2144,6 +2182,7 @@
 #() uFEpppu
 #() uFEpppp
 #() uFEpppV
+#() uFiiiii
 #() uFiuuuu
 #() uFiuppi
 #() uFipupp
@@ -2233,7 +2272,10 @@
 #() lFipLpp
 #() lFpuipC
 #() lFpuuLL
+#() lFpulli
+#() lFplpll
 #() lFppupp
+#() lFpplli
 #() lFpplLp
 #() lFpplpl
 #() lFppLpL
@@ -2289,10 +2331,12 @@
 #() pFEpppV
 #() pFEpppA
 #() pFESppp
+#() pFiiiip
 #() pFiiupi
 #() pFiiupL
 #() pFipipL
 #() pFipipp
+#() pFiplpp
 #() pFuiiii
 #() pFuiiiu
 #() pFuiipi
@@ -2304,6 +2348,7 @@
 #() pFuLdii
 #() pFupLpl
 #() pFupLpL
+#() pFdciip
 #() pFddddu
 #() pFLuppp
 #() pFLLLiu
@@ -2339,6 +2384,8 @@
 #() pFpuppp
 #() pFpfffi
 #() pFpdddd
+#() pFplpll
+#() pFplplp
 #() pFplppp
 #() pFpLiii
 #() pFpLipp
@@ -2374,6 +2421,7 @@
 #() pFpppui
 #() pFpppup
 #() pFpppli
+#() pFppplp
 #() pFpppLi
 #() pFppppi
 #() pFppppu
@@ -2677,6 +2725,7 @@
 #() iFpupppp
 #() iFpUUUUu
 #() iFpdpipp
+#() iFplpppp
 #() iFpLiiiL
 #() iFpLiiip
 #() iFpLiiuu
@@ -2735,8 +2784,10 @@
 #() iFppfipp
 #() iFppdidd
 #() iFpplupp
+#() iFppLiii
 #() iFppLiWL
 #() iFppLipp
+#() iFppLIpi
 #() iFppLupp
 #() iFppLLiL
 #() iFppLLup
@@ -2756,6 +2807,7 @@
 #() iFpppuLp
 #() iFpppupu
 #() iFpppupp
+#() iFppplii
 #() iFppplLp
 #() iFpppLip
 #() iFpppLpi
@@ -2776,6 +2828,7 @@
 #() iFSpIppp
 #() iFSpppuu
 #() IFppuuuW
+#() CFiillpp
 #() uFEiippp
 #() uFEiuppp
 #() uFEpippi
@@ -2904,6 +2957,7 @@
 #() pFLppppp
 #() pFpiiiiu
 #() pFpiiiiU
+#() pFpiiiip
 #() pFpiiipp
 #() pFpiiCCC
 #() pFpiiuuu
@@ -2935,6 +2989,7 @@
 #() pFpLppup
 #() pFpLpppp
 #() pFppiiii
+#() pFppiiip
 #() pFppiiup
 #() pFppiipi
 #() pFppiipp
@@ -2952,6 +3007,7 @@
 #() pFppuLli
 #() pFppupLi
 #() pFppuppp
+#() pFpplllp
 #() pFpplplp
 #() pFpplppp
 #() pFppLuui
@@ -3184,6 +3240,7 @@
 #() iFpupuLpL
 #() iFpupupui
 #() iFpuppppp
+#() iFpliippp
 #() iFpllpppp
 #() iFpLiiiiL
 #() iFpLiiuui
@@ -3310,6 +3367,7 @@
 #() pFiiiipip
 #() pFiiippip
 #() pFifffppp
+#() pFipuiipp
 #() pFWpppppp
 #() pFuuuiiip
 #() pFuupupup
@@ -3331,6 +3389,7 @@
 #() pFpupLppp
 #() pFpuppipp
 #() pFpuppppp
+#() pFplppiip
 #() pFplppppp
 #() pFpLLppup
 #() pFpLpipip
@@ -3344,6 +3403,7 @@
 #() pFppiLiLp
 #() pFppipipp
 #() pFppipLpp
+#() pFppippip
 #() pFppuipii
 #() pFppuippp
 #() pFppuuuuu
@@ -3370,6 +3430,7 @@
 #() pFpppLLLi
 #() pFppppiii
 #() pFppppiip
+#() pFppppLpp
 #() pFppppppi
 #() pFppppppu
 #() pFppppppp
@@ -3535,6 +3596,7 @@
 #() iFppuuuuuu
 #() iFppuuLpUu
 #() iFppuppppp
+#() iFppliiiii
 #() iFppLpLpLi
 #() iFppLpLpLp
 #() iFpppiiipi
@@ -3595,6 +3657,7 @@
 #() LFppLppLpu
 #() LFppppppLp
 #() pFEupLLLpp
+#() pFELpppppp
 #() pFEpiipupp
 #() pFEpiipppp
 #() pFEpiuCppp
@@ -3607,6 +3670,7 @@
 #() pFiiipppip
 #() pFiippipip
 #() pFiupppppp
+#() pFippipppi
 #() pFuiiiuuuu
 #() pFuCCCCpWw
 #() pFuupupipp
@@ -3626,6 +3690,7 @@
 #() pFpLppuLLp
 #() pFpLppLLiL
 #() pFppiiiiii
+#() pFppipppip
 #() pFpppipipi
 #() pFpppuuiip
 #() pFppplippp
@@ -3799,10 +3864,12 @@
 #() pFEpppppiiV
 #() pFEpppppppi
 #() pFEpppppppp
+#() pFiiiiiiipp
 #() pFuupuuuuuu
 #() pFpiiiiuuuu
 #() pFpiiiiuuup
 #() pFpiiuuuuii
+#() pFpipippiip
 #() pFpupupupui
 #() pFpLpLLipui
 #() pFpLppLLiLi
@@ -3922,13 +3989,16 @@
 #() pFEpippppppp
 #() pFEpuiiiiipp
 #() pFEpuppupppp
+#() pFiiiiiiipip
 #() pFpuupuuuuuu
 #() pFpupLLLLLpp
 #() pFplllllllll
+#() pFplpppiiiip
 #() pFppippLLLip
 #() pFppuiipuuii
 #() pFppuuLLuppp
 #() pFpppiiiiiii
+#() pFpppiiiippi
 #() pFpppppiiiii
 #() pFpppppppppp
 #() pFbuuuWWWCCi
@@ -4015,7 +4085,10 @@
 #() pFEppiiLpppip
 #() pFEppuiipuuii
 #() pFEpppppppppp
+#() pFipuiippippl
 #() pFpupppppuuuu
+#() pFpppiiiippip
+#() pFppppipipipp
 #() pFpppppppuipp
 #() pFppppppppppp
 #() iWEpuipuppppp
@@ -4075,6 +4148,7 @@
 #() pFWWuCCCCuupup
 #() pFppippLLLiLpp
 #() pFppuuppppuppp
+#() pFpppiiiippipp
 #() pFpppppppppppp
 #() vFEpppppppuippp
 #() vFuiiiiiiiiiuup
@@ -4172,6 +4246,7 @@
 #() vFpppppppppppppppLL
 #() vFppppppppppppppppL
 #() UFbuuuuuwwuuuuUUUup
+#() pFiiiiipppppppppipp
 #() pFppippipipipipipip
 #() vFppuuiiiipuuiiiiiii
 #() vFpppipppppppppppppp
@@ -4180,6 +4255,7 @@
 #() vFpppppppppppppppppL
 #() iFpppppppppppppppppp
 #() LFpppppppppppppppppp
+#() pFiiiiiipppppppppipp
 #() pFippppppppppppppppp
 #() pFpupppppppppppppppp
 #() vFpiiiiiiiiiiiiiiiiii
@@ -6588,6 +6664,57 @@ wrappedlibpthread:
   - pthread_cond_clockwait
 - iFpppp:
   - pthread_create
+wrappedlibpython:
+- vFp:
+  - PyErr_FormatUnraisable
+  - PySys_FormatStderr
+  - PySys_FormatStdout
+  - PySys_WriteStderr
+  - PySys_WriteStdout
+- iFp:
+  - PyType_Ready
+- dFp:
+  - PyComplex_AsCComplex
+- pFp:
+  - PyBytes_FromFormat
+  - PyType_FromSpec
+  - PyUnicode_FromFormat
+  - Py_BuildValue
+- iFpp:
+  - PyArg_Parse
+  - PyArg_ParseTuple
+- pFdd:
+  - PyComplex_FromCComplex
+- pFpi:
+  - PyCapsule_Import
+  - PyModule_Create2
+- pFpp:
+  - PyCapsule_GetPointer
+  - PyErr_Format
+  - PyObject_CallFunction
+  - PyType_FromSpecWithBases
+  - PyUnicode_FromFormatV
+- iFplp:
+  - PyErr_ResourceWarning
+  - PyErr_WarnFormat
+- iFpLp:
+  - PyOS_snprintf
+- pFppp:
+  - PyObject_CallMethod
+  - PyType_FromModuleAndSpec
+- iFppLL:
+  - PyArg_UnpackTuple
+- iFpppp:
+  - PyArg_ParseTupleAndKeywords
+- pFpppp:
+  - PyCMethod_New
+  - PyType_FromMetaclass
+- iFppppp:
+  - PyArg_VaParseTupleAndKeywords
+- iFppippp:
+  - PyErr_WarnExplicitFormat
+- pFLpppppp:
+  - PyTuple_Pack
 wrappedlibresolv:
 - iFpp:
   - __dn_skipname

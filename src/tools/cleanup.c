@@ -31,7 +31,19 @@ void AddCleanup1Arg(x64emu_t *emu, void *p, void* a, elfheader_t* h)
 {
     (void)emu;
     if (!h)
-        h = my_context->elfs[0];
+        h = my_context->elfs ? my_context->elfs[0] : NULL;
+
+    if (!h) {
+        // no main executable (libbox64 mode): use the context-wide cleanup list
+        if (my_context->clean_sz == my_context->clean_cap) {
+            my_context->clean_cap += 32;
+            my_context->cleanups = (cleanup_t*)box_realloc(my_context->cleanups, sizeof(cleanup_t) * my_context->clean_cap);
+        }
+        my_context->cleanups[my_context->clean_sz].arg = 1;
+        my_context->cleanups[my_context->clean_sz].a = a;
+        my_context->cleanups[my_context->clean_sz++].f = p;
+        return;
+    }
 
     if(h->clean_sz == h->clean_cap) {
         h->clean_cap += 32;

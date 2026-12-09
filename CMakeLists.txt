@@ -6,6 +6,7 @@ SET(CMAKE_C_FLAGS_DEBUG  "-O0 -g")
 SET(CMAKE_CXX_FLAGS_DEBUG  "-O0 -g")
 
 option(NOBOX64 "Set to ON to NOT build the main box64 binary (usefull for building box64 dll only)" ${NOBOX64})
+option(LIBBOX64 "Set to ON to also build libbox64 shared library" OFF)
 option(RPI3ARM64 "Set to ON if targeting an RaspberryPI3 device with multiarch arm64 and armhf" ${RPI3ARM64})
 option(RPI4ARM64 "Set to ON if targeting an RaspberryPI4 device with multiarch arm64 and armhf" ${RPI4ARM64})
 option(RPI5ARM64 "Set to ON if targeting an RaspberryPi5 device with multiarch arm64 and armhf" ${RPI5ARM64})
@@ -162,6 +163,10 @@ else()
 endif()
 
 project(box64 C ASM)
+
+if(LIBBOX64)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 enable_testing()
 
@@ -439,7 +444,6 @@ set_source_files_properties(
 
 set(OS_LINUX_SRC
     "${BOX64_ROOT}/src/os/backtrace.c"
-    "${BOX64_ROOT}/src/os/emit_signals_linux.c"
     "${BOX64_ROOT}/src/os/hostext_common.c"
     "${BOX64_ROOT}/src/os/hostext_linux.c"
     "${BOX64_ROOT}/src/os/freq_linux.c"
@@ -452,7 +456,6 @@ set(OS_LINUX_SRC
 )
 
 set(ELFLOADER_SRC
-    "${BOX64_ROOT}/src/main.c"
     "${BOX64_ROOT}/src/test.c"
     "${BOX64_ROOT}/src/core.c"
     "${BOX64_ROOT}/src/box64context.c"
@@ -479,7 +482,6 @@ set(ELFLOADER_SRC
     "${BOX64_ROOT}/src/emu/x64tls.c"
     "${BOX64_ROOT}/src/emu/x64trace.c"
     "${BOX64_ROOT}/src/librarian/librarian.c"
-    "${BOX64_ROOT}/src/librarian/library.c"
     "${BOX64_ROOT}/src/librarian/dictionnary.c"
     "${BOX64_ROOT}/src/librarian/symbols.c"
     "${BOX64_ROOT}/src/libtools/auxval.c"
@@ -905,10 +907,15 @@ if(TERMUX)
     )
 endif()
 
+set(LIBBOX64_WRAPPEDS)
+if(LIBBOX64)
+    set(LIBBOX64_WRAPPEDS "${BOX64_ROOT}/src/wrapped/wrappedlibpython.c")
+endif()
+
 # If BOX64_ROOT contains a ".c", the build breaks...
 string(REPLACE ".c" "_private.h" MODROOT ${BOX64_ROOT})
 set(WRAPPEDS_HEAD "${BOX64_ROOT}/src/wrapped/wrappedd3dadapter9_genvate.h")
-foreach(A ${WRAPPEDS})
+foreach(A ${WRAPPEDS} ${LIBBOX64_WRAPPEDS})
     string(REPLACE ".c" "_private.h" C ${A})
     string(REPLACE "${MODROOT}" "${BOX64_ROOT}" B ${C})
     set(WRAPPEDS_HEAD ${WRAPPEDS_HEAD} ${B})
@@ -1345,7 +1352,26 @@ if(DYNAREC)
     endif()
 endif()
 
+set(BOX64_SUPPORT_SRC
+    "${BOX64_ROOT}/src/os/emit_signals_linux.c"
+    "${BOX64_ROOT}/src/librarian/library.c")
+
 set_source_files_properties(${OS_LINUX_SRC} ${ELFLOADER_SRC} ${INTERPRETER} ${WRAPPEDS} ${WRAPPEDS32} PROPERTIES COMPILE_OPTIONS "${CFLAGS}")
+
+set_source_files_properties(${BOX64_SUPPORT_SRC} PROPERTIES COMPILE_OPTIONS "${CFLAGS}")
+if(LIBBOX64)
+    set_source_files_properties(
+        "${BOX64_ROOT}/libbox64/src/libbox64.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_slots.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_va.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_varargs.c"
+        "${BOX64_ROOT}/src/wrapped/wrappedlibpython.c"
+        PROPERTIES COMPILE_OPTIONS "${CFLAGS}")
+endif()
+
+if(LIBBOX64)
+    set_source_files_properties("${BOX64_ROOT}/libbox64/src/libpython_tramp.S" PROPERTIES COMPILE_OPTIONS "${CFLAGS};-fPIC")
+endif()
 
 # creates git_head.h
 if(DYNAREC)
@@ -1370,13 +1396,55 @@ add_dependencies(generate_git_head_target functions_list)
 
 add_library(interpreter OBJECT ${INTERPRETER})
 
+add_library(box64_support OBJECT ${BOX64_SUPPORT_SRC})
+add_dependencies(box64_support WRAPPERS)
+if(BOX32)
+    add_dependencies(box64_support WRAPPERS32)
+endif()
+
+if(LIBBOX64)
+    add_library(libbox64_support OBJECT
+        ${BOX64_SUPPORT_SRC}
+        "${BOX64_ROOT}/libbox64/src/libbox64.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_slots.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_va.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_varargs.c"
+        "${BOX64_ROOT}/libbox64/src/libpython_tramp.S"
+        ${LIBBOX64_WRAPPEDS})
+    target_compile_definitions(libbox64_support PRIVATE LIBBOX64)
+    add_dependencies(libbox64_support WRAPPERS)
+    if(BOX32)
+        add_dependencies(libbox64_support WRAPPERS32)
+    endif()
+endif()
+
 add_library(mainobj OBJECT ${OS_LINUX_SRC} ${ELFLOADER_SRC} ${WRAPPEDS} ${WRAPPEDS32})
 add_dependencies(mainobj generate_git_head_target)
 add_dependencies(mainobj generate_dynacache_hashes)
 
+if(LIBBOX64)
+    add_library(libbox64 SHARED)
+    target_link_libraries(libbox64 mainobj libbox64_support)
+    add_dependencies(libbox64 WRAPPERS)
+    if(BOX32)
+        add_dependencies(libbox64 WRAPPERS32)
+    endif()
+    target_link_libraries(libbox64 c m dl pthread resolv util rt)
+    if(DYNAREC)
+        target_link_libraries(libbox64 dynarec)
+    endif()
+    target_link_libraries(libbox64 interpreter)
+    target_link_options(libbox64 PRIVATE -Wl,--no-as-needed -Wl,--export-dynamic)
+    set_target_properties(libbox64 PROPERTIES
+        OUTPUT_NAME "box64"
+        PREFIX "lib"
+        SUFFIX ".so"
+    )
+endif()
+
 if(NOT NOBOX64)
-    add_executable(${BOX64})
-    target_link_libraries(${BOX64} mainobj)
+    add_executable(${BOX64} "${BOX64_ROOT}/src/main.c")
+    target_link_libraries(${BOX64} mainobj box64_support)
     set_target_properties(${BOX64} PROPERTIES ENABLE_EXPORTS ON)
     add_dependencies(${BOX64} WRAPPERS)
     if(BOX32)
@@ -1552,6 +1620,14 @@ if(NOT _x86 AND NOT _x86_64 AND NOT NOBOX64)
      install(PROGRAMS ${CMAKE_SOURCE_DIR}/tests/box64-bash DESTINATION bin)
      install(PROGRAMS ${CMAKE_SOURCE_DIR}/system/box64-python DESTINATION bin)
      install(FILES ${CMAKE_SOURCE_DIR}/system/sitecustomize.py DESTINATION share/box64)
+    endif()
+    if(LIBBOX64)
+     install(TARGETS libbox64 LIBRARY DESTINATION lib)
+     install(FILES
+      ${CMAKE_SOURCE_DIR}/libbox64/system/libbox64.py
+      ${CMAKE_SOURCE_DIR}/libbox64/system/libbox64_ctypes.py
+      ${CMAKE_SOURCE_DIR}/libbox64/system/libbox64_importer.py
+      DESTINATION share/box64)
     endif()
   else()
    install(TARGETS ${BOX64} RUNTIME DESTINATION ${TERMUX_PATH}/usr/bin)
