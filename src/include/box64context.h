@@ -137,6 +137,7 @@ typedef struct box64context_s {
     elfheader_t         **elfs;         // elf headers and memory
     int                 elfcap;
     int                 elfsize;        // number of elf loaded
+    int                 no_main_elf;    // running under libbox64: elfs[0] is reserved and always NULL
 
 
     needed_libs_t       *neededlibs;    // needed libs for main elf

@@ -460,4 +460,8 @@ GO("libandroid-support.so", androidsupport)
 
 GO("ld-linux-x86-64.so.2", ldlinux)
 
+#ifdef LIBBOX64
+#include "wrapped/wrappedlibpython_list.inc"
+#endif
+
 //GO("libunwind.so.8", unwind)

@@ -590,6 +590,179 @@ double RunFunctionFmtD(uintptr_t fnc, const char* fmt, ...)
     return ret;
 }
 
+static inline double u64_to_double(uint64_t v)
+{
+    double d;
+    memcpy(&d, &v, sizeof(d));
+    return d;
+}
+
+static uint64_t RunFunctionFmtArrayInternal(uintptr_t fnc, const char* fmt, const uint64_t* values, double* dret)
+{
+    x64emu_t* emu = thread_get_emu();
+    int nargs = 0;
+    int ni = 0;
+    int ndf = 0;
+    for (int i = 0; fmt[i]; ++i) {
+        switch (fmt[i]) {
+            case 'f':
+            case 'd':
+                if (ndf < 8)
+                    ++ndf;
+                else
+                    ++nargs;
+                break;
+            default:
+                if (ni < 6)
+                    ++ni;
+                else
+                    ++nargs;
+                break;
+        }
+    }
+    ni = 0;
+    ndf = 0;
+    int align = nargs & 1;
+    int stackn = align + nargs;
+    Push64(emu, R_RBP); // push rbp
+    R_RBP = R_RSP;      // mov rbp, rsp
+    R_RSP -= stackn * sizeof(uint64_t);
+    uint64_t* p = (uint64_t*)R_RSP;
+    static const int nn[] = { _DI, _SI, _DX, _CX, _R8, _R9 };
+    int vi = 0;
+    for (int i = 0; fmt[i]; ++i) {
+        const uint64_t v = values[vi++];
+        switch (fmt[i]) {
+            case 'f':
+                if (ndf < 8)
+                    getXMM(emu, ndf++)->f[0] = (float)u64_to_double(v);
+                else {
+                    *p = 0;
+                    *((float*)p) = (float)u64_to_double(v);
+                    ++p;
+                }
+                break;
+            case 'd':
+                if (ndf < 8)
+                    getXMM(emu, ndf++)->d[0] = u64_to_double(v);
+                else {
+                    *((double*)p) = u64_to_double(v);
+                    ++p;
+                }
+                break;
+            case 'p':
+            case 'L':
+            case 'U':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].q[0] = v;
+                else {
+                    *p = v;
+                    ++p;
+                }
+                break;
+            case 'i':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].sdword[0] = (int32_t)v;
+                else {
+                    *p = 0;
+                    *((int32_t*)p) = (int32_t)v;
+                    ++p;
+                }
+                break;
+            case 'u':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].dword[0] = (uint32_t)v;
+                else {
+                    *p = 0;
+                    *((uint32_t*)p) = (uint32_t)v;
+                    ++p;
+                }
+                break;
+            case 'I':
+            case 'l':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].sq[0] = (int64_t)v;
+                else {
+                    *p = v;
+                    ++p;
+                }
+                break;
+            case 'w':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].sword[0] = (int16_t)v;
+                else {
+                    *p = 0;
+                    *((int16_t*)p) = (int16_t)v;
+                    ++p;
+                }
+                break;
+            case 'W':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].word[0] = (uint16_t)v;
+                else {
+                    *p = 0;
+                    *((uint16_t*)p) = (uint16_t)v;
+                    ++p;
+                }
+                break;
+            case 'c':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].sbyte[0] = (int8_t)v;
+                else {
+                    *p = 0;
+                    *((int8_t*)p) = (int8_t)v;
+                    ++p;
+                }
+                break;
+            case 'C':
+                if (ni < 6)
+                    emu->regs[nn[ni++]].byte[0] = (uint8_t)v;
+                else {
+                    *p = 0;
+                    *((uint8_t*)p) = (uint8_t)v;
+                    ++p;
+                }
+                break;
+            default:
+                printf_log(LOG_NONE, "Error, unhandled arg %d: '%c' in RunFunctionFmtArray\n", i, fmt[i]);
+                if (ni < 6)
+                    emu->regs[nn[ni++]].q[0] = v;
+                else {
+                    *p = v;
+                    ++p;
+                }
+                break;
+        }
+    }
+
+    uintptr_t oldip = R_RIP;
+    DynaCall(emu, fnc, 0);
+
+    if (oldip == R_RIP) {
+        R_RSP = R_RBP;      // mov rsp, rbp
+        R_RBP = Pop64(emu); // pop rbp
+    }
+
+    if (dret)
+        *dret = getXMM(emu, 0)->d[0];
+
+    return R_RAX;
+}
+
+EXPORTDYN
+uint64_t RunFunctionFmtArray(uintptr_t fnc, const char* fmt, const uint64_t* values)
+{
+    return RunFunctionFmtArrayInternal(fnc, fmt, values, NULL);
+}
+
+EXPORTDYN
+double RunFunctionFmtArrayD(uintptr_t fnc, const char* fmt, const uint64_t* values)
+{
+    double ret = 0.;
+    RunFunctionFmtArrayInternal(fnc, fmt, values, &ret);
+    return ret;
+}
+
 EXPORTDYN
 uint64_t RunSafeFunction(uintptr_t fnc, int nargs, ...)
 {

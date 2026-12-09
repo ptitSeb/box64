@@ -391,14 +391,18 @@ Elf32_Sym* ElfDynSymLookup32(elfheader_t* h, const char* symname) { return NULL;
 #endif
 Elf64_Sym* ElfLookup64(elfheader_t* h, const char* symname, int ver, const char* vername, int local, int veropt)
 {
+    if (!h)
+        return NULL;
     if(h->gnu_hash)
         return new_elf_lookup(h, symname, ver, vername, local, veropt);
+    if (!h->hash)
+        return NULL;
     return old_elf_lookup(h, symname, ver, vername, local, veropt);
 }
 
 Elf64_Sym* ElfSymTabLookup64(elfheader_t* h, const char* symname)
 {
-    if(!h->SymTab._64 || !h->StrTab)
+    if (!h || !h->SymTab._64 || !h->StrTab)
         return 0;
     for(size_t i=0; i<h->numSymTab; ++i) {
         Elf64_Sym* sym = &h->SymTab._64[i];
@@ -414,7 +418,7 @@ Elf64_Sym* ElfSymTabLookup64(elfheader_t* h, const char* symname)
 
 Elf64_Sym* ElfDynSymLookup64(elfheader_t* h, const char* symname)
 {
-    if(!h->DynSym._64 || !h->DynStr)
+    if (!h || !h->DynSym._64 || !h->DynStr)
         return 0;
     for(size_t i=0; i<h->numDynSym; ++i) {
         Elf64_Sym* sym = &h->DynSym._64[i];

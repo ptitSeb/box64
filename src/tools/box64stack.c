@@ -19,9 +19,11 @@ EXPORTDYN
 int CalcStackSize(box64context_t *context)
 {
     printf_log(LOG_DEBUG, "Calc stack size, based on %d elf(s)\n", context->elfsize);
-    context->stacksz = 8*1024*1024; context->stackalign=16;
+    context->stacksz = context->no_main_elf ? 32 * 1024 * 1024 : 8 * 1024 * 1024;
+    context->stackalign = 16;
     for (int i=0; i<context->elfsize; ++i)
-        CalcStack(context->elfs[i], &context->stacksz, &context->stackalign);
+        if (context->elfs[i])
+            CalcStack(context->elfs[i], &context->stacksz, &context->stackalign);
 
     //if (posix_memalign((void**)&context->stack, context->stackalign, context->stacksz)) {
     context->stack = mmap(NULL, context->stacksz, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_GROWSDOWN, -1, 0);
@@ -135,14 +137,16 @@ void SetupInitialStack(x64emu_t *emu)
     31 0x7ffd5074efea
     33 0x7ffd507e6000
     */
-    elfheader_t* main = my_context->elfs[0];
+    elfheader_t* main = (my_context->elfs && my_context->elfsize) ? my_context->elfs[0] : NULL;
     Push64(emu, 0); Push64(emu, 0);                         //AT_NULL(0)=0
-    Push64(emu, main->fileno); Push64(emu, 2);   //AT_EXECFD=file desciptor of program
+    Push64(emu, main ? main->fileno : 0);
+    Push64(emu, 2); // AT_EXECFD=file desciptor of program
     uintptr_t at_phdr = GetATPhdr(main);
-    Push64(emu, at_phdr ? at_phdr : (uintptr_t)main->PHEntries._64);
+    Push64(emu, at_phdr ? at_phdr : (main ? (uintptr_t)main->PHEntries._64 : 0));
     Push64(emu, 3);                                                           // AT_PHDR(3)=address of the PH of the executable
     Push64(emu, sizeof(Elf64_Phdr)); Push64(emu, 4);                          //AT_PHENT(4)=size of PH entry
-    Push64(emu, main->numPHEntries); Push64(emu, 5);                          //AT_PHNUM(5)=number of elf headers
+    Push64(emu, main ? main->numPHEntries : 0);
+    Push64(emu, 5);                                         // AT_PHNUM(5)=number of elf headers
     Push64(emu, X86_PAGE_SIZE); Push64(emu, 6);             //AT_PAGESZ(6)
     //Push64(emu, real_getauxval(7)); Push64(emu, 7);         //AT_BASE(7)=ld-2.27.so start (in memory)
     Push64(emu, 0); Push64(emu, 8);                         //AT_FLAGS(8)=0

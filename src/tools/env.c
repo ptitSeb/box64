@@ -947,6 +947,9 @@ void RemoveMapping(uintptr_t addr, size_t length)
 void SerializeAllMapping()
 {
 #ifdef DYNAREC
+    // Nothing was ever mapped (e.g. libbox64_fini() right after init).
+    if (!mapping_entries)
+        return;
     mapping_t* mapping;
     mutex_lock(&my_context->mutex_dyndump);
     kh_foreach_value(mapping_entries, mapping,
