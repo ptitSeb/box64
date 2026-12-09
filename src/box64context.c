@@ -145,6 +145,29 @@ static void atfork_child_box64context(void)
     #endif
 }
 
+void custommem_reset_after_fork(void);
+extern FILE* ftrace;
+void box64_clone_lock_stdio(void)
+{
+    flockfile(stdout);
+    flockfile(stderr);
+    if(ftrace && ftrace!=stdout && ftrace!=stderr)
+        flockfile(ftrace);
+}
+void box64_clone_unlock_stdio(void)
+{
+    if(ftrace && ftrace!=stdout && ftrace!=stderr)
+        funlockfile(ftrace);
+    funlockfile(stderr);
+    funlockfile(stdout);
+}
+void box64_reset_locks_in_new_process(void)
+{
+    atfork_child_box64context();
+    custommem_reset_after_fork();
+    box64_clone_unlock_stdio();
+}
+
 int box64_cycle_log_initialized = 0;
 
 void freeCycleLog(box64context_t* ctx)

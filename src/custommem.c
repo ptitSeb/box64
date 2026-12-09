@@ -3351,6 +3351,10 @@ static void atfork_child_custommem(void)
     // (re)init mutex if it was lock before the fork
     init_mutexes();
 }
+void custommem_reset_after_fork(void)
+{
+    atfork_child_custommem();
+}
 void preserve_highest32()
 {
     // reserve area close to 0xffffffff too, to avoid roll over on some opcodes...
