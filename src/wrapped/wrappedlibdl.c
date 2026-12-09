@@ -27,6 +27,7 @@ typedef struct dllib_s {
     int         dlopened;
     int         is_self;
     int         full;
+    void*       handle;
 } dllib_t;
 
 #define ERROR_LEN 128
@@ -81,13 +82,34 @@ void dl_set_error(const char* msg)
 
 #define SET_ERROR(M, ...) do { snprintf(dl->last_msg, ERROR_LEN, M, __VA_ARGS__); dl->is_error=1; } while(0)
 
+static void* dl_set_handle(dlprivate_t* dl, size_t idx)
+{
+    void* handle = NULL;
+    if(!box64_is32bits)
+        handle = getLinkMapLib(dl->dllibs[idx].lib);
+    if(!handle)
+        handle = (void*)(idx+1);
+    dl->dllibs[idx].handle = handle;
+    return handle;
+}
+
+static size_t dl_handle_index(dlprivate_t* dl, void* handle)
+{
+    size_t nlib = (size_t)handle - 1;
+    // size_t is unsigned
+    if(nlib<dl->lib_sz)
+        return nlib;
+    for(size_t i=MIN_NLIB; i<dl->lib_sz; ++i)
+        if(dl->dllibs[i].full && dl->dllibs[i].handle==handle)
+            return i;
+    return (size_t)-1;
+}
+
 library_t* dl_get_library(void* handle)
 {
     dlprivate_t *dl = my_context->dlprivate;
     CLEARERR;
-    size_t nlib = (size_t)handle;
-    --nlib;
-    // size_t is unsigned
+    size_t nlib = dl_handle_index(dl, handle);
     if(nlib>=dl->lib_sz) {
         SET_ERROR("Bad handle %p)\n", handle);
         return (void*)-1LL;
@@ -187,8 +209,8 @@ static void* my_dlopen_internal(x64emu_t* emu, void *filename, int flag)
                 ++dl->dllibs[i].count;
                 if(!is_local && isLibLocal(dl->dllibs[i].lib))
                     promoteLocalLibGlobal(dl->dllibs[i].lib);
-                printf_dlsym(LOG_DEBUG, "dlopen: Recycling %s/%p count=%ld (dlopened=%ld, elf_index=%d)\n", rfilename, (void*)(i+1), dl->dllibs[i].count, dl->dllibs[i].dlopened, GetElfIndex(dl->dllibs[i].lib));
-                return (void*)(i+1);
+                printf_dlsym(LOG_DEBUG, "dlopen: Recycling %s/%p count=%ld (dlopened=%ld, elf_index=%d)\n", rfilename, dl->dllibs[i].handle, dl->dllibs[i].count, dl->dllibs[i].dlopened, GetElfIndex(dl->dllibs[i].lib));
+                return dl->dllibs[i].handle;
             }
         }
         lib = GetLibInternal(rfilename);
@@ -211,8 +233,9 @@ static void* my_dlopen_internal(x64emu_t* emu, void *filename, int flag)
                 IncRefCount(dl->dllibs[idx].lib, emu);
                 SetDlOpenIdx(lib, idx);
                 refreshTLSData(emu);
-                printf_dlsym(LOG_DEBUG, "dlopen: New handle %p (%s), dlopened=%ld\n", (void*)(idx+1), (char*)filename, dlopened);
-                return (void*)(idx+1);
+                void* handle = dl_set_handle(dl, idx);
+                printf_dlsym(LOG_DEBUG, "dlopen: New handle %p (%s), dlopened=%ld\n", handle, (char*)filename, dlopened);
+                return handle;
 
             }
             printf_dlsym(LOG_DEBUG, " => not present\n");
@@ -258,7 +281,7 @@ static void* my_dlopen_internal(x64emu_t* emu, void *filename, int flag)
         for (size_t i=MIN_NLIB; i<dl->lib_sz; ++i) {
             if(dl->dllibs[i].is_self) {
                 ++dl->dllibs[i].count;
-                return (void*)(i+1);
+                return dl->dllibs[i].handle;
             }
         }
         printf_dlsym(LOG_DEBUG, "Call to dlopen(NULL, %X)\n", flag);
@@ -280,8 +303,9 @@ static void* my_dlopen_internal(x64emu_t* emu, void *filename, int flag)
     dl->dllibs[idx].is_self = lib?0:1;
     dl->dllibs[idx].full = 1;
     SetDlOpenIdx(lib, idx);
-    printf_dlsym(LOG_DEBUG, "dlopen: New handle %p (%s), dlopened=%ld\n", (void*)(idx+1), (char*)filename, dlopened);
-    return (void*)(idx+1);
+    void* handle = dl_set_handle(dl, idx);
+    printf_dlsym(LOG_DEBUG, "dlopen: New handle %p (%s), dlopened=%ld\n", handle, (char*)filename, dlopened);
+    return handle;
 }
 void* my_dlopen(x64emu_t* emu, void *filename, int flag)
 {
@@ -395,9 +419,7 @@ static void* my_dlsym_internal_unlocked(x64emu_t* emu, void *handle, void *symbo
         pthread_mutex_unlock(&mutex);
         return NULL;
     }
-    size_t nlib = (size_t)handle;
-    --nlib;
-    // size_t is unsigned
+    size_t nlib = dl_handle_index(dl, handle);
     if(nlib>=dl->lib_sz) {
         SET_ERROR("Bad handle %p)\n", handle);
         printf_dlsym_prefix(0, LOG_NEVER, "%p\n", NULL);
@@ -497,9 +519,7 @@ static int my_dlclose_internal(x64emu_t* emu, void *handle)
     printf_dlsym(LOG_DEBUG, "Call to dlclose(%p)\n", handle);
     dlprivate_t *dl = my_context->dlprivate;
     CLEARERR;
-    size_t nlib = (size_t)handle;
-    --nlib;
-    // size_t is unsigned
+    size_t nlib = dl_handle_index(dl, handle);
     if(nlib>=dl->lib_sz) {
         SET_ERROR("Bad handle %p)\n", handle);
         printf_dlsym(LOG_DEBUG, "dlclose: %s\n", dl->last_msg);
@@ -566,9 +586,7 @@ static int my_dlinfo_internal(x64emu_t* emu, void* handle, int request, void* in
     printf_dlsym(LOG_DEBUG, "Call to dlinfo(%p, %d, %p)\n", handle, request, info);
     dlprivate_t *dl = my_context->dlprivate;
     CLEARERR;
-    size_t nlib = (size_t)handle;
-    --nlib;
-    // size_t is unsigned
+    size_t nlib = dl_handle_index(dl, handle);
     if(nlib>=dl->lib_sz) {
         SET_ERROR("Bad handle %p)\n", handle);
         printf_dlsym(LOG_DEBUG, "dlinfo: %s\n", dl->last_msg);
