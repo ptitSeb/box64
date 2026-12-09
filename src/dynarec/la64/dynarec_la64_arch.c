@@ -277,7 +277,8 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
         uint64_t* vec = NULL;
         int stride = 0;
         #ifdef LA64_ABI_1
-        vec = (uint64_t*)p->uc_mcontext.__fpregs;
+        const struct sigcontext* sc = (const struct sigcontext*)&p->uc_mcontext;
+        vec = (uint64_t*)sc->sc_fpregs;
         stride = 4;
         #else
         struct sctx_info* info = (struct sctx_info*)p->uc_mcontext.__extcontext;
