@@ -113,7 +113,7 @@ static const scwrap_t syscallwrap[] = {
     //[10] = {__NR_mprotect, 3},  // same
     //[11] = {__NR_munmap, 2},    // same
     //[13] = {__NR_rt_sigaction, 4},   // wrapped to use my_ version
-    [14] = {__NR_rt_sigprocmask, 4},
+    //[14] = {__NR_rt_sigprocmask, 4},  // wrapped so the guest cannot block the signals box64 needs
     [15] = {__NR_rt_sigreturn, 1},
     #ifndef PPC64LE
     [16] = {__NR_ioctl, 3},
@@ -703,6 +703,11 @@ void EXPORT x64Syscall_linux(x64emu_t *emu)
             if(S_RAX==-1)
                 S_RAX = -errno;
             break;
+        case 14: // sys_rt_sigprocmask
+            S_RAX = my_syscall_rt_sigprocmask(emu, S_EDI, (void*)R_RSI, (void*)R_RDX, (size_t)R_R10);
+            if(S_RAX==-1)
+                S_RAX = -errno;
+            break;
         #ifndef __NR_access
         case 21: // sys_access
             S_RAX = access((void*)R_RDI, R_ESI);
@@ -1033,12 +1038,13 @@ void EXPORT x64Syscall_linux(x64emu_t *emu)
             // need to mask SIGSEGV
             {
                 //TODO: convert the sigset from x64!
-                sigset_t * set = (sigset_t *)R_RSI;
-                if(sigismember(set, SIGSEGV)) {
-                    sigdelset(set, SIGSEGV);
+                sigset_t set;
+                memcpy(&set, (void*)R_RSI, sizeof(set));
+                if(sigismember(&set, SIGSEGV)) {
+                    sigdelset(&set, SIGSEGV);
                     printf_log(LOG_INFO, "Warning, signalfd on SIGSEGV unsupported\n");
                 }
-                S_RAX = signalfd(S_EDI, set, 0);
+                S_RAX = signalfd(S_EDI, &set, 0);
                 if(S_RAX==-1)
                     S_RAX = -errno;
             }
@@ -1143,6 +1149,8 @@ long EXPORT my_syscall(x64emu_t *emu)
             return write(R_ESI, (void*)R_RDX, R_ECX);
         case 2: // sys_open
             return my_open(emu, (char*)R_RSI, of_convert(R_EDX), R_ECX);
+        case 14: // sys_rt_sigprocmask
+            return my_syscall_rt_sigprocmask(emu, S_ESI, (void*)R_RDX, (void*)R_RCX, (size_t)R_R8);
         case 3:  // sys_close
             return close(R_ESI);
         case 4: // sys_stat
@@ -1426,12 +1434,13 @@ long EXPORT my_syscall(x64emu_t *emu)
             // need to mask SIGSEGV
             {
                 //TODO: convert sigset from x64
-                sigset_t * set = (sigset_t *)R_RDX;
-                if(sigismember(set, SIGSEGV)) {
-                    sigdelset(set, SIGSEGV);
+                sigset_t set;
+                memcpy(&set, (void*)R_RDX, sizeof(set));
+                if(sigismember(&set, SIGSEGV)) {
+                    sigdelset(&set, SIGSEGV);
                     printf_log(LOG_INFO, "Warning, signalfd on SIGSEGV unsupported\n");
                 }
-                return signalfd(S_ESI, set, 0);
+                return signalfd(S_ESI, &set, 0);
             }
             break;
         #ifndef _NR_eventfd

@@ -146,6 +146,7 @@ BOX64_DYNAREC_DIRTY=1
 [cs2]
 # Why did you modify these libraries, Valve?
 BOX64_EMULATED_LIBS=libfontconfig.so.1:libpangoft2-1.0.so.0:libpango-1.0.so.0
+BOX64_DYNAREC_STRONGMEM=1
 
 [dota2]
 BOX64_EMULATED_LIBS=libfontconfig.so.1:libpangoft2-1.0.so.0:libpango-1.0.so.0
