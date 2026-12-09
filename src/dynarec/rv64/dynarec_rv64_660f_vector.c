@@ -1133,9 +1133,7 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
                     u8 = F8;
                     SET_ELEMENT_WIDTH(x1, VECTOR_SEW32);
                     if (MODREG) {
-                        ADDI(x4, xZR, (u8 >> 6) & 3);
-                        VMV_V_X(q3, x4);
-                        VRGATHER_VV(q2, q1, q3, VECTOR_UNMASKED);
+                        VRGATHER_VI(q2, q1, (u8 >> 6) & 3, VECTOR_UNMASKED);
                     } else {
                         VMV_V_X(q2, x2);
                     }
