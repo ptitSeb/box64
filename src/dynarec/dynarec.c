@@ -121,7 +121,15 @@ void* LinkNext(x64emu_t* emu, uintptr_t addr, void* x2, uintptr_t* x3)
     //dynablock_t *father = block->father?block->father:block;
     return jblock;
 }
+static void* LinkNextInvalid_impl(x64emu_t* emu, uintptr_t addr, void* x2, uintptr_t* x3);
 void* LinkNextInvalid(x64emu_t* emu, uintptr_t addr, void* x2, uintptr_t* x3)
+{
+    int olderr = errno;
+    void* ret = LinkNextInvalid_impl(emu, addr, x2, x3);
+    errno = olderr;
+    return ret;
+}
+static void* LinkNextInvalid_impl(x64emu_t* emu, uintptr_t addr, void* x2, uintptr_t* x3)
 {
     // like LinkNext, but invalidate the db found first
     int is32bits = (R_CS == 0x23);
