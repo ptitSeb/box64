@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #include <complex.h>
 #include <math.h>
+#include <fenv.h>
 
 #include "wrappedlibs.h"
 
@@ -139,6 +140,33 @@ F1D(log)
 #undef F1D
 #undef F1F
 #undef FINITE
+
+static const fenv_t* x86_to_native_fenv32(void* envp)
+{
+    uint32_t v = (uint32_t)(uintptr_t)envp;
+    if(v == 0xffffffffu)
+        return FE_DFL_ENV;
+#ifdef FE_NOMASK_ENV
+    if(v == 0xfffffffeu)
+        return FE_NOMASK_ENV;
+#else
+    if(v == 0xfffffffeu)
+        return FE_DFL_ENV;
+#endif
+    return (const fenv_t*)envp;
+}
+
+EXPORT int my32_fesetenv(x64emu_t* emu, void* envp)
+{
+    (void)emu;
+    return fesetenv(x86_to_native_fenv32(envp));
+}
+
+EXPORT int my32_feupdateenv(x64emu_t* emu, void* envp)
+{
+    (void)emu;
+    return feupdateenv(x86_to_native_fenv32(envp));
+}
 
 #define PRE_INIT\
     if(1)                                                           \
