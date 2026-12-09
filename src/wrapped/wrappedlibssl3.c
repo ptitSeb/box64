@@ -639,6 +639,145 @@ static void* find_remove_session_Fct(void* fct)
     return NULL;
 }
 
+// quic_crypto_send
+#define GO(A)                                                                                         \
+static uintptr_t my3_quic_crypto_send_fct_##A = 0;                                                    \
+static int my3_quic_crypto_send_##A(void* s, void* buf, size_t len, void* consumed, void* arg)        \
+{                                                                                                     \
+    return (int)RunFunctionFmt(my3_quic_crypto_send_fct_##A, "ppLpp", s, buf, len, consumed, arg);    \
+}
+SUPER()
+#undef GO
+static void* find_quic_crypto_send_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_crypto_send_fct_##A == (uintptr_t)fct) return my3_quic_crypto_send_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_crypto_send_fct_##A == 0) {my3_quic_crypto_send_fct_##A = (uintptr_t)fct; return my3_quic_crypto_send_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_crypto_send callback\n");
+    return NULL;
+}
+// quic_crypto_recv_rcd
+#define GO(A)                                                                                         \
+static uintptr_t my3_quic_crypto_recv_rcd_fct_##A = 0;                                                \
+static int my3_quic_crypto_recv_rcd_##A(void* s, void* buf, void* bytes_read, void* arg)              \
+{                                                                                                     \
+    return (int)RunFunctionFmt(my3_quic_crypto_recv_rcd_fct_##A, "pppp", s, buf, bytes_read, arg);    \
+}
+SUPER()
+#undef GO
+static void* find_quic_crypto_recv_rcd_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_crypto_recv_rcd_fct_##A == (uintptr_t)fct) return my3_quic_crypto_recv_rcd_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_crypto_recv_rcd_fct_##A == 0) {my3_quic_crypto_recv_rcd_fct_##A = (uintptr_t)fct; return my3_quic_crypto_recv_rcd_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_crypto_recv_rcd callback\n");
+    return NULL;
+}
+// quic_crypto_release_rcd
+#define GO(A)                                                                                      \
+static uintptr_t my3_quic_crypto_release_rcd_fct_##A = 0;                                          \
+static int my3_quic_crypto_release_rcd_##A(void* s, size_t bytes_read, void* arg)                  \
+{                                                                                                  \
+    return (int)RunFunctionFmt(my3_quic_crypto_release_rcd_fct_##A, "pLp", s, bytes_read, arg);    \
+}
+SUPER()
+#undef GO
+static void* find_quic_crypto_release_rcd_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_crypto_release_rcd_fct_##A == (uintptr_t)fct) return my3_quic_crypto_release_rcd_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_crypto_release_rcd_fct_##A == 0) {my3_quic_crypto_release_rcd_fct_##A = (uintptr_t)fct; return my3_quic_crypto_release_rcd_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_crypto_release_rcd callback\n");
+    return NULL;
+}
+// quic_yield_secret
+#define GO(A)                                                                                                  \
+static uintptr_t my3_quic_yield_secret_fct_##A = 0;                                                            \
+static int my3_quic_yield_secret_##A(void* s, uint32_t level, int dir, void* secret, size_t len, void* arg)    \
+{                                                                                                              \
+    return (int)RunFunctionFmt(my3_quic_yield_secret_fct_##A, "puipLp", s, level, dir, secret, len, arg);      \
+}
+SUPER()
+#undef GO
+static void* find_quic_yield_secret_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_yield_secret_fct_##A == (uintptr_t)fct) return my3_quic_yield_secret_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_yield_secret_fct_##A == 0) {my3_quic_yield_secret_fct_##A = (uintptr_t)fct; return my3_quic_yield_secret_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_yield_secret callback\n");
+    return NULL;
+}
+// quic_got_transport_params
+#define GO(A)                                                                                          \
+static uintptr_t my3_quic_got_transport_params_fct_##A = 0;                                            \
+static int my3_quic_got_transport_params_##A(void* s, void* params, size_t len, void* arg)             \
+{                                                                                                      \
+    return (int)RunFunctionFmt(my3_quic_got_transport_params_fct_##A, "ppLp", s, params, len, arg);    \
+}
+SUPER()
+#undef GO
+static void* find_quic_got_transport_params_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_got_transport_params_fct_##A == (uintptr_t)fct) return my3_quic_got_transport_params_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_got_transport_params_fct_##A == 0) {my3_quic_got_transport_params_fct_##A = (uintptr_t)fct; return my3_quic_got_transport_params_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_got_transport_params callback\n");
+    return NULL;
+}
+// quic_alert
+#define GO(A)                                                                   \
+static uintptr_t my3_quic_alert_fct_##A = 0;                                    \
+static int my3_quic_alert_##A(void* s, uint8_t code, void* arg)                 \
+{                                                                               \
+    return (int)RunFunctionFmt(my3_quic_alert_fct_##A, "pCp", s, code, arg);    \
+}
+SUPER()
+#undef GO
+static void* find_quic_alert_Fct(void* fct)
+{
+    if(!fct) return NULL;
+    void* p;
+    if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if(my3_quic_alert_fct_##A == (uintptr_t)fct) return my3_quic_alert_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my3_quic_alert_fct_##A == 0) {my3_quic_alert_fct_##A = (uintptr_t)fct; return my3_quic_alert_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for ssl3 quic_alert callback\n");
+    return NULL;
+}
+
 #undef SUPER
 
 EXPORT void my3_SSL_CTX_set_default_passwd_cb(x64emu_t* emu, void* ctx, void* cb)
@@ -827,6 +966,42 @@ EXPORT void my3_SSL_CTX_sess_set_remove_cb(x64emu_t* emu, void* ctx, void* f)
 EXPORT void my3_SSL_set_cert_cb(x64emu_t* emu, void* s, void* f, void* arg)
 {
     my->SSL_set_cert_cb(s, find_cert_cb_Fct(f), arg);
+}
+
+typedef struct my_OSSL_DISPATCH_s {
+    int     function_id;
+    void*   function;
+} my_OSSL_DISPATCH_t;
+
+EXPORT int my3_SSL_set_quic_tls_cbs(x64emu_t* emu, void* s, my_OSSL_DISPATCH_t* qtdis, void* arg)
+{
+    (void)emu;
+    if(!qtdis)
+        return my->SSL_set_quic_tls_cbs(s, NULL, arg);
+    int n = 0;
+    while(qtdis[n].function_id) ++n;
+    my_OSSL_DISPATCH_t native[n+1];
+    int j = 0;
+    for(int i=0; i<n; ++i) {
+        void* f = NULL;
+        switch(qtdis[i].function_id) {
+            case 2001: f = find_quic_crypto_send_Fct(qtdis[i].function); break;
+            case 2002: f = find_quic_crypto_recv_rcd_Fct(qtdis[i].function); break;
+            case 2003: f = find_quic_crypto_release_rcd_Fct(qtdis[i].function); break;
+            case 2004: f = find_quic_yield_secret_Fct(qtdis[i].function); break;
+            case 2005: f = find_quic_got_transport_params_Fct(qtdis[i].function); break;
+            case 2006: f = find_quic_alert_Fct(qtdis[i].function); break;
+            default:
+                printf_log(LOG_INFO, "Warning, unsupported function_id %d in SSL_set_quic_tls_cbs, ignored\n", qtdis[i].function_id);
+                continue;
+        }
+        native[j].function_id = qtdis[i].function_id;
+        native[j].function = f;
+        ++j;
+    }
+    native[j].function_id = 0;
+    native[j].function = NULL;
+    return my->SSL_set_quic_tls_cbs(s, native, arg);
 }
 
 #define ALTMY my3_
