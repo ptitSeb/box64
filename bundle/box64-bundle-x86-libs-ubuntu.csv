@@ -60,6 +60,8 @@ https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/libunistring/
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/libunistring/libunistring2_1.0-1_i386.deb,05fb36f8d96e25451d977519be697c435092964d39a808a778adced9a3316044
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/libunwind/libunwind8_1.6.2-3build1.1_amd64.deb,825cb8724bb6b3389587e30c03ab3381f56a2422cafe3b1945f37e055c65e942
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/libunwind/libunwind8_1.6.2-3build1.1_i386.deb,fabd72e55ef3d455ebcd2cba045044f8769e28aef73da22c31a52d6fa38f1551
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/liburcu/liburcu6_0.11.1-2_amd64.deb,8b401f4bb1dfb85f24bdcc791cd7fb6ebe3189cff01e153c13f8b5601a0da877
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libu/liburcu/liburcu6_0.11.1-2_i386.deb,2b77da6fbdece225d56e973e34468e01077d4c0c773984b5bae605fd977509ef
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1.1_amd64.deb,dfcf25061e07aad7efd3f4f880ba5ad4d4d09ebe7fc8cc77ab6b8a161d6d4727
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1.1_i386.deb,9fad638b06c300c4d3645864446116635e74a15042e87693f15802b914a1b45c
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/ncurses/libncurses6_6.4+20240113-1ubuntu2.2_amd64.deb,59e8527dfd14473393960bfb7c69566f1ad9d576423421dcb8b8dcdbb3e7fca1
@@ -76,6 +78,8 @@ https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/nettle/libnettle
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/nettle/libnettle6_3.4.1-0ubuntu0.18.04.1_i386.deb,b67c2447b978bca3df2fe0e15a3dd1f48925a19be61a553c4c96efb73fdbf85b
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/nettle/libnettle8t64_3.9.1-2.2build1.1_amd64.deb,6d97fbc1972633083f08f51ccab433606c97bbceb897c631c66495117ca3406f
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/nettle/libnettle8t64_3.9.1-2.2build1.1_i386.deb,6f5a7b0f274097788aabc6e298583872c5eb482e967cc56281d75d4305b23086
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/numactl/libnuma1_2.0.18-1ubuntu0.24.04.1_amd64.deb,f333b8edf6f0b705c19f2a67008194df66f7aab0fa2350dc98510569a033ff29
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/n/numactl/libnuma1_2.0.18-1ubuntu0.24.04.1_i386.deb,353905f08e39bd464dd11602123191127f5e9a37245a53bbdaa973d1c2c20d8a
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb,7cf39d70a639017d1dd7c8d36daa2258063608688e449fddf40ffdd46f992a78
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_i386.deb,02395e71c95b9e8b913c2e4b40c1b88d2ca0a7a8b195702d602ccd0ea8a2a2c5
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/o/openssl1.0/libssl1.0.0_1.0.2n-1ubuntu5.13_amd64.deb,ed14555671475a2db481049b4b66ecd376f79a7ca6d4d78a1702feb037aa5422
@@ -98,6 +102,7 @@ https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/p/policykit-1/libp
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/p/policykit-1/libpolkit-gobject-1-0_124-2ubuntu1.24.04.4_i386.deb,416406a7c54970b148d76ce922f179b6c65f1c3a406fa8f5a0247e421564b308
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.11_amd64.deb,5e7d8882716a8751fb19475b6a30e30d39f403e4da21799a6ab3d4ab360b174b
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.11_i386.deb,8b1a8aa08b104aeeba89c54c4cde03d26b6e9f6c7c7347cfd212baf189437029
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/u/ust/liblttng-ust0_2.11.0-1_amd64.deb,1744c0abe5cbf09463212eef5ea0292c00f6fb50b2bc3e8715817054d76e322a
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/u/util-linux/libblkid1_2.39.3-9ubuntu6.6_amd64.deb,3bcf169cd65e2539059b2287924090fc629f9bf90f595fc25465a7efe950ee82
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/u/util-linux/libblkid1_2.39.3-9ubuntu6.6_i386.deb,769cd81ab151baacb9d16a41a3d3738a5a2cda60a6f0cf6d8af0eeccb1ae0353
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_amd64.deb,376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9
@@ -117,3 +122,4 @@ https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/universe/libs/libsdl3/l
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/universe/m/mbedtls/libmbedcrypto7t64_2.28.8-1_amd64.deb,1f0b795a2274f68edddaf2567d738fcee43383c2c4ba802d54ba3b710bbb3228
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/universe/m/mbedtls/libmbedtls14t64_2.28.8-1_amd64.deb,64a732580a3b58ddc574a819505cf0e2de150da3d2fbf37b7e60e305de7b50bd
 https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/universe/m/mbedtls/libmbedx509-1t64_2.28.8-1_amd64.deb,12362c7ac8693dadbb9e0aa1e0a5a5eaba1d5d47034c1624725e82c2a486813e
+https://snapshot.ubuntu.com/ubuntu/20261125T000000Z/pool/universe/u/ust/liblttng-ust0_2.10.1-1_i386.deb,ab603efd51a3012f7577c7c38dbd98dde0c109309b2e9ae9ac863933c78a1e00
