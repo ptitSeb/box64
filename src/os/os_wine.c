@@ -262,6 +262,8 @@ void* mmap(void* addr, size_t length, int prot, int flags, int fd, off_t offset)
 #ifdef BOX64EC
     Box64EC_InternalMapLeave();
 #endif
+    if (ntstatus != STATUS_SUCCESS)
+        return MAP_FAILED;
     return ret;
 }
 
@@ -329,11 +331,13 @@ void UnregisterDynarecUnwind(void* table)
 
 int munmap(void* addr, size_t length)
 {
+    (void)length;
+    SIZE_T zero_size = 0;
     int ret = 0;
 #ifdef BOX64EC
     Box64EC_InternalMapEnter();
 #endif
-    if (NtFreeVirtualMemory(NtCurrentProcess(), &addr, &length, MEM_RELEASE))
+    if (NtFreeVirtualMemory(NtCurrentProcess(), &addr, &zero_size, MEM_RELEASE))
         ret = -1;
 #ifdef BOX64EC
     Box64EC_InternalMapLeave();
