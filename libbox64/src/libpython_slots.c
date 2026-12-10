@@ -228,8 +228,9 @@ static void py_visit_bridge(void* visit)
         addAlternate((void*)v, (void*)br);
 }
 
-#define PY_TPFLAGS_HEAPTYPE      (1UL << 9)
-#define PY_TPFLAGS_TYPE_SUBCLASS (1UL << 31)
+#define PY_TPFLAGS_HEAPTYPE        (1UL << 9)
+#define PY_TPFLAGS_HAVE_VECTORCALL (1UL << 11)
+#define PY_TPFLAGS_TYPE_SUBCLASS   (1UL << 31)
 
 // A metaclass __init__ can install slots after type creation (torch's _TensorMeta sets tp_dealloc).
 // Re-check the class when its tp_init stub returns; only guest slots are walked.
@@ -489,6 +490,7 @@ static wrapper_t py_wrapper_for(pysig_t sig)
         case SIG_PFpl: return pFpl;
         case SIG_IFplp: return iFplp;
         case SIG_PFppi: return pFppi;
+        case SIG_PFppLp: return pFppLp;
         case SIG_IFppv: return iFpp;
         default: return NULL;
     }
@@ -899,6 +901,56 @@ static void* py_native_symbol(const char* name)
     if (!p)
         p = GetNativeSymbolUnversioned(NULL, name);
     return p;
+}
+
+static py_object_t* (*py_vectorcall_call)(py_object_t*, py_object_t*, py_object_t*);
+
+static py_object_t* py_call_guest_vectorcall(py_object_t* self, py_object_t* args, py_object_t* kwargs)
+{
+    py_type_object_t* t = (py_type_object_t*)self->ob_type;
+    void** slot = (void**)((char*)self + t->tp_vectorcall_offset);
+    uintptr_t guest = (uintptr_t)*slot;
+    if (FindElfAddress(my_context, guest)) {
+        void* stub = py_tramp(SIG_PFppLp, guest);
+        if (!stub) {
+            py_object_t* (*no_memory)(void) = py_native_symbol("PyErr_NoMemory");
+            return no_memory();
+        }
+        *slot = stub;
+    }
+    return py_vectorcall_call(self, args, kwargs);
+}
+
+void py_type_prepare_vectorcall(void* type)
+{
+    py_type_object_t* t = (py_type_object_t*)type;
+    if (!t || !(t->tp_flags & PY_TPFLAGS_HAVE_VECTORCALL) || !t->tp_name)
+        return;
+    elfheader_t* owner = FindElfAddress(my_context, (uintptr_t)t);
+    if (!owner)
+        return;
+    const char* name = ElfName(owner);
+    const char* slash = strrchr(name, '/');
+    if (strcmp(slash ? slash + 1 : name, "libtorch_python.so"))
+        return;
+    if (strcmp(t->tp_name, "torch._C._PyObjectDispatchFunc") &&
+        strcmp(t->tp_name, "torch._C._PyObjectRedispatchFunc"))
+        return;
+    if (t->tp_vectorcall_offset < (intptr_t)sizeof(py_object_t) ||
+        t->tp_vectorcall_offset > t->tp_basicsize - (intptr_t)sizeof(void*))
+        return;
+
+    if (!py_vectorcall_call)
+        py_vectorcall_call = py_native_symbol("PyVectorcall_Call");
+    if (!py_vectorcall_call)
+        return;
+    if (t->tp_call != py_vectorcall_call) {
+        const char* bridge = getBridgeName(t->tp_call);
+        if (!bridge || strcmp(bridge, "PyVectorcall_Call"))
+            return;
+    }
+    t->tp_flags &= ~PY_TPFLAGS_HAVE_VECTORCALL;
+    t->tp_call = py_call_guest_vectorcall;
 }
 
 static void patch_dict_wrappers(py_type_object_t* t)

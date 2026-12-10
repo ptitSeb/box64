@@ -392,6 +392,7 @@ void DFpp(x64emu_t *emu, uintptr_t fnc);
 void lFEi(x64emu_t *emu, uintptr_t fnc);
 void lFEf(x64emu_t *emu, uintptr_t fnc);
 void lFEd(x64emu_t *emu, uintptr_t fnc);
+void lFEp(x64emu_t *emu, uintptr_t fnc);
 void lFii(x64emu_t *emu, uintptr_t fnc);
 void lFiL(x64emu_t *emu, uintptr_t fnc);
 void lFip(x64emu_t *emu, uintptr_t fnc);

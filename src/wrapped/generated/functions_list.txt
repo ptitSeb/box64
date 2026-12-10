@@ -354,6 +354,7 @@
 #() lFEi
 #() lFEf
 #() lFEd
+#() lFEp
 #() lFii
 #() lFiL
 #() lFip
@@ -6677,6 +6678,8 @@ wrappedlibpython:
   - PyType_Ready
 - dFp:
   - PyComplex_AsCComplex
+- lFp:
+  - PyUnstable_Eval_RequestCodeExtraIndex
 - pFp:
   - PyBytes_FromFormat
   - PyObject_CallFunctionObjArgs

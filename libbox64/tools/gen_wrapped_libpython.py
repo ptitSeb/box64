@@ -228,6 +228,7 @@ OVERRIDES = {
     "PyModule_AddType": "iFEpp",
     "PyModule_AddFunctions": "iFEpp",
     "PyCapsule_New": "pFEppp",
+    "PyUnstable_Eval_RequestCodeExtraIndex": "lFEp",
     "PyModule_Create2": "pFEpi",
     "PyType_FromSpec": "pFEp",
     "PyType_FromSpecWithBases": "pFEpp",
@@ -481,6 +482,7 @@ void py_patch_methods(void* methods);
 void* py_guest_callback(void* fnc, int int_return);
 void py_type_make_writable(void* type);
 void py_type_fix_offsets(void* type);
+void py_type_prepare_vectorcall(void* type);
 void py_patch_module_def(void* def);
 void py_bridge_capsule(const char* name, void* api);
 
@@ -505,6 +507,7 @@ EXPORT int my_PyType_Ready(x64emu_t* emu, void* type)
     py_type_make_writable(type);
     // Rebase tp_base and friends before PyType_Ready walks them.
     py_type_fix_offsets(type);
+    py_type_prepare_vectorcall(type);
     // Ready first; patching before would hide the guest pointers from PyType_Ready.
     int ret = real(type);
     py_patch_type(type);
@@ -532,6 +535,14 @@ EXPORT void* my_PyCapsule_New(x64emu_t* emu, void* pointer, const char* name, vo
     if(destructor)
         destructor = py_guest_callback(destructor, 0);
     return real(pointer, name, destructor);
+}
+
+EXPORT long my_PyUnstable_Eval_RequestCodeExtraIndex(x64emu_t* emu, void* free_extra)
+{
+    (void)emu;
+    static long (*real)(void*) = NULL;
+    if(!real) real = (long (*)(void*))libpy_real("PyUnstable_Eval_RequestCodeExtraIndex");
+    return real(py_guest_callback(free_extra, 0));
 }
 
 EXPORT int my_PyModule_AddFunctions(x64emu_t* emu, void* module, void* methods)

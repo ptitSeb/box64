@@ -15,6 +15,7 @@
 typedef void (*vFp_t)(void*);
 typedef int32_t (*iFp_t)(void*);
 typedef double (*dFp_t)(void*);
+typedef intptr_t (*lFp_t)(void*);
 typedef void* (*pFp_t)(void*);
 typedef int32_t (*iFpp_t)(void*, void*);
 typedef void* (*pFdd_t)(double, double);
@@ -38,6 +39,7 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PySys_WriteStdout, vFp_t) \
 	GO(PyType_Ready, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
+	GO(PyUnstable_Eval_RequestCodeExtraIndex, lFp_t) \
 	GO(PyBytes_FromFormat, pFp_t) \
 	GO(PyObject_CallFunctionObjArgs, pFp_t) \
 	GO(PyType_FromSpec, pFp_t) \
