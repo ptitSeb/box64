@@ -2120,18 +2120,41 @@ static FT_MemoryRec_t* find_FT_MemoryRec_Struct(FT_MemoryRec_t* s)
 
 #undef SUPER
 
-static uintptr_t my_iofunc = 0;
+typedef struct my_FT_Stream_s {
+    FT_StreamRec_t      native;
+    FT_StreamRec_32_t*  guest;
+    uintptr_t           read;
+    uintptr_t           close;
+    void*               native_close;
+} my_FT_Stream_t;
+
+static void sync_FT_Stream_to_32(my_FT_Stream_t* st)
+{
+    convert_FT_StreamRec_to_32(st->guest, &st->native);
+    st->guest->read = to_ptrv((void*)st->read);
+    st->guest->close = to_ptrv((void*)st->close);
+}
+
+static void sync_FT_Stream_to_64(my_FT_Stream_t* st)
+{
+    void* read = st->native.read;
+    void* close = st->native.close;
+    convert_FT_StreamRec_to_64(&st->native, st->guest);
+    st->native.read = read;
+    st->native.close = close;
+}
+
 static unsigned long my_FT_Stream_IoFunc(FT_StreamRec_t* stream, unsigned long offset, unsigned char* buffer, unsigned long count )
 {
-    static FT_StreamRec_32_t stream_s;
-    convert_FT_StreamRec_to_32(&stream_s, stream);
+    my_FT_Stream_t* st = (my_FT_Stream_t*)stream;
     unsigned char* buffer_s = buffer;
-    if((uintptr_t)buffer_s>=0x100000000LL) {
+    if(count && (uintptr_t)buffer_s>=0x100000000LL) {
         buffer_s = malloc(count);
         memcpy(buffer_s, buffer, count);
     }
-    unsigned long ret = (unsigned long)RunFunctionFmt(my_iofunc, "pLpL", &stream_s, offset, buffer_s, count);
-    convert_FT_StreamRec_to_64(stream, &stream_s);
+    sync_FT_Stream_to_32(st);
+    unsigned long ret = (unsigned long)RunFunctionFmt(st->read, "pLpL", st->guest, offset, buffer_s, count);
+    sync_FT_Stream_to_64(st);
     if(buffer_s!=buffer) {
         memcpy(buffer, buffer_s, count);
         free(buffer_s);
@@ -2139,13 +2162,16 @@ static unsigned long my_FT_Stream_IoFunc(FT_StreamRec_t* stream, unsigned long o
     return ret;
 }
 
-static uintptr_t my_closefunc = 0;
 static void my_FT_Stream_CloseFunc(FT_StreamRec_t* stream)
 {
-    static FT_StreamRec_32_t stream_s;
-    convert_FT_StreamRec_to_32(&stream_s, stream);
-    RunFunctionFmt(my_closefunc, "p", &stream_s);
-    convert_FT_StreamRec_to_64(stream, &stream_s);
+    my_FT_Stream_t* st = (my_FT_Stream_t*)stream;
+    if(st->native_close)
+        ((void(*)(FT_StreamRec_t*))st->native_close)(stream);
+    else if(st->close) {
+        sync_FT_Stream_to_32(st);
+        RunFunctionFmt(st->close, "p", st->guest);
+    }
+    actual_free(st);
 }
 
 KHASH_MAP_INIT_INT(live_face, uintptr_t);
@@ -2179,20 +2205,11 @@ EXPORT int my32_FT_Open_Face(x64emu_t* emu, void* library, FT_Open_Args_32_t* ar
     (void)emu;
     void* aface_l = NULL;
     FT_Open_Args_t args_l = {0};
-    // keep streams alive and in low memory, as they are living until FT_Face_Done is done. A better way would be to dynamicaly allocate it
-    // and free when done, but needs to detect when stream is actualy allocated on box side...
-    static FT_StreamRec_t streams[16] = {0};
-    static int streams_idx = 0;
-    FT_StreamRec_t *stream = &streams[streams_idx];
-    streams_idx = (streams_idx+1)&15;
     FT_Parameter_t params[50];
     args_l.flags = args->flags;
     args_l.memory_base = from_ptrv(args->memory_base);
     args_l.memory_size = from_long(args->memory_size);
     args_l.pathname = from_ptrv(args->pathname);
-    args_l.stream = args->stream?stream:NULL;
-    if(args->stream)
-        convert_FT_StreamRec_to_64(stream, from_ptrv(args->stream));
     args_l.driver = from_ptrv(args->driver);
     args_l.num_params = args->num_params;
     args_l.params = args->params?params:NULL;
@@ -2200,26 +2217,24 @@ EXPORT int my32_FT_Open_Face(x64emu_t* emu, void* library, FT_Open_Args_32_t* ar
         params[i].tag = from_ulong(((FT_Parameter_32_t*)from_ptrv(args->params))[i].tag);
         params[i].data = from_ptrv(((FT_Parameter_32_t*)from_ptrv(args->params))[i].data);
     }
-    int wrapstream = (args->flags&0x02)?1:0;
-    if(wrapstream) {
-        my_iofunc = (uintptr_t)args_l.stream->read;
-        if(my_iofunc) {
-            args_l.stream->read = GetNativeFnc(my_iofunc);
-            if(!args_l.stream->read)
-                args_l.stream->read = my_FT_Stream_IoFunc;
+    if((args->flags&0x02) && args->stream) {   // FT_OPEN_STREAM
+        // in low memory, as the face (seen by the guest) points to it
+        my_FT_Stream_t* st = actual_calloc(1, sizeof(my_FT_Stream_t));
+        st->guest = from_ptrv(args->stream);
+        convert_FT_StreamRec_to_64(&st->native, st->guest);
+        st->read = (uintptr_t)st->native.read;
+        st->close = (uintptr_t)st->native.close;
+        if(st->read) {
+            st->native.read = GetNativeFnc(st->read);
+            if(!st->native.read)
+                st->native.read = my_FT_Stream_IoFunc;
         }
-        my_closefunc = (uintptr_t)args_l.stream->close;
-        if(my_closefunc) {
-            args_l.stream->close = GetNativeFnc(my_closefunc);
-            if(!args_l.stream->close)
-                args_l.stream->close = my_FT_Stream_CloseFunc;
-        }
+        if(st->close)
+            st->native_close = GetNativeFnc(st->close);
+        st->native.close = my_FT_Stream_CloseFunc;
+        args_l.stream = &st->native;
     }
     int ret = my->FT_Open_Face(library, &args_l, face_index, &aface_l);
-    /*if(wrapstream) {
-        args->stream->read = (void*)my_iofunc;
-        args->stream->close = (void*)my_closefunc;
-    }*/
     *aface = to_ptrv(aface_l);
     if(!ret) add_live_face(aface_l, library);
     inplace_FT_FaceRec_shrink(aface_l);
