@@ -2340,6 +2340,7 @@ wrappedfreetype:
 - iFp:
   - FT_Activate_Size
   - FT_Done_Face
+  - FT_Done_FreeType
   - FT_Done_Size
   - FT_GlyphSlot_Own_Bitmap
   - FT_Has_PS_Glyph_Names

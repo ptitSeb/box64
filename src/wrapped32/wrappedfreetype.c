@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dlfcn.h>
+#include <pthread.h>
 
 #include "wrappedlibs.h"
 
@@ -2144,6 +2145,32 @@ static void my_FT_Stream_CloseFunc(FT_StreamRec_t* stream)
     convert_FT_StreamRec_to_64(stream, &stream_s);
 }
 
+KHASH_MAP_INIT_INT(live_face, uintptr_t);
+static kh_live_face_t* live_faces = NULL;
+static pthread_mutex_t live_faces_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+static void add_live_face(void* face, void* library)
+{
+    if(!face) return;
+    pthread_mutex_lock(&live_faces_mutex);
+    if(!live_faces) live_faces = kh_init(live_face);
+    int r;
+    khint_t k = kh_put(live_face, live_faces, to_ptrv(face), &r);
+    kh_value(live_faces, k) = (uintptr_t)library;
+    pthread_mutex_unlock(&live_faces_mutex);
+}
+
+static void del_live_face(void* face)
+{
+    pthread_mutex_lock(&live_faces_mutex);
+    if(live_faces) {
+        khint_t k = kh_get(live_face, live_faces, to_ptrv(face));
+        if(k!=kh_end(live_faces))
+            kh_del(live_face, live_faces, k);
+    }
+    pthread_mutex_unlock(&live_faces_mutex);
+}
+
 EXPORT int my32_FT_Open_Face(x64emu_t* emu, void* library, FT_Open_Args_32_t* args, long face_index, ptr_t* aface)
 {
     (void)emu;
@@ -2191,6 +2218,7 @@ EXPORT int my32_FT_Open_Face(x64emu_t* emu, void* library, FT_Open_Args_32_t* ar
         args->stream->close = (void*)my_closefunc;
     }*/
     *aface = to_ptrv(aface_l);
+    if(!ret) add_live_face(aface_l, library);
     inplace_FT_FaceRec_shrink(aface_l);
     return ret;
 }
@@ -2222,6 +2250,7 @@ EXPORT int my32_FT_New_Face(x64emu_t* emu, void* lib, void* name, long index, pt
     int ret = my->FT_New_Face(lib, name, index, &res);
     if(ret) return ret;
     *face = to_ptrv(res);
+    add_live_face(res, lib);
     inplace_FT_FaceRec_shrink(res);
     return ret;
 }
@@ -2232,6 +2261,7 @@ EXPORT int my32_FT_New_Memory_Face(x64emu_t* emu, void* lib, void* base, long si
     int ret = my->FT_New_Memory_Face(lib, base, size, index, &res);
     if(ret) return ret;
     *face = to_ptrv(res);
+    add_live_face(res, lib);
     inplace_FT_FaceRec_shrink(res);
     return ret;
 }
@@ -2408,8 +2438,31 @@ EXPORT int my32_FT_Done_Face(x64emu_t* emu, void* face)
         --kh_value(face_ref, k);
         if(!kh_value(face_ref, k))
             kh_del(face_ref, face_ref, k);
-    }
+    } else
+        del_live_face(face);
     return ret;
+}
+
+EXPORT int my32_FT_Done_FreeType(x64emu_t* emu, void* library)
+{
+    pthread_mutex_lock(&live_faces_mutex);
+    if(live_faces) {
+        ptr_t face;
+        uintptr_t lib;
+        kh_foreach(live_faces, face, lib,
+            if(lib==(uintptr_t)library) {
+                inplace_FT_FaceRec_enlarge(from_ptrv(face));
+                kh_del(live_face, live_faces, __i);
+                if(face_ref) {
+                    khint_t k = kh_get(face_ref, face_ref, face);
+                    if(k!=kh_end(face_ref))
+                        kh_del(face_ref, face_ref, k);
+                }
+            }
+        );
+    }
+    pthread_mutex_unlock(&live_faces_mutex);
+    return my->FT_Done_FreeType(library);
 }
 
 EXPORT void my32_FT_Set_Transform(x64emu_t* emu, void* face, FT_Matrix_32_t* matrix, FT_Vector_32_t* delta)
