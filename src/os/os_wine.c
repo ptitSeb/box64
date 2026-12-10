@@ -390,23 +390,30 @@ void free(void* ptr)
 
 void PrintfFtrace(int prefix, const char* fmt, ...)
 {
-    static char buf[1024] = { 0 };
+    char buf[1024];
+    size_t off = 0;
 
-    char* p = buf;
-    p[0] = '\0';
-    if (prefix) strcpy(p, prefix > 1 ? "[\033[31mBOX64\033[0m] " : "[BOX64] ");
+    if (prefix) {
+        const char* pfx = prefix > 1 ? "[\033[31mBOX64\033[0m] " : "[BOX64] ";
+        off = strlen(pfx);
+        memcpy(buf, pfx, off);
+    }
     va_list args;
     va_start(args, fmt);
-    vsprintf(p + strlen(p), fmt, args);
+    int n = _vsnprintf(buf + off, sizeof(buf) - 1 - off, fmt, args);
     va_end(args);
-    __wine_dbg_output(p);
+    if (n < 0 || (size_t)n >= sizeof(buf) - 1 - off)
+        buf[sizeof(buf) - 1] = '\0';
+    else
+        buf[off + (size_t)n] = '\0';
+    __wine_dbg_output(buf);
 }
 
 void* GetEnv(const char* name)
 {
     static char buf[1024] = { 0 };
-    int len = GetEnvironmentVariableA(name, buf, sizeof(buf));
-    return len ? buf : NULL;
+    DWORD len = GetEnvironmentVariableA(name, buf, sizeof(buf));
+    return (len > 0 && len < sizeof(buf)) ? buf : NULL;
 }
 
 int FileExist(const char* filename, int flags)
