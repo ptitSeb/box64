@@ -8,6 +8,7 @@
 #include "box64ec_private.h"
 #include "box64ec_syscalls.h"
 #include "emu/x64emu_private.h"
+#include "emu/x87emu_private.h"
 #include "wine/compiler.h"
 #ifdef DYNAREC
 #include "custommem.h"
@@ -190,6 +191,90 @@ static void handle_misaligned_lrcpc(ARM64_NT_CONTEXT* arm_context, dynablock_t* 
     if (handled)
         Box64EC_ContinueNative(arm_context, FALSE);
 }
+
+/* Recover guest state when a C helper (e.g. native_fld) called via call_c/call_d from
+ * an active JIT block faults on guest memory: volatile guest GPRs, flags, and dirty
+ * XMM/YMM registers were spilled to emu before BLR, while callee-saved guest GPRs
+ * (R12..R15) and the call site's x64 RIP are recovered by unwinding back to the JIT block. */
+static void recover_jit_helper_fault(ARM64_NT_CONTEXT* arm_context, x64emu_t* emu)
+{
+    ARM64EC_NT_CONTEXT ec_unwind;
+    dynablock_t* caller_db = NULL;
+    uintptr_t call_pc = 0;
+
+    if (!emu->jit_frame || !Box64EC_IsEmulatorStackAddress(emu->jit_frame) ||
+        arm_context->Sp > emu->jit_frame)
+        return;
+
+    memset(&ec_unwind, 0, sizeof(ec_unwind));
+    ec_unwind.ContextFlags = CONTEXT_FULL;
+    ec_unwind.X8  = arm_context->X8;
+    ec_unwind.X0  = arm_context->X0;
+    ec_unwind.X1  = arm_context->X1;
+    ec_unwind.X27 = arm_context->X27;
+    ec_unwind.Sp  = arm_context->Sp;
+    ec_unwind.Fp  = arm_context->Fp;
+    ec_unwind.X25 = arm_context->X25;
+    ec_unwind.X26 = arm_context->X26;
+    ec_unwind.X2  = arm_context->X2;
+    ec_unwind.X3  = arm_context->X3;
+    ec_unwind.X4  = arm_context->X4;
+    ec_unwind.X5  = arm_context->X5;
+    ec_unwind.X19 = arm_context->X19;
+    ec_unwind.X20 = arm_context->X20;
+    ec_unwind.X21 = arm_context->X21;
+    ec_unwind.X22 = arm_context->X22;
+    ec_unwind.Pc  = arm_context->Pc;
+    ec_unwind.Lr  = arm_context->Lr;
+    memcpy(ec_unwind.V, arm_context->V, sizeof(ec_unwind.V));
+
+    for (int depth = 0; depth < 8 && ec_unwind.Sp < emu->jit_frame; ++depth) {
+        DWORD64 image_base = 0, establisher = 0;
+        PVOID handler_data = NULL;
+        PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(ec_unwind.Pc, &image_base, NULL);
+        if (!fn)
+            break;
+        RtlVirtualUnwind(0, image_base, ec_unwind.Pc, fn,
+                         (PCONTEXT)&ec_unwind, &handler_data, &establisher, NULL);
+        if (ec_unwind.Pc <= 4)
+            break;
+        caller_db = find_jit_block(ec_unwind.Pc - 4);
+        if (caller_db) {
+            call_pc = ec_unwind.Pc - 4;
+            break;
+        }
+    }
+    if (!caller_db)
+        return;
+
+    uintptr_t x64pc = getX64Address(caller_db, call_pc);
+    R_R12 = ec_unwind.X22;
+    R_R13 = ec_unwind.X25;
+    R_R14 = ec_unwind.X26;
+    R_R15 = ec_unwind.X19;
+    if (arm_context->X28 >= emu->callret_stack && arm_context->X28 <= emu->callret_stack + emu->callret_size)
+        emu->callret_sp = arm_context->X28;
+    R_RIP = x64pc ? x64pc : ec_unwind.X27;
+    emu->df = d_none;
+    /* Undo pre-call empty x87 push if FLD m80fp (0xDB /5) or FBLD (0xDF /4) faulted before loading. */
+    if (x64pc) {
+        const uint8_t* insn = (const uint8_t*)x64pc;
+        unsigned k = 0;
+        while (k < 14 && (insn[k] == 0x26 || insn[k] == 0x2e || insn[k] == 0x36 || insn[k] == 0x3e ||
+                          insn[k] == 0x64 || insn[k] == 0x65 || insn[k] == 0x66 || insn[k] == 0x67 ||
+                          (insn[k] >= 0x40 && insn[k] <= 0x4f)))
+            ++k;
+        uint8_t op = insn[k], modrm = insn[k + 1];
+        if ((modrm & 0xc0) != 0xc0 &&
+            ((op == 0xdb && ((modrm >> 3) & 7) == 5) ||
+             (op == 0xdf && ((modrm >> 3) & 7) == 4)) &&
+            emu->fpu_stack > 0) {
+            --emu->fpu_stack;
+            emu->top = (emu->top + 1) & 7;
+            emu->fpu_tags = (uint16_t)(((uint32_t)emu->fpu_tags | ((uint32_t)TAGS_EMPTY << 16)) >> 2);
+        }
+    }
+}
 #endif
 
 /* Dispatch a host fault in Run with the guest state, on the guest stack. */
@@ -316,6 +401,8 @@ void WINAPI ResetToConsistentState(EXCEPTION_RECORD* record, CONTEXT* context,
                 record->NumberParameters = 0;
             }
         }
+    } else if (area->InSimulation) {
+        recover_jit_helper_fault(arm_context, emu);
     }
 #endif
     if (area->InSimulation &&
