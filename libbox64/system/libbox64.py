@@ -151,24 +151,27 @@ def is_init():
 
 
 def add_library_path(path):
-    rt = init()
+    rt = _runtime or init()
     if rt.lib.libbox64_add_library_path(os.fsencode(path)) != 0:
         raise Box64Error(rt.error())
 
 
 class GuestFunction:
-    __slots__ = ("address", "name")
+    __slots__ = ("address", "name", "_library")
 
-    def __init__(self, address, name=None):
+    def __init__(self, address, name=None, *, library=None):
         self.address = address
         self.name = name
+        self._library = library
 
     def __repr__(self):
         return "<GuestFunction %s @0x%x>" % (self.name or "?", self.address)
 
     def call(self, signature, *args):
-        """Call with a signature like "ipp" for ``int f(int, void*)``."""
-        rt = init()
+        """Call with a signature like "iip" for ``int f(int, void*)``."""
+        if self._library is not None and self._library.handle is None:
+            raise Box64Error("library is closed: %r" % (self._library.path,))
+        rt = _runtime or init()
         if len(args) != len(signature) - 1:
             raise TypeError(
                 "%s: signature %r expects %d arguments, got %d"
@@ -221,7 +224,7 @@ class GuestLibrary:
     __slots__ = ("path", "handle")
 
     def __init__(self, path, flags=RTLD_NOW | RTLD_GLOBAL):
-        rt = init()
+        rt = _runtime or init()
         handle = rt.lib.libbox64_dlopen(os.fsencode(path), flags)
         if not handle:
             raise Box64Error("cannot load %r: %s" % (path, rt.error()))
@@ -229,19 +232,21 @@ class GuestLibrary:
         self.handle = handle
 
     def symbol(self, name):
-        rt = init()
+        if self.handle is None:
+            raise Box64Error("library is closed: %r" % (self.path,))
+        rt = _runtime or init()
         addr = rt.lib.libbox64_dlsym(self.handle, name.encode("ascii"))
         if not addr:
             raise Box64Error("cannot find %r in %r: %s"
                              % (name, self.path, rt.error()))
-        return GuestFunction(addr, name)
+        return GuestFunction(addr, name, library=self)
 
     def __getitem__(self, name):
         return self.symbol(name)
 
     def close(self):
         if self.handle:
-            rt = init()
+            rt = _runtime or init()
             if rt.lib.libbox64_dlclose(self.handle) != 0:
                 raise Box64Error(rt.error())
             self.handle = None
@@ -263,7 +268,7 @@ def load_library(path, flags=RTLD_NOW | RTLD_GLOBAL):
 
 def _pointer_value(value):
     if value is None:
-        return None
+        return 0
     if isinstance(value, ctypes.c_void_p):
         return value.value or 0
     if isinstance(value, ctypes.c_char_p):

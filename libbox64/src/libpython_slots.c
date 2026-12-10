@@ -202,12 +202,14 @@ typedef struct py_module_def_s {
 
 typedef enum {
     SIG_VFp = 0, // destructor / freefunc:      void    f(PyObject*)
+    SIG_VFpp,    // releasebufferproc:         void    f(PyObject*, Py_buffer*)
     SIG_PFp,     // unaryfunc:                  PyObject* f(PyObject*)
     SIG_PFpp,    // binaryfunc / objobjargproc: PyObject* f(PyObject*, PyObject*)
     SIG_PFppp,   // ternaryfunc:                PyObject* f(PyObject*, PyObject*, PyObject*)
     SIG_IFp,     // inquiry:                    int     f(PyObject*)
     SIG_IFpp,    // objobjproc:                 int     f(PyObject*, PyObject*)
     SIG_IFppp,   // objobjargproc-ish:          int     f(PyObject*, PyObject*, PyObject*)
+    SIG_IFppi,   // getbufferproc:             int     f(PyObject*, Py_buffer*, int)
     SIG_LFp,     // lenfunc:                    Py_ssize_t f(PyObject*)
     SIG_PFpl,    // ssizeobjargproc:            PyObject* f(PyObject*, Py_ssize_t)
     SIG_IFplp,   // ssizeobjargproc (set):      int     f(PyObject*, Py_ssize_t, PyObject*)
@@ -228,8 +230,9 @@ static void py_visit_bridge(void* visit)
         addAlternate((void*)v, (void*)br);
 }
 
-#define PY_TPFLAGS_HEAPTYPE      (1UL << 9)
-#define PY_TPFLAGS_TYPE_SUBCLASS (1UL << 31)
+#define PY_TPFLAGS_HEAPTYPE        (1UL << 9)
+#define PY_TPFLAGS_HAVE_VECTORCALL (1UL << 11)
+#define PY_TPFLAGS_TYPE_SUBCLASS   (1UL << 31)
 
 // A metaclass __init__ can install slots after type creation (torch's _TensorMeta sets tp_dealloc).
 // Re-check the class when its tp_init stub returns; only guest slots are walked.
@@ -262,11 +265,14 @@ static void py_recheck_type(py_object_t* maybe_type)
 
 extern const uintptr_t py_tramp_templates[16];
 
-// The slot's arguments stay in their registers; the guest address is passed to the
-// dispatcher in the next integer argument register (see libpython_tramp.S).
 static void py_dispatch_vp(py_object_t* a, uintptr_t fn)
 {
     RunFunctionFmt(fn, "p", a);
+}
+
+static void py_dispatch_vpp(py_object_t* a, void* b, uintptr_t fn)
+{
+    RunFunctionFmt(fn, "pp", a, b);
 }
 
 static py_object_t* py_dispatch_pp(py_object_t* a, uintptr_t fn)
@@ -300,6 +306,11 @@ static int py_dispatch_ippp(py_object_t* a, py_object_t* b, py_object_t* c, uint
     if (r >= 0)
         py_recheck_type(a);
     return r;
+}
+
+static int py_dispatch_ippi(py_object_t* a, void* b, int flags, uintptr_t fn)
+{
+    return (int)RunFunctionFmt(fn, "ppi", a, b, flags);
 }
 
 static intptr_t py_dispatch_lp(py_object_t* a, uintptr_t fn)
@@ -338,12 +349,14 @@ static const struct {
     void* fn;
 } py_dispatch[SIG_COUNT] = {
     [SIG_VFp] = { 1, py_dispatch_vp },
+    [SIG_VFpp] = { 2, py_dispatch_vpp },
     [SIG_PFp] = { 1, py_dispatch_pp },
     [SIG_PFpp] = { 2, py_dispatch_ppp },
     [SIG_PFppp] = { 3, py_dispatch_pppp },
     [SIG_IFp] = { 1, py_dispatch_ip },
     [SIG_IFpp] = { 2, py_dispatch_ipp },
     [SIG_IFppp] = { 3, py_dispatch_ippp },
+    [SIG_IFppi] = { 3, py_dispatch_ippi },
     [SIG_LFp] = { 1, py_dispatch_lp },
     [SIG_PFpl] = { 2, py_dispatch_ppl },
     [SIG_IFplp] = { 3, py_dispatch_iplp },
@@ -479,16 +492,19 @@ static wrapper_t py_wrapper_for(pysig_t sig)
 {
     switch (sig) {
         case SIG_VFp: return vFp;
+        case SIG_VFpp: return vFpp;
         case SIG_PFp: return pFp;
         case SIG_PFpp: return pFpp;
         case SIG_PFppp: return pFppp;
         case SIG_IFp: return iFp;
         case SIG_IFpp: return iFpp;
         case SIG_IFppp: return iFppp;
+        case SIG_IFppi: return iFppi;
         case SIG_LFp: return lFp;
         case SIG_PFpl: return pFpl;
         case SIG_IFplp: return iFplp;
         case SIG_PFppi: return pFppi;
+        case SIG_PFppLp: return pFppLp;
         case SIG_IFppv: return iFpp;
         default: return NULL;
     }
@@ -621,12 +637,22 @@ static uintptr_t py_base_any(elfheader_t* owner, uintptr_t p)
 // getProtection() reports PROT_EXEC for guest pages too, so it cannot answer this alone.
 static int py_is_host_code(uintptr_t p)
 {
-    if (!p)
+    if (!p || FindElfAddress(my_context, p) || isBridgeAddress(p))
         return 0;
-    if (FindElfAddress(my_context, p))
-        return 0; // a guest library's code, not the host's
-    // memExist() only knows box64's own ranges; the kernel map is authoritative.
+    if (getProtection(p) & PROT_EXEC)
+        return 1;
     return hostPageIsExec(p & ~(uintptr_t)(box64_pagesize - 1));
+}
+
+static void py_make_writable(void* p)
+{
+    if(!p || !box64_pagesize)
+        return;
+    uintptr_t page = (uintptr_t)p & ~(uintptr_t)(box64_pagesize - 1);
+    if(!(getProtection(page) & PROT_WRITE)) {
+        mprotect((void*)page, box64_pagesize, PROT_READ | PROT_WRITE);
+        updateProtection(page, box64_pagesize, PROT_READ | PROT_WRITE);
+    }
 }
 
 static void patch_slot(void** slot, pysig_t sig)
@@ -651,6 +677,7 @@ static void patch_slot(void** slot, pysig_t sig)
                                         : py_resolve_any_elf(p);
         if (fixed) {
             p = fixed;
+            py_make_writable(slot);
             *slot = (void*)p;
         } else {
             return; // native (or a bridge): bridge_slot decides whether to register
@@ -658,8 +685,10 @@ static void patch_slot(void** slot, pysig_t sig)
     }
     (void)owner;
     void* stub = py_tramp(sig, p);
-    if (stub)
+    if (stub) {
+        py_make_writable(slot);
         *slot = stub;
+    }
 }
 
 // Native slots must stay native for the interpreter.
@@ -673,11 +702,7 @@ static void bridge_slot(void** slot, pysig_t sig)
     if (FindElfAddress(my_context, (uintptr_t)*slot))
         return; // guest code, already handled by patch_slot
     // patch_slot already rebased every offset it could, re-resolving here could mistake a native pointer that happens to land in a guest section for an offset.
-    if (!py_is_host_code((uintptr_t)*slot))
-        return;
-    if (isBridgeAddress((uintptr_t)*slot))
-        return; // already a bridge
-    if (hasAlternate(*slot))
+    if (hasAlternate(*slot) || !py_is_host_code((uintptr_t)*slot))
         return;
     wrapper_t w = py_wrapper_for(sig);
     if (!w)
@@ -687,11 +712,15 @@ static void bridge_slot(void** slot, pysig_t sig)
         addAlternate(*slot, (void*)bridge);
 }
 
-// Py_mod_exec (Include/moduleobject.h).
+// Function slots in Include/moduleobject.h.
+#define PY_MOD_CREATE_SLOT_ID 1
 #define PY_MOD_EXEC_SLOT_ID 2
 
 _Static_assert(offsetof(py_module_def_t, m_methods) == 64, "PyModuleDef::m_methods is not at offset 64");
 _Static_assert(offsetof(py_module_def_t, m_slots) == 72, "PyModuleDef::m_slots is not at offset 72");
+_Static_assert(offsetof(py_module_def_t, m_traverse) == 80, "PyModuleDef::m_traverse is not at offset 80");
+_Static_assert(offsetof(py_module_def_t, m_clear) == 88, "PyModuleDef::m_clear is not at offset 88");
+_Static_assert(offsetof(py_module_def_t, m_free) == 96, "PyModuleDef::m_free is not at offset 96");
 
 static void patch_one_method(py_methoddef_t* m)
 {
@@ -719,6 +748,18 @@ static void patch_getset(py_getsetdef_t* getset)
         patch_slot(&getset->get, SIG_PFpp);  // getter(self, void* closure)
         patch_slot(&getset->set, SIG_IFppp); // setter(self, value, void* closure)
     }
+}
+
+void py_patch_type_methods(void* type)
+{
+    py_type_object_t* t = (py_type_object_t*)type;
+    if(!t)
+        return;
+    elfheader_t* saved = default_owner;
+    default_owner = FindElfAddress(my_context, (uintptr_t)t);
+    patch_methods(t->tp_methods);
+    patch_getset(t->tp_getset);
+    default_owner = saved;
 }
 
 typedef struct slot_desc_s {
@@ -829,8 +870,8 @@ static void each_buffer(py_buffer_procs_t* b, slot_op_t op)
 {
     if (!b)
         return;
-    op(&b->bf_getbuffer, SIG_IFppp);   // (PyObject*, Py_buffer*, int)
-    op(&b->bf_releasebuffer, SIG_VFp); // (PyObject*, Py_buffer*)
+    op(&b->bf_getbuffer, SIG_IFppi);
+    op(&b->bf_releasebuffer, SIG_VFpp);
 }
 
 static void patch_number(py_number_methods_t* n) { each_number(n, patch_slot); }
@@ -872,6 +913,56 @@ static void* py_native_symbol(const char* name)
     return p;
 }
 
+static py_object_t* (*py_vectorcall_call)(py_object_t*, py_object_t*, py_object_t*);
+
+static py_object_t* py_call_guest_vectorcall(py_object_t* self, py_object_t* args, py_object_t* kwargs)
+{
+    py_type_object_t* t = (py_type_object_t*)self->ob_type;
+    void** slot = (void**)((char*)self + t->tp_vectorcall_offset);
+    uintptr_t guest = (uintptr_t)*slot;
+    if (FindElfAddress(my_context, guest)) {
+        void* stub = py_tramp(SIG_PFppLp, guest);
+        if (!stub) {
+            py_object_t* (*no_memory)(void) = py_native_symbol("PyErr_NoMemory");
+            return no_memory();
+        }
+        *slot = stub;
+    }
+    return py_vectorcall_call(self, args, kwargs);
+}
+
+void py_type_prepare_vectorcall(void* type)
+{
+    py_type_object_t* t = (py_type_object_t*)type;
+    if (!t || !(t->tp_flags & PY_TPFLAGS_HAVE_VECTORCALL) || !t->tp_name)
+        return;
+    elfheader_t* owner = FindElfAddress(my_context, (uintptr_t)t);
+    if (!owner)
+        return;
+    const char* name = ElfName(owner);
+    const char* slash = strrchr(name, '/');
+    if (strcmp(slash ? slash + 1 : name, "libtorch_python.so"))
+        return;
+    if (strcmp(t->tp_name, "torch._C._PyObjectDispatchFunc") &&
+        strcmp(t->tp_name, "torch._C._PyObjectRedispatchFunc"))
+        return;
+    if (t->tp_vectorcall_offset < (intptr_t)sizeof(py_object_t) ||
+        t->tp_vectorcall_offset > t->tp_basicsize - (intptr_t)sizeof(void*))
+        return;
+
+    if (!py_vectorcall_call)
+        py_vectorcall_call = py_native_symbol("PyVectorcall_Call");
+    if (!py_vectorcall_call)
+        return;
+    if (t->tp_call != py_vectorcall_call) {
+        const char* bridge = getBridgeName(t->tp_call);
+        if (!bridge || strcmp(bridge, "PyVectorcall_Call"))
+            return;
+    }
+    t->tp_flags &= ~PY_TPFLAGS_HAVE_VECTORCALL;
+    t->tp_call = py_call_guest_vectorcall;
+}
+
 static void patch_dict_wrappers(py_type_object_t* t)
 {
     if (!t->tp_dict)
@@ -899,8 +990,10 @@ static void patch_dict_wrappers(py_type_object_t* t)
         if (!FindElfAddress(my_context, guest))
             continue; // a native function the interpreter installed itself
         void* stub = py_tramp_for_slot(t, guest);
-        if (stub)
+        if (stub) {
+            py_make_writable(&d->d_wrapped);
             d->d_wrapped = stub;
+        }
     }
 }
 
@@ -982,6 +1075,56 @@ static void patch_type(py_type_object_t* t)
     current_type = saved_type;
     current_native_base = saved_base;
     default_owner = saved;
+}
+
+void py_patch_if_type(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(meta && (meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS))
+        patch_type((py_type_object_t*)obj);
+}
+
+void py_type_make_writable(void* type);
+void py_type_fix_offsets(void* type);
+
+void py_prepare_type(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(!meta || !(meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS))
+        return;
+    py_type_make_writable(obj);
+    py_type_fix_offsets(obj);
+    py_patch_type_methods(obj);
+}
+
+void py_patch_type(void* type);
+
+static int py_slot_needs_patch(void* p)
+{
+    return p && !py_is_tramp(p) && !py_is_host_code((uintptr_t)p);
+}
+
+void py_prepare_callable(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(!meta)
+        return;
+    if(meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS) {
+        py_patch_type(obj);
+        py_patch_type(meta);
+        return;
+    }
+    if(py_slot_needs_patch(meta->tp_call))
+        py_patch_type(meta);
+    py_type_object_t* mm = (py_type_object_t*)meta->ob_base.ob_base.ob_type;
+    if(mm && mm != meta && py_slot_needs_patch(mm->tp_call))
+        py_patch_type(mm);
 }
 
 // Static types hold bare offsets in tp_base/tp_bases/suites; PyType_Ready walks tp_base, so rebase them first.
@@ -1132,6 +1275,21 @@ void py_patch_type(void* type)
     patch_type((py_type_object_t*)type);
 }
 
+void* py_guest_callback(void* fnc, int int_return)
+{
+    if (!fnc || !FindElfAddress(my_context, (uintptr_t)fnc))
+        return fnc;
+    return py_tramp(int_return ? SIG_IFp : SIG_VFp, (uintptr_t)fnc);
+}
+
+void py_patch_methods(void* methods)
+{
+    elfheader_t* saved = default_owner;
+    default_owner = FindElfAddress(my_context, (uintptr_t)methods); // NULL on the heap
+    patch_methods((py_methoddef_t*)methods);
+    default_owner = saved;
+}
+
 // A single heap PyMethodDef (pybind11); it is not a NULL-terminated table.
 void py_patch_one_method(void* method)
 {
@@ -1150,9 +1308,13 @@ void py_patch_module_def(void* def)
     elfheader_t* saved = default_owner;
     default_owner = FindElfAddress(my_context, (uintptr_t)def);
     patch_methods(d->m_methods);
+    patch_slot(&d->m_traverse, SIG_IFppv);
+    patch_slot(&d->m_clear, SIG_IFp);
+    patch_slot(&d->m_free, SIG_VFp);
     for (py_moduledef_slot_t* sl = d->m_slots; sl && sl->slot != 0; ++sl) {
-        // Py_mod_exec is the only function slot; its id (2) is not part of the stable ABI.
-        if (sl->slot == PY_MOD_EXEC_SLOT_ID)
+        if (sl->slot == PY_MOD_CREATE_SLOT_ID)
+            patch_slot(&sl->value, SIG_PFpp);
+        else if (sl->slot == PY_MOD_EXEC_SLOT_ID)
             patch_slot(&sl->value, SIG_IFp);
     }
     default_owner = saved;

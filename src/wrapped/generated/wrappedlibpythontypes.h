@@ -15,6 +15,8 @@
 typedef void (*vFp_t)(void*);
 typedef int32_t (*iFp_t)(void*);
 typedef double (*dFp_t)(void*);
+typedef intptr_t (*lFp_t)(void*);
+typedef void* (*pFl_t)(intptr_t);
 typedef void* (*pFp_t)(void*);
 typedef int32_t (*iFpp_t)(void*, void*);
 typedef void* (*pFdd_t)(double, double);
@@ -28,7 +30,6 @@ typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef void* (*pFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
 typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
-typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*);
 
 #define SUPER() ADDED_FUNCTIONS() \
 	GO(PyErr_FormatUnraisable, vFp_t) \
@@ -38,23 +39,30 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PySys_WriteStdout, vFp_t) \
 	GO(PyType_Ready, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
+	GO(PyUnstable_Eval_RequestCodeExtraIndex, lFp_t) \
+	GO(PyTuple_Pack, pFl_t) \
 	GO(PyBytes_FromFormat, pFp_t) \
+	GO(PyObject_CallFunctionObjArgs, pFp_t) \
 	GO(PyType_FromSpec, pFp_t) \
 	GO(PyUnicode_FromFormat, pFp_t) \
 	GO(Py_BuildValue, pFp_t) \
 	GO(PyArg_Parse, iFpp_t) \
 	GO(PyArg_ParseTuple, iFpp_t) \
+	GO(PyModule_AddFunctions, iFpp_t) \
+	GO(PyModule_AddType, iFpp_t) \
 	GO(PyComplex_FromCComplex, pFdd_t) \
 	GO(PyCapsule_Import, pFpi_t) \
 	GO(PyModule_Create2, pFpi_t) \
 	GO(PyCapsule_GetPointer, pFpp_t) \
 	GO(PyErr_Format, pFpp_t) \
 	GO(PyObject_CallFunction, pFpp_t) \
+	GO(PyObject_CallMethodObjArgs, pFpp_t) \
 	GO(PyType_FromSpecWithBases, pFpp_t) \
 	GO(PyUnicode_FromFormatV, pFpp_t) \
 	GO(PyErr_ResourceWarning, iFplp_t) \
 	GO(PyErr_WarnFormat, iFplp_t) \
 	GO(PyOS_snprintf, iFpLp_t) \
+	GO(PyCapsule_New, pFppp_t) \
 	GO(PyObject_CallMethod, pFppp_t) \
 	GO(PyType_FromModuleAndSpec, pFppp_t) \
 	GO(PyArg_UnpackTuple, iFppLL_t) \
@@ -62,7 +70,6 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyCMethod_New, pFpppp_t) \
 	GO(PyType_FromMetaclass, pFpppp_t) \
 	GO(PyArg_VaParseTupleAndKeywords, iFppppp_t) \
-	GO(PyErr_WarnExplicitFormat, iFppippp_t) \
-	GO(PyTuple_Pack, pFLpppppp_t)
+	GO(PyErr_WarnExplicitFormat, iFppippp_t)
 
 #endif // __wrappedlibpythonTYPES_H_

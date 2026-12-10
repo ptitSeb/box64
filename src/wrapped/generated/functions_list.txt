@@ -354,6 +354,7 @@
 #() lFEi
 #() lFEf
 #() lFEd
+#() lFEp
 #() lFii
 #() lFiL
 #() lFip
@@ -419,7 +420,6 @@
 #() pFpl
 #() pFpL
 #() pFpp
-#() pFpV
 #() pFpS
 #() pFSi
 #() pFSp
@@ -3657,7 +3657,6 @@
 #() LFppLppLpu
 #() LFppppppLp
 #() pFEupLLLpp
-#() pFELpppppp
 #() pFEpiipupp
 #() pFEpiipppp
 #() pFEpiuCppp
@@ -6678,14 +6677,21 @@ wrappedlibpython:
   - PyType_Ready
 - dFp:
   - PyComplex_AsCComplex
+- lFp:
+  - PyUnstable_Eval_RequestCodeExtraIndex
+- pFl:
+  - PyTuple_Pack
 - pFp:
   - PyBytes_FromFormat
+  - PyObject_CallFunctionObjArgs
   - PyType_FromSpec
   - PyUnicode_FromFormat
   - Py_BuildValue
 - iFpp:
   - PyArg_Parse
   - PyArg_ParseTuple
+  - PyModule_AddFunctions
+  - PyModule_AddType
 - pFdd:
   - PyComplex_FromCComplex
 - pFpi:
@@ -6695,6 +6701,7 @@ wrappedlibpython:
   - PyCapsule_GetPointer
   - PyErr_Format
   - PyObject_CallFunction
+  - PyObject_CallMethodObjArgs
   - PyType_FromSpecWithBases
   - PyUnicode_FromFormatV
 - iFplp:
@@ -6703,6 +6710,7 @@ wrappedlibpython:
 - iFpLp:
   - PyOS_snprintf
 - pFppp:
+  - PyCapsule_New
   - PyObject_CallMethod
   - PyType_FromModuleAndSpec
 - iFppLL:
@@ -6716,8 +6724,6 @@ wrappedlibpython:
   - PyArg_VaParseTupleAndKeywords
 - iFppippp:
   - PyErr_WarnExplicitFormat
-- pFLpppppp:
-  - PyTuple_Pack
 wrappedlibresolv:
 - iFpp:
   - __dn_skipname

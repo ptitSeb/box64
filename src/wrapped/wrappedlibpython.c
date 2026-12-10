@@ -51,8 +51,11 @@ static void* libpython_host_handle(void)
 
 void py_patch_type(void* type);
 void py_patch_one_method(void* method);
+void py_patch_methods(void* methods);
+void* py_guest_callback(void* fnc, int int_return);
 void py_type_make_writable(void* type);
 void py_type_fix_offsets(void* type);
+void py_type_prepare_vectorcall(void* type);
 void py_patch_module_def(void* def);
 void py_bridge_capsule(const char* name, void* api);
 
@@ -77,10 +80,52 @@ EXPORT int my_PyType_Ready(x64emu_t* emu, void* type)
     py_type_make_writable(type);
     // Rebase tp_base and friends before PyType_Ready walks them.
     py_type_fix_offsets(type);
+    py_type_prepare_vectorcall(type);
     // Ready first; patching before would hide the guest pointers from PyType_Ready.
     int ret = real(type);
     py_patch_type(type);
     return ret;
+}
+
+EXPORT int my_PyModule_AddType(x64emu_t* emu, void* module, void* type)
+{
+    (void)emu;
+    static int (*real)(void*, void*) = NULL;
+    if(!real) real = (int (*)(void*, void*))libpy_real("PyModule_AddType");
+    py_type_make_writable(type);
+    py_type_fix_offsets(type);
+    int ret = real(module, type);
+    if(type)
+        py_patch_type(type);
+    return ret;
+}
+
+EXPORT void* my_PyCapsule_New(x64emu_t* emu, void* pointer, const char* name, void* destructor)
+{
+    (void)emu;
+    static void* (*real)(void*, const char*, void*) = NULL;
+    if(!real) real = (void* (*)(void*, const char*, void*))libpy_real("PyCapsule_New");
+    if(destructor)
+        destructor = py_guest_callback(destructor, 0);
+    return real(pointer, name, destructor);
+}
+
+EXPORT long my_PyUnstable_Eval_RequestCodeExtraIndex(x64emu_t* emu, void* free_extra)
+{
+    (void)emu;
+    static long (*real)(void*) = NULL;
+    if(!real) real = (long (*)(void*))libpy_real("PyUnstable_Eval_RequestCodeExtraIndex");
+    return real(py_guest_callback(free_extra, 0));
+}
+
+EXPORT int my_PyModule_AddFunctions(x64emu_t* emu, void* module, void* methods)
+{
+    (void)emu;
+    static int (*real)(void*, void*) = NULL;
+    if(!real) real = (int (*)(void*, void*))libpy_real("PyModule_AddFunctions");
+    if(methods)
+        py_patch_methods(methods);
+    return real(module, methods);
 }
 
 EXPORT void* my_PyType_FromSpec(x64emu_t* emu, void* spec)
