@@ -6686,6 +6686,8 @@ wrappedlibpython:
 - iFpp:
   - PyArg_Parse
   - PyArg_ParseTuple
+  - PyModule_AddFunctions
+  - PyModule_AddType
 - pFdd:
   - PyComplex_FromCComplex
 - pFpi:
@@ -6704,6 +6706,7 @@ wrappedlibpython:
 - iFpLp:
   - PyOS_snprintf
 - pFppp:
+  - PyCapsule_New
   - PyObject_CallMethod
   - PyType_FromModuleAndSpec
 - iFppLL:

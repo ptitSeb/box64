@@ -629,6 +629,17 @@ static int py_is_host_code(uintptr_t p)
     return hostPageIsExec(p & ~(uintptr_t)(box64_pagesize - 1));
 }
 
+static void py_make_writable(void* p)
+{
+    if(!p || !box64_pagesize)
+        return;
+    uintptr_t page = (uintptr_t)p & ~(uintptr_t)(box64_pagesize - 1);
+    if(!(getProtection(page) & PROT_WRITE)) {
+        mprotect((void*)page, box64_pagesize, PROT_READ | PROT_WRITE);
+        updateProtection(page, box64_pagesize, PROT_READ | PROT_WRITE);
+    }
+}
+
 static void patch_slot(void** slot, pysig_t sig)
 {
     if (!slot || !*slot)
@@ -651,6 +662,7 @@ static void patch_slot(void** slot, pysig_t sig)
                                         : py_resolve_any_elf(p);
         if (fixed) {
             p = fixed;
+            py_make_writable(slot);
             *slot = (void*)p;
         } else {
             return; // native (or a bridge): bridge_slot decides whether to register
@@ -658,8 +670,10 @@ static void patch_slot(void** slot, pysig_t sig)
     }
     (void)owner;
     void* stub = py_tramp(sig, p);
-    if (stub)
+    if (stub) {
+        py_make_writable(slot);
         *slot = stub;
+    }
 }
 
 // Native slots must stay native for the interpreter.
@@ -692,6 +706,9 @@ static void bridge_slot(void** slot, pysig_t sig)
 
 _Static_assert(offsetof(py_module_def_t, m_methods) == 64, "PyModuleDef::m_methods is not at offset 64");
 _Static_assert(offsetof(py_module_def_t, m_slots) == 72, "PyModuleDef::m_slots is not at offset 72");
+_Static_assert(offsetof(py_module_def_t, m_traverse) == 80, "PyModuleDef::m_traverse is not at offset 80");
+_Static_assert(offsetof(py_module_def_t, m_clear) == 88, "PyModuleDef::m_clear is not at offset 88");
+_Static_assert(offsetof(py_module_def_t, m_free) == 96, "PyModuleDef::m_free is not at offset 96");
 
 static void patch_one_method(py_methoddef_t* m)
 {
@@ -719,6 +736,18 @@ static void patch_getset(py_getsetdef_t* getset)
         patch_slot(&getset->get, SIG_PFpp);  // getter(self, void* closure)
         patch_slot(&getset->set, SIG_IFppp); // setter(self, value, void* closure)
     }
+}
+
+void py_patch_type_methods(void* type)
+{
+    py_type_object_t* t = (py_type_object_t*)type;
+    if(!t)
+        return;
+    elfheader_t* saved = default_owner;
+    default_owner = FindElfAddress(my_context, (uintptr_t)t);
+    patch_methods(t->tp_methods);
+    patch_getset(t->tp_getset);
+    default_owner = saved;
 }
 
 typedef struct slot_desc_s {
@@ -899,8 +928,10 @@ static void patch_dict_wrappers(py_type_object_t* t)
         if (!FindElfAddress(my_context, guest))
             continue; // a native function the interpreter installed itself
         void* stub = py_tramp_for_slot(t, guest);
-        if (stub)
+        if (stub) {
+            py_make_writable(&d->d_wrapped);
             d->d_wrapped = stub;
+        }
     }
 }
 
@@ -982,6 +1013,56 @@ static void patch_type(py_type_object_t* t)
     current_type = saved_type;
     current_native_base = saved_base;
     default_owner = saved;
+}
+
+void py_patch_if_type(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(meta && (meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS))
+        patch_type((py_type_object_t*)obj);
+}
+
+void py_type_make_writable(void* type);
+void py_type_fix_offsets(void* type);
+
+void py_prepare_type(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(!meta || !(meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS))
+        return;
+    py_type_make_writable(obj);
+    py_type_fix_offsets(obj);
+    py_patch_type_methods(obj);
+}
+
+void py_patch_type(void* type);
+
+static int py_slot_needs_patch(void* p)
+{
+    return p && !py_is_tramp(p) && !py_is_host_code((uintptr_t)p);
+}
+
+void py_prepare_callable(void* obj)
+{
+    if(!obj)
+        return;
+    py_type_object_t* meta = (py_type_object_t*)((py_object_t*)obj)->ob_type;
+    if(!meta)
+        return;
+    if(meta->tp_flags & PY_TPFLAGS_TYPE_SUBCLASS) {
+        py_patch_type(obj);
+        py_patch_type(meta);
+        return;
+    }
+    if(py_slot_needs_patch(meta->tp_call))
+        py_patch_type(meta);
+    py_type_object_t* mm = (py_type_object_t*)meta->ob_base.ob_base.ob_type;
+    if(mm && mm != meta && py_slot_needs_patch(mm->tp_call))
+        py_patch_type(mm);
 }
 
 // Static types hold bare offsets in tp_base/tp_bases/suites; PyType_Ready walks tp_base, so rebase them first.
@@ -1132,6 +1213,21 @@ void py_patch_type(void* type)
     patch_type((py_type_object_t*)type);
 }
 
+void* py_guest_callback(void* fnc, int int_return)
+{
+    if (!fnc || !FindElfAddress(my_context, (uintptr_t)fnc))
+        return fnc;
+    return py_tramp(int_return ? SIG_IFp : SIG_VFp, (uintptr_t)fnc);
+}
+
+void py_patch_methods(void* methods)
+{
+    elfheader_t* saved = default_owner;
+    default_owner = FindElfAddress(my_context, (uintptr_t)methods); // NULL on the heap
+    patch_methods((py_methoddef_t*)methods);
+    default_owner = saved;
+}
+
 // A single heap PyMethodDef (pybind11); it is not a NULL-terminated table.
 void py_patch_one_method(void* method)
 {
@@ -1150,6 +1246,9 @@ void py_patch_module_def(void* def)
     elfheader_t* saved = default_owner;
     default_owner = FindElfAddress(my_context, (uintptr_t)def);
     patch_methods(d->m_methods);
+    patch_slot(&d->m_traverse, SIG_IFppv);
+    patch_slot(&d->m_clear, SIG_IFp);
+    patch_slot(&d->m_free, SIG_VFp);
     for (py_moduledef_slot_t* sl = d->m_slots; sl && sl->slot != 0; ++sl) {
         // Py_mod_exec is the only function slot; its id (2) is not part of the stable ABI.
         if (sl->slot == PY_MOD_EXEC_SLOT_ID)

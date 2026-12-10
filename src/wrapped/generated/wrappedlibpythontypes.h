@@ -45,6 +45,8 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(Py_BuildValue, pFp_t) \
 	GO(PyArg_Parse, iFpp_t) \
 	GO(PyArg_ParseTuple, iFpp_t) \
+	GO(PyModule_AddFunctions, iFpp_t) \
+	GO(PyModule_AddType, iFpp_t) \
 	GO(PyComplex_FromCComplex, pFdd_t) \
 	GO(PyCapsule_Import, pFpi_t) \
 	GO(PyModule_Create2, pFpi_t) \
@@ -57,6 +59,7 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyErr_ResourceWarning, iFplp_t) \
 	GO(PyErr_WarnFormat, iFplp_t) \
 	GO(PyOS_snprintf, iFpLp_t) \
+	GO(PyCapsule_New, pFppp_t) \
 	GO(PyObject_CallMethod, pFppp_t) \
 	GO(PyType_FromModuleAndSpec, pFppp_t) \
 	GO(PyArg_UnpackTuple, iFppLL_t) \
