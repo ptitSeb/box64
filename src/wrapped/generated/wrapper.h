@@ -3695,7 +3695,6 @@ void LFppLpLpLi(x64emu_t *emu, uintptr_t fnc);
 void LFppLppLpu(x64emu_t *emu, uintptr_t fnc);
 void LFppppppLp(x64emu_t *emu, uintptr_t fnc);
 void pFEupLLLpp(x64emu_t *emu, uintptr_t fnc);
-void pFELpppppp(x64emu_t *emu, uintptr_t fnc);
 void pFEpiipupp(x64emu_t *emu, uintptr_t fnc);
 void pFEpiipppp(x64emu_t *emu, uintptr_t fnc);
 void pFEpiuCppp(x64emu_t *emu, uintptr_t fnc);

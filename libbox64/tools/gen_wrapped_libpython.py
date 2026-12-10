@@ -260,7 +260,7 @@ VARARGS = {
     "PyArg_ParseTupleAndKeywords":  "iFEpppp",
     "PyArg_Parse":                  "iFEpp",
     "PyArg_UnpackTuple":            "iFEppLL",
-    "PyTuple_Pack":                 "pFELpppppp",   # n plus up to six objects
+    "PyTuple_Pack":                 "pFEl",
     "Py_BuildValue":                "pFEp",
     "PyErr_Format":                 "pFEpp",
     "PyBytes_FromFormat":           "pFEp",

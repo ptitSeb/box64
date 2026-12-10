@@ -16,6 +16,7 @@ typedef void (*vFp_t)(void*);
 typedef int32_t (*iFp_t)(void*);
 typedef double (*dFp_t)(void*);
 typedef intptr_t (*lFp_t)(void*);
+typedef void* (*pFl_t)(intptr_t);
 typedef void* (*pFp_t)(void*);
 typedef int32_t (*iFpp_t)(void*, void*);
 typedef void* (*pFdd_t)(double, double);
@@ -29,7 +30,6 @@ typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef void* (*pFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
 typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
-typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*);
 
 #define SUPER() ADDED_FUNCTIONS() \
 	GO(PyErr_FormatUnraisable, vFp_t) \
@@ -40,6 +40,7 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyType_Ready, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
 	GO(PyUnstable_Eval_RequestCodeExtraIndex, lFp_t) \
+	GO(PyTuple_Pack, pFl_t) \
 	GO(PyBytes_FromFormat, pFp_t) \
 	GO(PyObject_CallFunctionObjArgs, pFp_t) \
 	GO(PyType_FromSpec, pFp_t) \
@@ -69,7 +70,6 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyCMethod_New, pFpppp_t) \
 	GO(PyType_FromMetaclass, pFpppp_t) \
 	GO(PyArg_VaParseTupleAndKeywords, iFppppp_t) \
-	GO(PyErr_WarnExplicitFormat, iFppippp_t) \
-	GO(PyTuple_Pack, pFLpppppp_t)
+	GO(PyErr_WarnExplicitFormat, iFppippp_t)
 
 #endif // __wrappedlibpythonTYPES_H_

@@ -3657,7 +3657,6 @@
 #() LFppLppLpu
 #() LFppppppLp
 #() pFEupLLLpp
-#() pFELpppppp
 #() pFEpiipupp
 #() pFEpiipppp
 #() pFEpiuCppp
@@ -6680,6 +6679,8 @@ wrappedlibpython:
   - PyComplex_AsCComplex
 - lFp:
   - PyUnstable_Eval_RequestCodeExtraIndex
+- pFl:
+  - PyTuple_Pack
 - pFp:
   - PyBytes_FromFormat
   - PyObject_CallFunctionObjArgs
@@ -6723,8 +6724,6 @@ wrappedlibpython:
   - PyArg_VaParseTupleAndKeywords
 - iFppippp:
   - PyErr_WarnExplicitFormat
-- pFLpppppp:
-  - PyTuple_Pack
 wrappedlibresolv:
 - iFpp:
   - __dn_skipname

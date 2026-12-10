@@ -186,7 +186,7 @@ EXPORT void libbox64_fini(void)
     libbox64_inited = 0;
     libbox64_finished = 1;
     endBox64();
-    py_tramp_fini();
+    if (!my_context) py_tramp_fini();
 }
 
 EXPORT int libbox64_add_library_path(const char* path)
@@ -279,11 +279,12 @@ EXPORT int libbox64_call(void* fnc, const char* fmt, const uint64_t* args, uint6
         libbox64_set_error("empty format string");
         return LIBBOX64_ERROR;
     }
-    static const uint64_t null_arg = 0;
-    if (!args)
-        args = &null_arg;
     const char rtype = fmt[0];
     const char* afmt = fmt + 1;
+    if (!args && *afmt) {
+        libbox64_set_error("NULL argument array for a nonempty signature");
+        return LIBBOX64_ERROR;
+    }
     if (rtype == 'f' || rtype == 'd') {
         double d = RunFunctionFmtArrayD((uintptr_t)fnc, afmt, args);
         if (rtype == 'f') {
