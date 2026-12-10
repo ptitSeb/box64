@@ -259,7 +259,7 @@ LSTATUS WINAPI RegOpenKeyExA(HKEY hkey, LPCSTR name, DWORD options, REGSAM acces
     HANDLE handle;
     RtlInitUnicodeString(&rootkeyU, L"\\Registry\\Machine");
     InitializeObjectAttributes(&attr, &rootkeyU, OBJ_CASE_INSENSITIVE, 0, NULL);
-    if (NtOpenKey(&handle, access, &attr)) return RtlNtStatusToDosError(status);
+    if ((status = NtOpenKey(&handle, access, &attr))) return RtlNtStatusToDosError(status);
 
     RtlCreateUnicodeStringFromAsciiz(&nameU, name);
     InitializeObjectAttributes(&attr, &nameU, OBJ_CASE_INSENSITIVE, handle, NULL);
