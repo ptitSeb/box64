@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include <stdint.h>
 #include <windows.h>
 #include <ntstatus.h>
@@ -110,24 +111,79 @@ char* strdup(const char* s)
     return buf;
 }
 
-long long atoll(const char* str)
-{
-    ULONG tmp;
-    RtlCharToInteger(str, 10, &tmp);
-    return (LONGLONG)tmp;
-}
-
 long long strtoll(const char* restrict str, char** restrict str_end, int base)
 {
-    // FIXME: it kinda work, but not identical to the C version.
-    ULONG tmp;
-    if (base == 0) {
-        NTSTATUS status = RtlCharToInteger(str, 10, &tmp);
-        if (status != STATUS_SUCCESS) RtlCharToInteger(str, 16, &tmp);
-    } else {
-        RtlCharToInteger(str, base, &tmp);
+    if (!str) {
+        if (str_end) *str_end = NULL;
+        return 0;
     }
-    return (LONGLONG)tmp;
+    const char* p = str;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '\f' || *p == '\v')
+        p++;
+
+    int neg = 0;
+    if (*p == '-') {
+        neg = 1;
+        p++;
+    } else if (*p == '+') {
+        p++;
+    }
+
+    if ((base == 0 || base == 16) && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        const char* h = p + 2;
+        int c = (unsigned char)*h;
+        int d = (c >= '0' && c <= '9') ? (c - '0')
+              : (c >= 'a' && c <= 'f') ? (c - 'a' + 10)
+              : (c >= 'A' && c <= 'F') ? (c - 'A' + 10) : -1;
+        if (d >= 0) {
+            base = 16;
+            p = h;
+        } else if (base == 0) {
+            base = 10;
+        }
+    } else if (base == 0) {
+        base = (*p == '0') ? 8 : 10;
+    }
+
+    if (base < 2 || base > 36) {
+        if (str_end) *str_end = (char*)str;
+        return 0;
+    }
+
+    uint64_t cutoff = neg ? ((uint64_t)LLONG_MAX + 1ULL) : (uint64_t)LLONG_MAX;
+    uint64_t cutlim = cutoff % (uint64_t)base;
+    cutoff /= (uint64_t)base;
+
+    uint64_t acc = 0;
+    int any = 0;
+    int ovf = 0;
+    for (; *p; ++p) {
+        int c = (unsigned char)*p;
+        int d = (c >= '0' && c <= '9') ? (c - '0')
+              : (c >= 'a' && c <= 'z') ? (c - 'a' + 10)
+              : (c >= 'A' && c <= 'Z') ? (c - 'A' + 10) : -1;
+        if (d < 0 || d >= base)
+            break;
+        any = 1;
+        if (ovf || acc > cutoff || (acc == cutoff && (uint64_t)d > cutlim)) {
+            ovf = 1;
+        } else {
+            acc = acc * (uint64_t)base + (uint64_t)d;
+        }
+    }
+
+    if (str_end)
+        *str_end = (char*)(any ? p : str);
+    if (!any)
+        return 0;
+    if (ovf)
+        return neg ? LLONG_MIN : LLONG_MAX;
+    return neg ? (long long)(0ULL - acc) : (long long)acc;
+}
+
+long long atoll(const char* str)
+{
+    return strtoll(str, NULL, 10);
 }
 
 int strcasecmp(const char *s1, const char *s2)
