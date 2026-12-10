@@ -77,6 +77,11 @@ int my_sigaction(x64emu_t* emu, int signum, const x64_sigaction_t *act, x64_siga
 int my___sigaction(x64emu_t* emu, int signum, const x64_sigaction_t *act, x64_sigaction_t *oldact);
 
 int my_syscall_rt_sigaction(x64emu_t* emu, int signum, const x64_sigaction_restorer_t *act, x64_sigaction_restorer_t *oldact, int sigsetsize);
+int my_syscall_rt_sigprocmask(x64emu_t* emu, int how, const void* set, void* oldset, size_t sigsetsize);
+int my_sigprocmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset);
+int my_pthread_sigmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset);
+void unblock_box64_signals(sigset_t* set);
+#define BOX64_SIGNALS_KMASK ((1UL<<(SIGSEGV-1)) | (1UL<<(SIGBUS-1)) | (1UL<<(SIGILL-1)))
 
 void enter_critical_section();
 void leave_critical_section();

@@ -1946,7 +1946,7 @@ GO(__sigpause, iFii)
 //GOW(sigpause, 
 #endif
 GO(sigpending, iFp)
-GOW(sigprocmask, iFipp)
+GOWM(sigprocmask, iFEipp)
 //GOW(sigqueue, "iFii?")
 GO(sigrelse, iFi)
 GOW(sigreturn, iFp)

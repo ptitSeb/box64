@@ -324,6 +324,7 @@ typedef int32_t (*iFppipppp_t)(void*, void*, int32_t, void*, void*, void*, void*
 	GO(getopt, iFipp_t) \
 	GO(register_printf_specifier, iFipp_t) \
 	GO(sigaction, iFipp_t) \
+	GO(sigprocmask, iFipp_t) \
 	GO(__printf_chk, iFipV_t) \
 	GO(dprintf, iFipV_t) \
 	GO(vdprintf, iFipA_t) \

@@ -681,6 +681,7 @@ int my_sigactionhandler_oldcode_64(x64emu_t* emu, int32_t sig, int simple, sigin
             // cannot inject sigmask in jumpbuf, as the data is private and format/offset varies with libc and architecture
             sigset_t tmp = {0};
             memcpy(&tmp, &sigcontext->uc_sigmask, sigmask_sz);
+            unblock_box64_signals(&tmp);
             sigprocmask(SIG_SETMASK, &tmp, NULL);
             #ifdef ANDROID
             longjmp(*emu->jmpbuf, skip);
@@ -689,22 +690,21 @@ int my_sigactionhandler_oldcode_64(x64emu_t* emu, int32_t sig, int simple, sigin
             #endif
             #else
             memcpy(&emu->jmpbuf->__saved_mask, &sigcontext->uc_sigmask, sigmask_sz);
+            unblock_box64_signals((sigset_t*)&emu->jmpbuf->__saved_mask);
             emu->jmpbuf->__mask_was_saved = 1;
             longjmp(emu->jmpbuf, skip);
             #endif
         }
         printf_log(LOG_INFO, "Warning, context has been changed in Sigactionhanlder%s\n", (sigcontext->uc_mcontext.gregs[X64_RIP]!=sigcontext_copy.uc_mcontext.gregs[X64_RIP])?" (EIP changed)":"");
     }
-    if(ucntx)
+    if(ucntx) {
         memcpy(&((ucontext_t*)ucntx)->uc_sigmask, &sigcontext->uc_sigmask, sigmask_sz);
-    else {
-        if(sizeof(sigset_t)==sizeof(x64_sigset_t))
-            sigprocmask(SIG_SETMASK, (sigset_t*)&sigcontext->uc_sigmask, NULL);
-        else {
-            sigset_t tmp = {0};
-            memcpy(&tmp, &sigcontext->uc_sigmask, sigmask_sz);
-            sigprocmask(SIG_SETMASK, &tmp, NULL);
-        }
+        unblock_box64_signals(&((ucontext_t*)ucntx)->uc_sigmask);
+    } else {
+        sigset_t tmp = {0};
+        memcpy(&tmp, &sigcontext->uc_sigmask, sigmask_sz);
+        unblock_box64_signals(&tmp);
+        sigprocmask(SIG_SETMASK, &tmp, NULL);
     }
     context_applied = SIGCTX_APPLIED;
     // restore fpu state from the frame, mimicking the sigreturn behavior
@@ -1584,6 +1584,7 @@ int EXPORT my_sigaction(x64emu_t* emu, int signum, const x64_sigaction_t *act, x
         my_context->sigflags[signum] = act->sa_flags;
         my_context->sigmask[signum] = act->sa_mask;
         newact.sa_mask = act->sa_mask;
+        unblock_box64_signals(&newact.sa_mask);
         newact.sa_flags = act->sa_flags&~0x04000000;  // No sa_restorer...
         if(act->sa_flags&0x04) {
             my_context->signals[signum] = (uintptr_t)act->_u._sa_sigaction;
@@ -1648,6 +1649,7 @@ int EXPORT my_syscall_rt_sigaction(x64emu_t* emu, int signum, const x64_sigactio
             memset(&my_context->sigmask[signum], 0, sizeof(sigset_t));
             memcpy(&my_context->sigmask[signum], &act->sa_mask, sigsetsize);
             memcpy(&newact.sa_mask, &act->sa_mask, kernel_sigsetsize);
+            newact.sa_mask &= ~BOX64_SIGNALS_KMASK;
             newact.sa_flags = act->sa_flags&~0x04000000;  // No sa_restorer...
             if(act->sa_flags&0x04) {
                 my_context->signals[signum] = (uintptr_t)act->_u._sa_sigaction;
@@ -1695,6 +1697,7 @@ int EXPORT my_syscall_rt_sigaction(x64emu_t* emu, int signum, const x64_sigactio
             memset(&my_context->sigmask[signum], 0, sizeof(sigset_t));
             memcpy(&my_context->sigmask[signum], &act->sa_mask, sigsetsize);
             memcpy(&newact.sa_mask, &act->sa_mask, sigsetsize);
+            unblock_box64_signals(&newact.sa_mask);
             newact.sa_flags = act->sa_flags&~0x04000000;  // No sa_restorer...
             if (act->sa_flags & 0x04) {
                 my_context->signals[signum] = (uintptr_t)act->_u._sa_sigaction;
@@ -1732,6 +1735,45 @@ int EXPORT my_syscall_rt_sigaction(x64emu_t* emu, int signum, const x64_sigactio
         }
         return ret;
     }
+}
+
+void unblock_box64_signals(sigset_t* set)
+{
+    sigdelset(set, SIGSEGV);
+    sigdelset(set, SIGBUS);
+    sigdelset(set, SIGILL);
+}
+
+EXPORT int my_sigprocmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset)
+{
+    (void)emu;
+    if(!set || how==SIG_UNBLOCK)
+        return sigprocmask(how, set, oldset);
+    sigset_t mask = *set;
+    unblock_box64_signals(&mask);
+    return sigprocmask(how, &mask, oldset);
+}
+
+EXPORT int my_pthread_sigmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset)
+{
+    (void)emu;
+    if(!set || how==SIG_UNBLOCK)
+        return pthread_sigmask(how, set, oldset);
+    sigset_t mask = *set;
+    unblock_box64_signals(&mask);
+    return pthread_sigmask(how, &mask, oldset);
+}
+
+int my_syscall_rt_sigprocmask(x64emu_t* emu, int how, const void* set, void* oldset, size_t sigsetsize)
+{
+    (void)emu;
+    uint64_t mask;
+    if(set && how!=SIG_UNBLOCK && sigsetsize==sizeof(mask)) {
+        memcpy(&mask, set, sizeof(mask));
+        mask &= ~BOX64_SIGNALS_KMASK;
+        set = &mask;
+    }
+    return syscall(__NR_rt_sigprocmask, how, set, oldset, sigsetsize);
 }
 
 EXPORT sighandler_t my_sigset(x64emu_t* emu, int signum, sighandler_t handler)
@@ -1829,7 +1871,10 @@ EXPORT int my_setcontext(x64emu_t* emu, void* ucp)
     fpu_loadenv(emu, (void*)u->uc_mcontext.fpregs, 1);
     emu->mxcsr.x32 = *(uint32_t*)(ucp + 432);
     // set signal mask
-    sigprocmask(SIG_SETMASK, (sigset_t*)&u->uc_sigmask, NULL);
+    sigset_t mask;
+    memcpy(&mask, &u->uc_sigmask, sizeof(mask));
+    unblock_box64_signals(&mask);
+    sigprocmask(SIG_SETMASK, &mask, NULL);
     errno = 0;
 
     return R_EAX;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <pthread.h>
+#include <signal.h>
 
 typedef struct x64emu_s x64emu_t;
 typedef struct x64_unwind_buff_s x64_unwind_buff_t;
@@ -50,6 +51,7 @@ int my_pthread_getaffinity_np(x64emu_t* emu, pthread_t thread, size_t cpusetsize
 int my_pthread_setaffinity_np(x64emu_t* emu, pthread_t thread, size_t cpusetsize, void* cpuset);
 int my_pthread_kill(x64emu_t* emu, void* thread, int sig);
 int my_pthread_kill_old(x64emu_t* emu, void* thread, int sig);
+int my_pthread_sigmask(x64emu_t* emu, int how, const sigset_t* set, sigset_t* oldset);
 int my_pthread_mutexattr_destroy(x64emu_t* emu, my_mutexattr_t *attr);
 int my___pthread_mutexattr_destroy(x64emu_t* emu, my_mutexattr_t *attr);
 int my_pthread_mutexattr_getkind_np(x64emu_t* emu, my_mutexattr_t *attr, void* p);

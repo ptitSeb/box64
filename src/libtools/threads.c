@@ -293,6 +293,12 @@ x64emu_t* thread_get_emu(void)
             stack = InternalMmap(NULL, stacksize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_GROWSDOWN, -1, 0);
 		if(stack!=MAP_FAILED && !box64_quit)	// to avoid marking memory when box64 is quitting
 			setProtection_stack((uintptr_t)stack, stacksize, PROT_READ|PROT_WRITE);
+		sigset_t sigs;
+		sigemptyset(&sigs);
+		sigaddset(&sigs, SIGSEGV);
+		sigaddset(&sigs, SIGBUS);
+		sigaddset(&sigs, SIGILL);
+		pthread_sigmask(SIG_UNBLOCK, &sigs, NULL);
 		x64emu_t *emu = NewX64Emu(my_context, my_context->exit_bridge, (uintptr_t)stack, stacksize, 1);
 		SetupX64Emu(emu, NULL);
 		refreshTLSData(emu);

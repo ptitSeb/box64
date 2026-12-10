@@ -5882,6 +5882,7 @@ wrappedlibc:
   - getopt
   - register_printf_specifier
   - sigaction
+  - sigprocmask
 - iFipV:
   - __printf_chk
   - dprintf
@@ -6645,6 +6646,8 @@ wrappedlibpthread:
 - vFppp:
   - _pthread_cleanup_push
   - _pthread_cleanup_push_defer
+- iFipp:
+  - pthread_sigmask
 - iFpLp:
   - pthread_attr_getaffinity_np
   - pthread_attr_setaffinity_np
