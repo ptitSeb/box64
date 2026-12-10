@@ -69,19 +69,18 @@ py_tramp_templates:
 
 #elif defined(LA64)
 
-.option norelax
-
-#define PY_TRAMP(N, R)                                  \
-    .p2align 4;                                         \
-    py_tramp_##N##_start:                               \
-    la.local $r12, py_tramp_##N##_guest;                \
-    ld.d $r##R, $r12, 0;                                \
-    la.local $r12, py_tramp_##N##_dispatch;             \
-    ld.d $r12, $r12, 0;                                 \
-    jirl $r0, $r12, 0;                                  \
-    .p2align 3;                                         \
-    py_tramp_##N##_guest: .dword 0;                     \
-    py_tramp_##N##_dispatch: .dword 0;                  \
+#define PY_TRAMP(N, R)                                                          \
+    .p2align 4;                                                                 \
+    py_tramp_##N##_start:                                                       \
+    /* pcaddi $r12, (target - PC) / 4 */                                        \
+    .word 0x1800000c | (((py_tramp_##N##_guest - .) >> 2 & 0xfffff) << 5);      \
+    ld.d $r##R, $r12, 0;                                                        \
+    .word 0x1800000c | (((py_tramp_##N##_dispatch - .) >> 2 & 0xfffff) << 5);   \
+    ld.d $r12, $r12, 0;                                                         \
+    jirl $r0, $r12, 0;                                                          \
+    .p2align 3;                                                                 \
+    py_tramp_##N##_guest: .dword 0;                                             \
+    py_tramp_##N##_dispatch: .dword 0;                                          \
     py_tramp_##N##_end:
 
 PY_TRAMP(1, 5)
