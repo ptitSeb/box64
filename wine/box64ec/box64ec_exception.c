@@ -201,6 +201,7 @@ static void rethrow_interpreter_fault(EXCEPTION_RECORD* record,
     box64ec_thr_t* state = Box64EC_GetThreadState();
     KiUserExceptionDispatcherStackLayout* args;
     uint64_t guest_sp = R_RSP & ~(uint64_t)63;
+    uint64_t fpcr, fpsr;
 
     if (!state || !Box64EC_KiUserExceptionDispatcher || !guest_sp ||
         Box64EC_IsEmulatorStackAddress(guest_sp))
@@ -208,8 +209,13 @@ static void rethrow_interpreter_fault(EXCEPTION_RECORD* record,
     args = ((KiUserExceptionDispatcherStackLayout*)(uintptr_t)guest_sp) - 1;
     memset(args, 0, sizeof(*args));
     emu_to_arm64_ec_packed(emu, &args->Context);
-    args->Context.Fpcr = arm_context->Fpcr;
-    args->Context.Fpsr = arm_context->Fpsr;
+    Box64EC_ApplyLiveMxcsr(emu);
+    __asm__ __volatile__("mrs %0, fpcr" : "=r"(fpcr));
+    __asm__ __volatile__("mrs %0, fpsr" : "=r"(fpsr));
+    args->Context.Fpcr = (ULONG)fpcr;
+    args->Context.Fpsr = (ULONG)fpsr;
+    arm_context->Fpcr = (ULONG)fpcr;
+    arm_context->Fpsr = (ULONG)fpsr;
     args->Rec = *record;
     args->Rec.ExceptionAddress = (void*)(uintptr_t)R_RIP;
     args->Sp = R_RSP;

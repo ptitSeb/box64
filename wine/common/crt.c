@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <fenv.h>
 #include <limits.h>
 #include <stdint.h>
 #include <windows.h>
@@ -59,12 +60,40 @@ int __fpclassifyf(float x)
 
 int fegetround (void)
 {
-    return 0;
+#if defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM64EC)
+    uint64_t fpcr;
+    __asm__ __volatile__("mrs %0, fpcr" : "=r"(fpcr));
+    switch ((fpcr >> 22) & 3u) {
+        case 0: return FE_TONEAREST;
+        case 1: return FE_UPWARD;
+        case 2: return FE_DOWNWARD;
+        case 3: return FE_TOWARDZERO;
+    }
+#endif
+    return FE_TONEAREST;
 }
 
 int fesetround (int __rounding_direction)
 {
+#if defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM64EC)
+    uint64_t rmode;
+    switch (__rounding_direction) {
+        case FE_TONEAREST:  rmode = 0; break;
+        case FE_UPWARD:     rmode = 1; break;
+        case FE_DOWNWARD:   rmode = 2; break;
+        case FE_TOWARDZERO: rmode = 3; break;
+        default:            return -1;
+    }
+    uint64_t fpcr;
+    __asm__ __volatile__("mrs %0, fpcr" : "=r"(fpcr));
+    uint64_t next = (fpcr & ~(3ULL << 22)) | (rmode << 22);
+    if (next != fpcr)
+        __asm__ __volatile__("msr fpcr, %0" :: "r"(next));
     return 0;
+#else
+    (void)__rounding_direction;
+    return 0;
+#endif
 }
 
 div_t __cdecl div(int num, int denom)
