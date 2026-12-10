@@ -92,6 +92,7 @@ static int raise_emulation_syscall_kiuser(x64emu_t* emu, int advance_rip)
 
     memset(&args, 0, sizeof(args));
     emu_to_arm64_ec_packed(emu, &args.Context);
+    Box64EC_ApplyLiveMxcsr(emu);
     __asm__ __volatile__("mrs %0, fpcr" : "=r"(fpcr));
     __asm__ __volatile__("mrs %0, fpsr" : "=r"(fpsr));
     args.Context.Fpcr = fpcr;
