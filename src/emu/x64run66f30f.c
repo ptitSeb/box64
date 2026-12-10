@@ -60,7 +60,7 @@ uintptr_t Run66F30F(x64emu_t *emu, rex_t rex, uintptr_t addr)
         GETEW(0);
         GETGW;
         if(rex.w)
-            GD->q[0] = __builtin_popcountl(ED->q[0]);
+            GD->q[0] = __builtin_popcountll(ED->q[0]);
         else
             GD->word[0] = __builtin_popcount(ED->word[0]);
         RESET_FLAGS(emu);
@@ -117,7 +117,7 @@ uintptr_t Run66F30F(x64emu_t *emu, rex_t rex, uintptr_t addr)
         GETGW;
         if(rex.w) {
             tmp64u = ED->q[0];
-            tmp8u = (tmp64u)?__builtin_clzl(tmp64u):64;
+            tmp8u = (tmp64u)?__builtin_clzll(tmp64u):64;
             CONDITIONAL_SET_FLAG(tmp8u==0, F_ZF);
             CONDITIONAL_SET_FLAG(tmp8u==64, F_CF);
             GD->q[0] = tmp8u;

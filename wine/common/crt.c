@@ -85,6 +85,15 @@ ldiv_t __cdecl ldiv(long num, long denom)
     return ret;
 }
 
+lldiv_t __cdecl lldiv(long long num, long long denom)
+{
+    lldiv_t ret;
+
+    ret.quot = num / denom;
+    ret.rem = num % denom;
+    return ret;
+}
+
 void _assert (const char *_Message, const char *_File, unsigned _Line)
 {
     // NYI
