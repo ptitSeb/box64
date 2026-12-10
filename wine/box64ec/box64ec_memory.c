@@ -223,9 +223,28 @@ void WINAPI BTCpu64FlushInstructionCache(const void* address, SIZE_T size)
 void WINAPI BTCpu64NotifyMemoryDirty(void* address, SIZE_T size)
 {
 #ifdef DYNAREC
-    forget_native_targets((uintptr_t)address, size);
-    unprotectDB((uintptr_t)address, size, 1);
+    if (user_range(address, size)) {
+        forget_native_targets((uintptr_t)address, size);
+        unprotectDB((uintptr_t)address, size, 1);
+    }
 #endif
+}
+
+void Box64EC_SyncImageProtection(void* image)
+{
+    MEMORY_BASIC_INFORMATION info;
+    uintptr_t cur;
+
+    if (!image || NtQueryVirtualMemory(NtCurrentProcess(), image, MemoryBasicInformation, &info, sizeof(info), NULL) ||
+        info.AllocationBase != image)
+        return;
+    cur = (uintptr_t)image;
+    do {
+        if (info.State == MEM_COMMIT)
+            set_guest_protection(info.BaseAddress, info.RegionSize, info.Protect);
+        cur = (uintptr_t)info.BaseAddress + info.RegionSize;
+    } while (!NtQueryVirtualMemory(NtCurrentProcess(), (void*)cur, MemoryBasicInformation, &info, sizeof(info), NULL) &&
+             info.AllocationBase == image);
 }
 
 NTSYSAPI PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(HMODULE);
@@ -284,7 +303,10 @@ NTSTATUS WINAPI NotifyMapViewOfSection(void* unknown1, void* address, void* unkn
     } mapped = {0};
     const WCHAR* base;
     const WCHAR* end;
+    box64ec_thr_t* thread = Box64EC_GetThreadState();
 
+    if (!thread || !thread->internal_map_depth)
+        Box64EC_SyncImageProtection(address);
     mutex_lock(&my_context->mutex_dyndump); // the dynarec reads the ranges while filling a block under this lock
     Box64EC_RegisterVolatileMetadata(address, 0);
     mutex_unlock(&my_context->mutex_dyndump);

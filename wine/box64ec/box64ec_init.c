@@ -96,8 +96,21 @@ NTSTATUS WINAPI ProcessInit(void)
         va_bits = 48;
     Box64EC_EcCodeBitmapLimit = 1ull << (va_bits < 47 ? va_bits : 47);
     RtlInitializeCriticalSection(&Box64EC_Context.mutex_dyndump);
-    // Wine maps the main exe before loading this module, so NotifyMapViewOfSection never sees it
-    Box64EC_RegisterVolatileMetadata(*(void**)((char*)NtCurrentTeb()->ProcessEnvironmentBlock + 0x10), 1); // PEB ImageBaseAddress
+    // Wine maps the main exe and early modules before loading this module, so NotifyMapViewOfSection never sees them
+    PEB* peb = NtCurrentTeb()->ProcessEnvironmentBlock;
+    void* main_image = *(void**)((char*)peb + 0x10); // PEB ImageBaseAddress
+    Box64EC_SyncImageProtection(main_image);
+    Box64EC_RegisterVolatileMetadata(main_image, 1);
+    if (peb->Ldr) {
+        LIST_ENTRY* head = &peb->Ldr->InMemoryOrderModuleList;
+        for (LIST_ENTRY* entry = head->Flink; entry && entry != head; entry = entry->Flink) {
+            LDR_DATA_TABLE_ENTRY* mod = CONTAINING_RECORD(entry, LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks);
+            if (mod->DllBase && mod->DllBase != main_image) {
+                Box64EC_SyncImageProtection(mod->DllBase);
+                Box64EC_RegisterVolatileMetadata(mod->DllBase, 1);
+            }
+        }
+    }
     RtlInitializeCriticalSection(&Box64EC_Context.mutex_trace);
     RtlInitializeCriticalSection(&Box64EC_Context.mutex_tls);
     RtlInitializeCriticalSection(&Box64EC_Context.mutex_thread);
