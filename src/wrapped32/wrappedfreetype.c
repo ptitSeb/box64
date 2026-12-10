@@ -1135,8 +1135,9 @@ void convert_FT_GlyphSlot_to_64(void* d, void* s)
     dst->outline.points = from_ptrv(src->outline.points);
     dst->outline.n_points = src->outline.n_points;
     for(int i=dst->outline.n_points-1; i>=0; --i) {
-        dst->outline.points[i].y = from_long(((FT_Vector_32_t*)dst->outline.points)[i].y);
-        dst->outline.points[i].x = from_long(((FT_Vector_32_t*)dst->outline.points)[i].x);
+        FT_Vector_32_t v = ((FT_Vector_32_t*)dst->outline.points)[i];
+        dst->outline.points[i].x = from_long(v.x);
+        dst->outline.points[i].y = from_long(v.y);
     }
     dst->outline.n_contours = src->outline.n_contours;
     dst->bitmap_top = src->bitmap_top;
@@ -1393,11 +1394,12 @@ void inplace_FT_FaceRec_enlarge(void* a)
     {
         FT_Bitmap_Size_32_t* src_sizes = (void*)dst->available_sizes;
         for(int i=dst->num_fixed_sizes-1; i>=0; --i) {
-            dst->available_sizes[i].height = src_sizes[i].height;
-            dst->available_sizes[i].width = src_sizes[i].width;
-            dst->available_sizes[i].size = from_long(src_sizes[i].size);
-            dst->available_sizes[i].x_ppem = from_long(src_sizes[i].x_ppem);
-            dst->available_sizes[i].y_ppem = from_long(src_sizes[i].y_ppem);
+            FT_Bitmap_Size_32_t sz = src_sizes[i];
+            dst->available_sizes[i].height = sz.height;
+            dst->available_sizes[i].width = sz.width;
+            dst->available_sizes[i].size = from_long(sz.size);
+            dst->available_sizes[i].x_ppem = from_long(sz.x_ppem);
+            dst->available_sizes[i].y_ppem = from_long(sz.y_ppem);
         }
     }
     dst->style_name = from_ptrv(src->style_name);
@@ -1601,8 +1603,9 @@ void convert_FT_Outline_to_64(void* d, void* s)
     int n = dst->n_points;
     FT_Vector_32_t* vec = (FT_Vector_32_t*)dst->points;
     for(int i=n-1; i>=0; --i) {
-        dst->points[i].x = from_long(vec[i].x);
-        dst->points[i].y = from_long(vec[i].y);
+        FT_Vector_32_t v = vec[i];
+        dst->points[i].x = from_long(v.x);
+        dst->points[i].y = from_long(v.y);
     }
 }
 
@@ -2644,6 +2647,7 @@ EXPORT void my32_FT_Outline_Get_CBox(x64emu_t* emu, FT_Outline_32_t* outline, FT
     FT_BBox_t res = {0};
     convert_FT_Outline_to_64(&outline_l, outline);
     my->FT_Outline_Get_CBox(&outline_l, &res);
+    convert_FT_Outline_to_32(outline, &outline_l);
     bbox->xMin = to_long(res.xMin);
     bbox->yMin = to_long(res.yMin);
     bbox->xMax = to_long(res.xMax);
@@ -2655,7 +2659,8 @@ EXPORT int my32_FT_Outline_Copy(x64emu_t* emu, FT_Outline_32_t* source, FT_Outli
     FT_Outline_t source_l = {0}, target_l = {0};
     convert_FT_Outline_to_64(&source_l, source);
     convert_FT_Outline_to_64(&target_l, target);
-    int ret = my->FT_Outline_Copy(source, target);
+    int ret = my->FT_Outline_Copy(&source_l, &target_l);
+    convert_FT_Outline_to_32(source, &source_l);
     convert_FT_Outline_to_32(target, &target_l);
     return ret;
 }
