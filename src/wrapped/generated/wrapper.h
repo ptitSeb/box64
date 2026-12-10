@@ -457,7 +457,6 @@ void pFpd(x64emu_t *emu, uintptr_t fnc);
 void pFpl(x64emu_t *emu, uintptr_t fnc);
 void pFpL(x64emu_t *emu, uintptr_t fnc);
 void pFpp(x64emu_t *emu, uintptr_t fnc);
-void pFpV(x64emu_t *emu, uintptr_t fnc);
 void pFpS(x64emu_t *emu, uintptr_t fnc);
 void pFSi(x64emu_t *emu, uintptr_t fnc);
 void pFSp(x64emu_t *emu, uintptr_t fnc);

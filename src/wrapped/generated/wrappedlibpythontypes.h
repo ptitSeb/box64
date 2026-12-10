@@ -39,6 +39,7 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyType_Ready, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
 	GO(PyBytes_FromFormat, pFp_t) \
+	GO(PyObject_CallFunctionObjArgs, pFp_t) \
 	GO(PyType_FromSpec, pFp_t) \
 	GO(PyUnicode_FromFormat, pFp_t) \
 	GO(Py_BuildValue, pFp_t) \
@@ -50,6 +51,7 @@ typedef void* (*pFLpppppp_t)(uintptr_t, void*, void*, void*, void*, void*, void*
 	GO(PyCapsule_GetPointer, pFpp_t) \
 	GO(PyErr_Format, pFpp_t) \
 	GO(PyObject_CallFunction, pFpp_t) \
+	GO(PyObject_CallMethodObjArgs, pFpp_t) \
 	GO(PyType_FromSpecWithBases, pFpp_t) \
 	GO(PyUnicode_FromFormatV, pFpp_t) \
 	GO(PyErr_ResourceWarning, iFplp_t) \

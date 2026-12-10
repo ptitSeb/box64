@@ -261,6 +261,8 @@ VARARGS = {
     "PyErr_Format":                 "pFEpp",
     "PyBytes_FromFormat":           "pFEp",
     "PyObject_CallFunction":        "pFEpp",
+    "PyObject_CallFunctionObjArgs": "pFEp",
+    "PyObject_CallMethodObjArgs":   "pFEpp",
     "PyObject_CallMethod":          "pFEppp",
     "PyErr_WarnFormat":             "iFEplp",
     "PyErr_ResourceWarning":        "iFEplp",

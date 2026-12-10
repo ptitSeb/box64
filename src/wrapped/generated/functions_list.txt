@@ -419,7 +419,6 @@
 #() pFpl
 #() pFpL
 #() pFpp
-#() pFpV
 #() pFpS
 #() pFSi
 #() pFSp
@@ -6680,6 +6679,7 @@ wrappedlibpython:
   - PyComplex_AsCComplex
 - pFp:
   - PyBytes_FromFormat
+  - PyObject_CallFunctionObjArgs
   - PyType_FromSpec
   - PyUnicode_FromFormat
   - Py_BuildValue
@@ -6695,6 +6695,7 @@ wrappedlibpython:
   - PyCapsule_GetPointer
   - PyErr_Format
   - PyObject_CallFunction
+  - PyObject_CallMethodObjArgs
   - PyType_FromSpecWithBases
   - PyUnicode_FromFormatV
 - iFplp:

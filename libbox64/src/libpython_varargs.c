@@ -155,42 +155,204 @@ EXPORT void* my_PyBytes_FromFormat(x64emu_t* emu, void* format)
     return real((const char*)format, sysv_varargs);
 }
 
+static void* py_call_objargs(void* target, va_list va)
+{
+    static void* (*tuple_new)(intptr_t) = NULL;
+    static int (*tuple_set)(void*, intptr_t, void*) = NULL;
+    static void (*inc_ref)(void*) = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    static void* (*call)(void*, void*, void*) = NULL;
+    if(!tuple_new) {
+        tuple_new = (void* (*)(intptr_t))lpx("PyTuple_New");
+        tuple_set = (int (*)(void*, intptr_t, void*))lpx("PyTuple_SetItem");
+        inc_ref = (void (*)(void*))lpx("Py_IncRef");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+        call = (void* (*)(void*, void*, void*))lpx("PyObject_Call");
+    }
+    if(!target || !tuple_new || !tuple_set || !inc_ref || !dec_ref || !call)
+        return NULL;
+    void* args[16];
+    int n = 0;
+    void* a;
+    while(n < 16 && (a = va_arg(va, void*)) != NULL)
+        args[n++] = a;
+    void* tuple = tuple_new(n);
+    if(!tuple)
+        return NULL;
+    for(int i = 0; i < n; ++i) {
+        inc_ref(args[i]);
+        if(tuple_set(tuple, i, args[i]) < 0) {
+            dec_ref(args[i]);
+            dec_ref(tuple);
+            return NULL;
+        }
+    }
+    void* ret = call(target, tuple, NULL);
+    dec_ref(tuple);
+    return ret;
+}
+
+EXPORT void* my_PyObject_CallFunctionObjArgs(x64emu_t* emu, void* callable)
+{
+    (void)emu;
+    PY_VARARGS(1);
+    return py_call_objargs(callable, sysv_varargs);
+}
+
+EXPORT void* my_PyObject_CallMethodObjArgs(x64emu_t* emu, void* obj, void* name)
+{
+    (void)emu;
+    static void* (*get_attr)(void*, void*) = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!get_attr) {
+        get_attr = (void* (*)(void*, void*))lpx("PyObject_GetAttr");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!obj || !name || !get_attr || !dec_ref)
+        return NULL;
+    PY_VARARGS(2);
+    void* meth = get_attr(obj, name);
+    if(!meth)
+        return NULL;
+    void* ret = py_call_objargs(meth, sysv_varargs);
+    dec_ref(meth);
+    return ret;
+}
+
+static void* py_args_from_va(const char* format, va_list va)
+{
+    static void* (*build)(const char*, va_list) = NULL;
+    static void* (*tuple_new)(intptr_t) = NULL;
+    static void* (*tuple_pack)(intptr_t, ...) = NULL;
+    static void* tuple_type = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!build) {
+        build = (void* (*)(const char*, va_list))lpx("Py_VaBuildValue");
+        tuple_new = (void* (*)(intptr_t))lpx("PyTuple_New");
+        tuple_pack = (void* (*)(intptr_t, ...))lpx("PyTuple_Pack");
+        tuple_type = lpx("PyTuple_Type");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!tuple_new || !tuple_pack || !tuple_type || !dec_ref)
+        return NULL;
+    if(!format)
+        return tuple_new(0);
+    void* args = build(format, va);
+    if(!args)
+        return NULL;
+    if(*(void**)((char*)args + 8) != tuple_type) {
+        void* t = tuple_pack(1, args);
+        dec_ref(args);
+        args = t;
+    }
+    return args;
+}
+
 EXPORT void* my_PyObject_CallFunction(x64emu_t* emu, void* callable, void* format)
 {
-    static void* (*real)(void*, const char*, va_list) = NULL;
-    if (!real) real = (void* (*)(void*, const char*, va_list))lpx("PyObject_CallFunction");
+    (void)emu;
+    static void* (*call)(void*, void*, void*) = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!call) {
+        call = (void* (*)(void*, void*, void*))lpx("PyObject_Call");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!callable || !call || !dec_ref)
+        return NULL;
     PY_VARARGS(2);
-    return real(callable, (const char*)format, sysv_varargs);
+    void* args = py_args_from_va((const char*)format, sysv_varargs);
+    if(!args)
+        return NULL;
+    void* ret = call(callable, args, NULL);
+    dec_ref(args);
+    return ret;
 }
 
 EXPORT void* my_PyObject_CallMethod(x64emu_t* emu, void* obj, void* name, void* format)
 {
-    static void* (*real)(void*, const char*, const char*, va_list) = NULL;
-    if (!real) real = (void* (*)(void*, const char*, const char*, va_list))lpx("PyObject_CallMethod");
+    (void)emu;
+    static void* (*get_attr)(void*, const char*) = NULL;
+    static void* (*call)(void*, void*, void*) = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!get_attr) {
+        get_attr = (void* (*)(void*, const char*))lpx("PyObject_GetAttrString");
+        call = (void* (*)(void*, void*, void*))lpx("PyObject_Call");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!obj || !name || !get_attr || !call || !dec_ref)
+        return NULL;
     PY_VARARGS(3);
-    return real(obj, (const char*)name, (const char*)format, sysv_varargs);
+    void* meth = get_attr(obj, (const char*)name);
+    if(!meth)
+        return NULL;
+    void* args = py_args_from_va((const char*)format, sysv_varargs);
+    if(!args) {
+        dec_ref(meth);
+        return NULL;
+    }
+    void* ret = call(meth, args, NULL);
+    dec_ref(meth);
+    dec_ref(args);
+    return ret;
 }
 
 EXPORT int my_PyErr_WarnFormat(x64emu_t* emu, void* category, intptr_t stacklevel, void* format)
 {
-    static int (*real)(void*, intptr_t, const char*, va_list) = NULL;
-    if (!real) real = (int (*)(void*, intptr_t, const char*, va_list))lpx("PyErr_WarnFormat");
+    (void)emu;
+    static void* (*format_unicode)(const char*, va_list) = NULL;
+    static const char* (*as_utf8)(void*) = NULL;
+    static int (*warn_ex)(void*, const char*, intptr_t) = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!format_unicode) {
+        format_unicode = (void* (*)(const char*, va_list))lpx("PyUnicode_FromFormatV");
+        as_utf8 = (const char* (*)(void*))lpx("PyUnicode_AsUTF8");
+        warn_ex = (int (*)(void*, const char*, intptr_t))lpx("PyErr_WarnEx");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!format_unicode || !as_utf8 || !warn_ex || !dec_ref)
+        return -1;
     PY_VARARGS(3);
-    return real(category, stacklevel, (const char*)format, sysv_varargs);
+    void* msg = format_unicode((const char*)format, sysv_varargs);
+    if(!msg)
+        return -1;
+    const char* text = as_utf8(msg);
+    int ret = text ? warn_ex(category, text, stacklevel) : -1;
+    dec_ref(msg);
+    return ret;
 }
 
 EXPORT int my_PyErr_ResourceWarning(x64emu_t* emu, void* source, intptr_t stacklevel, void* format)
 {
-    static int (*real)(void*, intptr_t, const char*, va_list) = NULL;
-    if (!real) real = (int (*)(void*, intptr_t, const char*, va_list))lpx("PyErr_ResourceWarning");
+    (void)emu;
+    (void)source;
+    static void* (*format_unicode)(const char*, va_list) = NULL;
+    static const char* (*as_utf8)(void*) = NULL;
+    static int (*warn_ex)(void*, const char*, intptr_t) = NULL;
+    static void* exc_resource = NULL;
+    static void (*dec_ref)(void*) = NULL;
+    if(!format_unicode) {
+        format_unicode = (void* (*)(const char*, va_list))lpx("PyUnicode_FromFormatV");
+        as_utf8 = (const char* (*)(void*))lpx("PyUnicode_AsUTF8");
+        warn_ex = (int (*)(void*, const char*, intptr_t))lpx("PyErr_WarnEx");
+        exc_resource = lpx("PyExc_ResourceWarning");
+        dec_ref = (void (*)(void*))lpx("Py_DecRef");
+    }
+    if(!format_unicode || !as_utf8 || !warn_ex || !exc_resource || !dec_ref)
+        return -1;
     PY_VARARGS(3);
-    return real(source, stacklevel, (const char*)format, sysv_varargs);
+    void* msg = format_unicode((const char*)format, sysv_varargs);
+    if(!msg)
+        return -1;
+    const char* text = as_utf8(msg);
+    int ret = text ? warn_ex(*(void**)exc_resource, text, stacklevel) : -1;
+    dec_ref(msg);
+    return ret;
 }
 
 EXPORT int my_PyOS_snprintf(x64emu_t* emu, void* str, uintptr_t size, void* format)
 {
     static int (*real)(char*, size_t, const char*, va_list) = NULL;
-    if (!real) real = (int (*)(char*, size_t, const char*, va_list))lpx("PyOS_snprintf");
+    if (!real) real = (int (*)(char*, size_t, const char*, va_list))lpx("PyOS_vsnprintf");
     PY_VARARGS(3);
     return real((char*)str, (size_t)size, (const char*)format, sysv_varargs);
 }
