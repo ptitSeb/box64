@@ -228,6 +228,9 @@ static void rethrow_interpreter_fault(EXCEPTION_RECORD* record,
     state->guest_exception_address = (uintptr_t)args->Rec.ExceptionAddress;
     state->guest_exception_rip = R_RIP;
     state->guest_exception_rsp = R_RSP;
+#ifdef DYNAREC
+    emu->test.clean = 0;
+#endif
     InterlockedExchange(&state->guest_exception_pending, 1);
     area->InSimulation = FALSE;
     Box64EC_ContinueNative(arm_context, FALSE);

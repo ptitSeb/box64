@@ -130,6 +130,9 @@ void Box64EC_ResetAbandonedEmuRun(box64ec_thr_t* state, x64emu_t* emu)
         return;
     emu->jmpbuf = NULL;
     emu->flags.jmpbuf_ready = 0;
+#ifdef DYNAREC
+    emu->test.clean = 0;
+#endif
     Box64EC_ResetCallretStack(emu);
 }
 
