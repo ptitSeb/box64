@@ -156,7 +156,15 @@ int AllocLoadElfMemory32(box64context_t* context, elfheader_t* head, int mainbin
     if(!head->vaddr) {
         sz += head->align;
         raw = mmap(from_ptrv(offs), sz, 0, MAP_ANONYMOUS|MAP_PRIVATE|MAP_NORESERVE, -1, 0);
-        image = (void*)(((uintptr_t)raw+max_align)&~max_align);
+        if(raw!=MAP_FAILED && ((uintptr_t)raw+sz)>0x100000000LL) {
+            munmap(raw, sz);
+            raw = mmap(NULL, sz, 0, MAP_ANONYMOUS|MAP_PRIVATE|MAP_NORESERVE|MAP_32BIT, -1, 0);
+            if(raw!=MAP_FAILED && ((uintptr_t)raw+sz)>0x100000000LL) {
+                munmap(raw, sz);
+                raw = MAP_FAILED;
+            }
+        }
+        image = (raw==MAP_FAILED)?MAP_FAILED:(void*)(((uintptr_t)raw+max_align)&~max_align);
     } else {
         if(from_ptr(head->vaddr)&(box64_pagesize-1)) {
             // load address is not page-aligned, round down and increase size
