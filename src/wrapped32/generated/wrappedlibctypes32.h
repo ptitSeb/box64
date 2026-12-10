@@ -149,6 +149,7 @@ typedef int32_t (*iEipuurLL__t)(int32_t, void*, uint32_t, uint32_t, struct_LL_t*
 typedef int32_t (*iEpLiipp_t)(void*, uintptr_t, int32_t, int32_t, void*, void*);
 typedef int32_t (*iEpLiipV_t)(void*, uintptr_t, int32_t, int32_t, void*, ...);
 typedef int32_t (*iEpLiLpV_t)(void*, uintptr_t, int32_t, uintptr_t, void*, ...);
+typedef int32_t (*iEppiipi_t)(void*, void*, int32_t, int32_t, void*, int32_t);
 typedef int32_t (*iFpppupp_t)(void*, void*, void*, uint32_t, void*, void*);
 typedef int32_t (*iEppppup_t)(void*, void*, void*, void*, uint32_t, void*);
 typedef int32_t (*iEpppppp_t)(void*, void*, void*, void*, void*, void*);
@@ -164,6 +165,7 @@ typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t
 	GO(__cxa_pure_virtual, vFv_t) \
 	GO(exit, vFi_t) \
 	GO(__libc_free, vEp_t) \
+	GO(__res_nclose, vEp_t) \
 	GO(__sched_cpufree, vEp_t) \
 	GO(freeaddrinfo, vEp_t) \
 	GO(regfree, vEp_t) \
@@ -172,6 +174,7 @@ typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t
 	GO(getpagesize, iEv_t) \
 	GO(sched_getcpu, iEv_t) \
 	GO(__close_nocancel, iEi_t) \
+	GO(__res_ninit, iEp_t) \
 	GO(shmdt, iEp_t) \
 	GO(sysinfo, iEp_t) \
 	GO(__time64, IEp_t) \
@@ -211,6 +214,7 @@ typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t
 	GO(getifaddrs, iEbp__t) \
 	GO(ctime, pErl__t) \
 	GO(asctime, pEriiiiiiiiilt__t) \
+	GO(__res_iclose, vEpi_t) \
 	GO(_obstack_newchunk, vEpi_t) \
 	GO(__futimens64, iEip_t) \
 	GO(fstatvfs, iEip_t) \
@@ -313,6 +317,8 @@ typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t
 	GO(getgrnam_r, iEpppLp_t) \
 	GO(getpwnam_r, iEpppLp_t) \
 	GO(recvmmsg, iEipuurLL__t) \
+	GO(res_nquery, iEppiipi_t) \
+	GO(res_nsearch, iEppiipi_t) \
 	GO(gethostbyname_r, iFpppupp_t) \
 	GO(getservbyname_r, iEppppup_t) \
 	GO(process_vm_readv, lEipLpLL_t) \

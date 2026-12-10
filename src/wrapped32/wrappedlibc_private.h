@@ -1444,14 +1444,14 @@ GO(renameat, iEipip)
 // re_set_registers // Weak
 GOW(re_set_syntax, LEL)
 // _res_hconf   // type B
-GO(__res_iclose, vEpi)
+GOM(__res_iclose, vEEpi)
 GO(__res_init, iEv)
 //GO(__res_maybe_init, iEpi)
-GO(__res_nclose, vEp)
-GO(__res_ninit, iEp)
+GOM(__res_nclose, vEEp)
+GOM(__res_ninit, iEEp)
 //DATA(__resp, 4)
-GOW(res_nquery, iFppiipi)
-GOW(res_nsearch, iFppiipi)
+GOWM(res_nquery, iEEppiipi)
+GOWM(res_nsearch, iEEppiipi)
 // __res_randomid
 GOM(__res_state, pEEv)
 //DATA(re_syntax_options, 4)    // type B

@@ -86,10 +86,10 @@ GO(__res_mailok, iFp)
 //GOW(res_mkquery, iFipiipippi)
 GO(__res_nameinquery, iFpiipp)
 //GO(__res_nmkquery,
-GO2(__res_nquery, iFppiipi, res_nquery)
-GOW(res_nquery, iFppiipi)
+GO2(__res_nquery, iEEppiipi, my32_res_nquery)
+GOWM(res_nquery, iEEppiipi)
 //GO(__res_nquerydomain,
-GO2(__res_nsearch, iFppiipi, res_nsearch)
+GO2(__res_nsearch, iEEppiipi, my32_res_nsearch)
 //GO(__res_nsend,
 //DATA(_res_opcodes, 4)
 GO(__res_ownok, iFp)
