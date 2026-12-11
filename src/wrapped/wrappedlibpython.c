@@ -70,6 +70,17 @@ static void* libpy_real(const char* name)
     return f;
 }
 
+EXPORT void* my__PyThreadState_UncheckedGet(x64emu_t* emu)
+{
+    (void)emu;
+    static void* (*real)(void) = NULL;
+    if(!real) {
+        real = libpy_real("_PyThreadState_UncheckedGet");
+        if(!real) real = libpy_real("PyThreadState_GetUnchecked");
+    }
+    return real();
+}
+
 EXPORT int my_PyType_Ready(x64emu_t* emu, void* type)
 {
     (void)emu;

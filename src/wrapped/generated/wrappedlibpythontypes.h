@@ -16,6 +16,7 @@ typedef void (*vFp_t)(void*);
 typedef int32_t (*iFp_t)(void*);
 typedef double (*dFp_t)(void*);
 typedef intptr_t (*lFp_t)(void*);
+typedef void* (*pFv_t)(void);
 typedef void* (*pFl_t)(intptr_t);
 typedef void* (*pFp_t)(void*);
 typedef int32_t (*iFpp_t)(void*, void*);
@@ -40,16 +41,19 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(PyType_Ready, iFp_t) \
 	GO(PyComplex_AsCComplex, dFp_t) \
 	GO(PyUnstable_Eval_RequestCodeExtraIndex, lFp_t) \
+	GO(_PyThreadState_UncheckedGet, pFv_t) \
 	GO(PyTuple_Pack, pFl_t) \
 	GO(PyBytes_FromFormat, pFp_t) \
 	GO(PyObject_CallFunctionObjArgs, pFp_t) \
 	GO(PyType_FromSpec, pFp_t) \
 	GO(PyUnicode_FromFormat, pFp_t) \
 	GO(Py_BuildValue, pFp_t) \
+	GO(_Py_BuildValue_SizeT, pFp_t) \
 	GO(PyArg_Parse, iFpp_t) \
 	GO(PyArg_ParseTuple, iFpp_t) \
 	GO(PyModule_AddFunctions, iFpp_t) \
 	GO(PyModule_AddType, iFpp_t) \
+	GO(_PyArg_ParseTuple_SizeT, iFpp_t) \
 	GO(PyComplex_FromCComplex, pFdd_t) \
 	GO(PyCapsule_Import, pFpi_t) \
 	GO(PyModule_Create2, pFpi_t) \
@@ -67,6 +71,7 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(PyType_FromModuleAndSpec, pFppp_t) \
 	GO(PyArg_UnpackTuple, iFppLL_t) \
 	GO(PyArg_ParseTupleAndKeywords, iFpppp_t) \
+	GO(_PyArg_ParseTupleAndKeywords_SizeT, iFpppp_t) \
 	GO(PyCMethod_New, pFpppp_t) \
 	GO(PyType_FromMetaclass, pFpppp_t) \
 	GO(PyArg_VaParseTupleAndKeywords, iFppppp_t) \

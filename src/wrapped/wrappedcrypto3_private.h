@@ -2776,6 +2776,7 @@ GO(OPENSSL_sk_value, pFpi)
 //GO(OPENSSL_stderr, 
 GO(OPENSSL_strcasecmp, iFpp)
 GO(OPENSSL_strncasecmp, iFppL)
+GO(OPENSSL_thread_stop, vFv)
 //GO(OPENSSL_uni2asc, 
 //GO(OPENSSL_wipe_cpu, 
 GO(OpenSSL_version, pFi)

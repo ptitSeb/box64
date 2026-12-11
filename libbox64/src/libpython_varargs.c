@@ -86,6 +86,29 @@ EXPORT int my_PyArg_ParseTupleAndKeywords(x64emu_t* emu, void* args, void* kwarg
     return real(args, kwargs, (const char*)format, (char**)kwlist, sysv_varargs);
 }
 
+// Python 3.13+ uses Py_ssize_t for all format lengths.
+EXPORT int my__PyArg_ParseTuple_SizeT(x64emu_t* emu, void* args, const char* format)
+{
+    static int (*real)(void*, const char*, va_list) = NULL;
+    if (!real) {
+        real = lpx("_PyArg_VaParse_SizeT");
+        if (!real) real = lpx("PyArg_VaParse");
+    }
+    PY_VARARGS(2, format);
+    return real(args, format, sysv_varargs);
+}
+
+EXPORT int my__PyArg_ParseTupleAndKeywords_SizeT(x64emu_t* emu, void* args, void* kwargs, const char* format, char** kwlist)
+{
+    static int (*real)(void*, void*, const char*, char**, va_list) = NULL;
+    if (!real) {
+        real = lpx("_PyArg_VaParseTupleAndKeywords_SizeT");
+        if (!real) real = lpx("PyArg_VaParseTupleAndKeywords");
+    }
+    PY_VARARGS(4, format);
+    return real(args, kwargs, format, kwlist, sysv_varargs);
+}
+
 EXPORT int my_PyArg_Parse(x64emu_t* emu, void* args, void* format)
 {
     static int (*real)(void*, const char*, va_list) = NULL;
@@ -189,6 +212,17 @@ EXPORT void* my_Py_BuildValue(x64emu_t* emu, void* format)
     if (!real) real = (void* (*)(const char*, va_list))lpx("Py_VaBuildValue");
     PY_BUILD_VARARGS(1, format);
     return real((const char*)format, sysv_varargs);
+}
+
+EXPORT void* my__Py_BuildValue_SizeT(x64emu_t* emu, const char* format)
+{
+    static void* (*real)(const char*, va_list) = NULL;
+    if (!real) {
+        real = lpx("_Py_VaBuildValue_SizeT");
+        if (!real) real = lpx("Py_VaBuildValue");
+    }
+    PY_BUILD_VARARGS(1, format);
+    return real(format, sysv_varargs);
 }
 
 EXPORT void* my_PyErr_Format(x64emu_t* emu, void* exception, void* format)
