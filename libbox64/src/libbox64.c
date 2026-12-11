@@ -14,6 +14,8 @@
 #include "box64context.h"
 #include "box64stack.h"
 #include "callback.h"
+#include "bridge.h"
+#include "wrapper.h"
 #include "custommem.h"
 #include "elfloader.h"
 #include "hostext.h"
@@ -252,6 +254,43 @@ EXPORT void* libbox64_dlsym(void* handle, const char* name)
         return NULL;
     }
     return ret;
+}
+
+EXPORT int libbox64_is_guest_address(const void* address)
+{
+    return libbox64_inited && address && FindElfAddress(my_context, (uintptr_t)address) != NULL;
+}
+
+EXPORT void* libbox64_bridge_callback(void* callback, const char* signature)
+{
+    static const struct {
+        const char* signature;
+        wrapper_t wrapper;
+    } wrappers[] = {
+        { "vppp",  vFppp  },
+        { "ppLpp", pFpLpp },
+    };
+
+    if (!libbox64_inited) {
+        libbox64_set_error("libbox64 is not initialized");
+        return NULL;
+    }
+    if (!callback) {
+        libbox64_set_error("NULL callback pointer");
+        return NULL;
+    }
+    if (!signature || !*signature) {
+        libbox64_set_error("empty callback signature");
+        return NULL;
+    }
+
+    for (size_t i = 0; i < sizeof(wrappers) / sizeof(wrappers[0]); ++i) {
+        if (strcmp(signature, wrappers[i].signature) == 0)
+            return (void*)AddCheckBridge(my_context->system, wrappers[i].wrapper, callback, 0, "libbox64_callback");
+    }
+
+    libbox64_set_error("unsupported callback signature");
+    return NULL;
 }
 
 // Exposed for importers that drive the PEP 489 path themselves.

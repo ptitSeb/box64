@@ -31,6 +31,12 @@ int libbox64_dlclose(void* handle);
 // A NULL handle searches the global scope, result is a guest address.
 void* libbox64_dlsym(void* handle, const char* name);
 
+// Return whether an address belongs to a guest ELF loaded by this runtime.
+int libbox64_is_guest_address(const void* address);
+
+// Obtain a guest-callable address for a native callback.
+void* libbox64_bridge_callback(void* callback, const char* signature);
+
 // Patch a PyModuleDef from a multi-phase PyInit_ (PEP 489), call before PyModule_FromDefAndSpec2.
 void libbox64_patch_module_def(void* def);
 
