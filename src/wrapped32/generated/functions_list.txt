@@ -1642,6 +1642,7 @@
 #() pFpipibp_ -> pFpipiB
 #() pFppupbl_ -> pFppupB
 #() pFppLbp_p -> pFppLBp
+#() iEEppirLL_ -> iEEppiB
 #() iEippprLL_ -> iEipppB
 #() iFpuibpu_p -> iFpuiBp
 #() iFpupubpu_ -> iFpupuB
@@ -3203,6 +3204,8 @@ wrappedlibpthread:
   - pthread_cond_timedwait@GLIBC_2.0
 - iEpppp:
   - pthread_create
+- iEppirLL_:
+  - pthread_cond_clockwait
 wrappedlibresolv:
 - iFpip:
   - ns_initparse

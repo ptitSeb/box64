@@ -1684,6 +1684,7 @@ void LEpBp_LLp_32(x64emu_t *emu, uintptr_t fnc);
 void pFpipibp__32(x64emu_t *emu, uintptr_t fnc);
 void pFppupbl__32(x64emu_t *emu, uintptr_t fnc);
 void pFppLbp_p_32(x64emu_t *emu, uintptr_t fnc);
+void iEEppirLL__32(x64emu_t *emu, uintptr_t fnc);
 void iEippprLL__32(x64emu_t *emu, uintptr_t fnc);
 void iFpuibpu_p_32(x64emu_t *emu, uintptr_t fnc);
 void iFpupubpu__32(x64emu_t *emu, uintptr_t fnc);

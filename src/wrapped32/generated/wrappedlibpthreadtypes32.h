@@ -34,6 +34,7 @@ typedef void* (*pEpOM_t)(void*, int32_t, ...);
 typedef int32_t (*iEpirLL__t)(void*, int32_t, struct_LL_t*);
 typedef int32_t (*iEpprLL__t)(void*, void*, struct_LL_t*);
 typedef int32_t (*iEpppp_t)(void*, void*, void*, void*);
+typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 
 #define SUPER() ADDED_FUNCTIONS() \
 	GO(__pthread_initialize, vEv_t) \
@@ -120,6 +121,7 @@ typedef int32_t (*iEpppp_t)(void*, void*, void*, void*);
 	GO(pthread_mutex_clocklock, iEpirLL__t) \
 	GO(pthread_cond_timedwait, iEpprLL__t) \
 	GO(pthread_cond_timedwait@GLIBC_2.0, iEpprLL__t) \
-	GO(pthread_create, iEpppp_t)
+	GO(pthread_create, iEpppp_t) \
+	GO(pthread_cond_clockwait, iEppirLL__t)
 
 #endif // __wrappedlibpthreadTYPES32_H_
