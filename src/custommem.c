@@ -2752,8 +2752,16 @@ void updateProtection(uintptr_t addr, size_t size, uint32_t prot)
         if(bend>end) bend = end;
         uint32_t dyn=(oprot&PROT_DYN);
         if (dyn & PROT_NOPROT) {
-            cur = bend;
-            continue;
+            #ifdef DYNAREC
+            if(check) {
+                cleanDBFromAddressRange(cur, bend-cur, 0);
+                dyn = 0;
+            } else
+            #endif
+            {
+                cur = bend;
+                continue;
+            }
         }
         uint32_t never = dyn & (PROT_NEVERCLEAN | PROT_NEVERCLEAN_MIXED);
         #ifdef DYNAREC

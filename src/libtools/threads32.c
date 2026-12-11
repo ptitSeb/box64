@@ -649,6 +649,19 @@ EXPORT int my32_pthread_cond_timedwait(x64emu_t* emu, void* cond, void* mutex, v
     }
     return pthread_cond_timedwait(c, m, atime);
 }
+#ifdef HAVE_PTHREAD_COND_CLOCKWAIT
+EXPORT int my32_pthread_cond_clockwait(x64emu_t* emu, void* cond, void* mutex, int clockid, void* abstime)
+{
+    pthread_mutex_t* m = getAlignedMutex((pthread_mutex_t*)mutex);
+    pthread_cond_t * c = get_cond(cond);
+    struct timespec* atime = abstime;
+    while(atime->tv_nsec>1000000000LL) {
+        atime->tv_nsec-=1000000000LL;
+        ++atime->tv_sec;
+    }
+    return pthread_cond_clockwait(c, m, clockid, atime);
+}
+#endif
 EXPORT int my32_pthread_cond_wait(x64emu_t* emu, void* cond, void* mutex)
 {
     pthread_mutex_t* m = getAlignedMutex((pthread_mutex_t*)mutex);

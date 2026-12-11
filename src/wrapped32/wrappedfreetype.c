@@ -2447,7 +2447,7 @@ EXPORT int my32_FT_Done_Face(x64emu_t* emu, void* face)
 {
     int will_keep = 0;
     khint_t k;
-    if(face_ref && ((k=kh_get(face_ref, face_ref, (uintptr_t)face)!=kh_end(face_ref))))
+    if(face_ref && ((k=kh_get(face_ref, face_ref, (uintptr_t)face))!=kh_end(face_ref)))
         will_keep = 1;
     inplace_FT_FaceRec_enlarge(face);
     int ret = my->FT_Done_Face(face);

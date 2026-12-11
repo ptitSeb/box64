@@ -85,7 +85,11 @@ void dl_set_error(const char* msg)
 static void* dl_set_handle(dlprivate_t* dl, size_t idx)
 {
     void* handle = NULL;
-    if(!box64_is32bits)
+    #ifdef BOX32
+    if(box64_is32bits)
+        handle = getLinkMapLib32(dl->dllibs[idx].lib);
+    else
+    #endif
         handle = getLinkMapLib(dl->dllibs[idx].lib);
     if(!handle)
         handle = (void*)(idx+1);

@@ -57,23 +57,27 @@ typedef struct my_cups_dest_32_s
 
 //------- Conversions
 
-void* inplace_cups_option_shrink(void* a)
+void* inplace_cups_option_shrink(void* a, int n)
 {
     if(a) {
         my_cups_option_t* src = a;
         my_cups_option_32_t* dst = a;
-        dst->name = to_ptrv(src->name);
-        dst->value = to_ptrv(src->value);
+        for(int i=0; i<n; ++i) {
+            dst[i].name = to_ptrv(src[i].name);
+            dst[i].value = to_ptrv(src[i].value);
+        }
     }
     return a;
 }
-void* inplace_cups_option_enlarge(void* a)
+void* inplace_cups_option_enlarge(void* a, int n)
 {
     if(a) {
         my_cups_option_32_t* src = a;
         my_cups_option_t* dst = a;
-        dst->value = from_ptrv(src->value);
-        dst->name = from_ptrv(src->name);
+        for(int i=n-1; i>=0; --i) {
+            dst[i].value = from_ptrv(src[i].value);
+            dst[i].name = from_ptrv(src[i].name);
+        }
     }
     return a;
 }
@@ -87,14 +91,14 @@ void convert_cups_dest_to_32(void* s, void* d)
     dst->instance = to_ptrv(src->instance);
     dst->is_default = src->is_default;
     dst->num_options = src->num_options;
-    dst->options = to_ptrv(inplace_cups_option_shrink(src->options));
+    dst->options = to_ptrv(inplace_cups_option_shrink(src->options, src->num_options));
 }
 void convert_cups_dest_to_64(void* s, void* d)
 {
     if(!s || !d) return;
     my_cups_dest_32_t* src = s;
     my_cups_dest_t*dst = d;
-    dst->options = inplace_cups_option_enlarge(from_ptrv(src->options));
+    dst->options = inplace_cups_option_enlarge(from_ptrv(src->options), src->num_options);
     dst->num_options = src->num_options;
     dst->is_default = src->is_default;
     dst->instance = from_ptrv(src->instance);
@@ -190,7 +194,7 @@ EXPORT void my32_cupsFreeDests(x64emu_t* emu, int n, void* p)
     my_cups_dest_32_t* src = p;
     my_cups_dest_t* dst= p;
     for(int i=n-1; i>=0; --i)
-        convert_cups_dest_to_64(&dst[i], &src[i]);
+        convert_cups_dest_to_64(&src[i], &dst[i]);
     my->cupsFreeDests(n, p);
 }
 
@@ -202,7 +206,7 @@ EXPORT int my32_cupsGetDests(x64emu_t* emu, ptr_t* p)
     my_cups_dest_t* src = p_l;
     my_cups_dest_32_t* dst = p_l;
     for(int i=0; i<ret; ++i)
-        convert_cups_dest_to_32(&dst[i], &src[i]);
+        convert_cups_dest_to_32(&src[i], &dst[i]);
     return ret;
 }
 
