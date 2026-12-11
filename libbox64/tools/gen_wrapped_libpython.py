@@ -224,6 +224,7 @@ DATA_DEFAULT_SIZE = 512
 
 # Symbols with a hand-written my_ wrapper so guest type/method tables can be patched.
 OVERRIDES = {
+    "_PyThreadState_UncheckedGet":   "pFEv",
     "PyType_Ready": "iFEp",
     "PyModule_AddType": "iFEpp",
     "PyModule_AddFunctions": "iFEpp",
@@ -257,11 +258,14 @@ EXTRA_WRAPPERS = {
 # Signature: <return>FE<fixed args>.
 VARARGS = {
     "PyArg_ParseTuple":             "iFEpp",
+    "_PyArg_ParseTuple_SizeT":      "iFEpp",
+    "_PyArg_ParseTupleAndKeywords_SizeT": "iFEpppp",
     "PyArg_ParseTupleAndKeywords":  "iFEpppp",
     "PyArg_Parse":                  "iFEpp",
     "PyArg_UnpackTuple":            "iFEppLL",
     "PyTuple_Pack":                 "pFEl",
     "Py_BuildValue":                "pFEp",
+    "_Py_BuildValue_SizeT":          "pFEp",
     "PyErr_Format":                 "pFEpp",
     "PyBytes_FromFormat":           "pFEp",
     "PyObject_CallFunction":        "pFEpp",
@@ -495,6 +499,17 @@ static void* libpy_real(const char* name)
     if(!f)
         f = GetNativeSymbolUnversioned(NULL, name);
     return f;
+}
+
+EXPORT void* my__PyThreadState_UncheckedGet(x64emu_t* emu)
+{
+    (void)emu;
+    static void* (*real)(void) = NULL;
+    if(!real) {
+        real = libpy_real("_PyThreadState_UncheckedGet");
+        if(!real) real = libpy_real("PyThreadState_GetUnchecked");
+    }
+    return real();
 }
 
 EXPORT int my_PyType_Ready(x64emu_t* emu, void* type)

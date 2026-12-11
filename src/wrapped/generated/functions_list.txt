@@ -2829,6 +2829,7 @@
 #() iFSpppuu
 #() IFppuuuW
 #() CFiillpp
+#() CFllllpp
 #() uFEiippp
 #() uFEiuppp
 #() uFEpippi
@@ -6679,6 +6680,8 @@ wrappedlibpython:
   - PyComplex_AsCComplex
 - lFp:
   - PyUnstable_Eval_RequestCodeExtraIndex
+- pFv:
+  - _PyThreadState_UncheckedGet
 - pFl:
   - PyTuple_Pack
 - pFp:
@@ -6687,11 +6690,13 @@ wrappedlibpython:
   - PyType_FromSpec
   - PyUnicode_FromFormat
   - Py_BuildValue
+  - _Py_BuildValue_SizeT
 - iFpp:
   - PyArg_Parse
   - PyArg_ParseTuple
   - PyModule_AddFunctions
   - PyModule_AddType
+  - _PyArg_ParseTuple_SizeT
 - pFdd:
   - PyComplex_FromCComplex
 - pFpi:
@@ -6717,6 +6722,7 @@ wrappedlibpython:
   - PyArg_UnpackTuple
 - iFpppp:
   - PyArg_ParseTupleAndKeywords
+  - _PyArg_ParseTupleAndKeywords_SizeT
 - pFpppp:
   - PyCMethod_New
   - PyType_FromMetaclass
