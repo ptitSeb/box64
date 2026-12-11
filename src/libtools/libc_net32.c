@@ -579,6 +579,13 @@ typedef struct my_res_state_32_s {
 	} _u;
 } my_res_state_32_t;
 
+static void* rebase_dnsrch(void* p, char* src_def, char* dst_def)
+{
+    if(p>=(void*)src_def && p<(void*)(src_def+256))
+        return dst_def + ((char*)p - src_def);
+    return p;
+}
+
 void* convert_res_state_to_32(void* d, void* s)
 {
     if(!d || !s) return NULL;
@@ -588,11 +595,12 @@ void* convert_res_state_to_32(void* d, void* s)
     dst->retrans = src->retrans;
     dst->retry = src->retry;
     dst->options = to_ulong(src->options);
+    dst->nscount = src->nscount;
     memmove(dst->nsaddr_list, src->nsaddr_list, sizeof(dst->nsaddr_list));
     dst->id = src->id;
-    for(int i=0; i<7; ++i)
-        dst->dnsrch[i] = to_ptrv(src->dnsrch[i]);
     memmove(dst->defdname, src->defdname, sizeof(dst->defdname));
+    for(int i=0; i<7; ++i)
+        dst->dnsrch[i] = to_ptrv(rebase_dnsrch(src->dnsrch[i], src->defdname, dst->defdname));
     dst->pfcode = to_ulong(src->pfcode);
     dst->ndots = src->ndots;
     dst->nsort = src->nsort;
@@ -604,7 +612,15 @@ void* convert_res_state_to_32(void* d, void* s)
     dst->res_h_errno = src->res_h_errno;
     dst->_vcsock = src->_vcsock;
     dst->_flags = src->_flags;
-    memmove(dst->_u.pad, src->_u.pad, sizeof(dst->_u.pad));
+    dst->_u._ext.nscount = src->_u._ext.nscount;
+    for(int i=0; i<3; ++i) {
+        dst->_u._ext.nsmap[i] = src->_u._ext.nsmap[i];
+        dst->_u._ext.nssocks[i] = src->_u._ext.nssocks[i];
+        dst->_u._ext.nsaddrs[i] = to_ptrv(src->_u._ext.nsaddrs[i]);
+    }
+    dst->_u._ext.nscount6 = src->_u._ext.nscount6;
+    dst->_u._ext.nsinit = src->_u._ext.nsinit;
+    memcpy(dst->_u._ext.__glibc_reserved, src->_u._ext.__glibc_reserved, sizeof(dst->_u._ext.__glibc_reserved));
 
     return dst;
 }
@@ -615,7 +631,15 @@ void* convert_res_state_to_64(void* d, void* s)
     my_res_state_32_t* src = s;
     struct __res_state* dst = d;
 
-    memmove(dst->_u.pad, src->_u.pad, sizeof(dst->_u.pad));
+    memcpy(dst->_u._ext.__glibc_reserved, src->_u._ext.__glibc_reserved, sizeof(dst->_u._ext.__glibc_reserved));
+    dst->_u._ext.nsinit = src->_u._ext.nsinit;
+    dst->_u._ext.nscount6 = src->_u._ext.nscount6;
+    for(int i=2; i>=0; --i) {
+        dst->_u._ext.nsaddrs[i] = from_ptrv(src->_u._ext.nsaddrs[i]);
+        dst->_u._ext.nssocks[i] = src->_u._ext.nssocks[i];
+        dst->_u._ext.nsmap[i] = src->_u._ext.nsmap[i];
+    }
+    dst->_u._ext.nscount = src->_u._ext.nscount;
     dst->_flags = src->_flags;
     dst->_vcsock = src->_vcsock;
     dst->res_h_errno = src->res_h_errno;
@@ -627,11 +651,12 @@ void* convert_res_state_to_64(void* d, void* s)
     dst->nsort = src->nsort;
     dst->ndots = src->ndots;
     dst->pfcode = from_ulong(src->pfcode);
-    memmove(dst->defdname, src->defdname, sizeof(dst->defdname));
     for(int i=6; i>=0; --i)
-        dst->dnsrch[i] = from_ptrv(src->dnsrch[i]);
+        dst->dnsrch[i] = rebase_dnsrch(from_ptrv(src->dnsrch[i]), src->defdname, dst->defdname);
+    memmove(dst->defdname, src->defdname, sizeof(dst->defdname));
     dst->id = src->id;
     memmove(dst->nsaddr_list, src->nsaddr_list, sizeof(dst->nsaddr_list));
+    dst->nscount = src->nscount;
     dst->options = from_ulong(src->options);
     dst->retry = src->retry;
     dst->retrans = src->retrans;
@@ -677,6 +702,59 @@ EXPORT int my32_res_search(x64emu_t* emu, void* dname, int class, int type, void
 {
     convert_res_state_to_64(emu->res_state_64, emu->res_state_32);
     int ret = res_search(dname, class, type, answer, anslen);
+    emu->libc_herr = h_errno;
+    return ret;
+}
+
+void __res_iclose(res_state statp, int free_addr);   // GLIBC_PRIVATE, not in headers
+static struct __res_state* res_state_get64(x64emu_t* emu, void* statp, struct __res_state* tmp)
+{
+    struct __res_state* st = (statp && statp==emu->res_state_32 && emu->res_state_64)?emu->res_state_64:tmp;
+    convert_res_state_to_64(st, statp);
+    return st;
+}
+
+EXPORT int my32___res_ninit(x64emu_t* emu, void* statp)
+{
+    struct __res_state tmp = {0};
+    struct __res_state* st = res_state_get64(emu, statp, &tmp);
+    int ret = res_ninit(st);
+    convert_res_state_to_32(statp, st);
+    return ret;
+}
+
+EXPORT void my32___res_nclose(x64emu_t* emu, void* statp)
+{
+    struct __res_state tmp = {0};
+    struct __res_state* st = res_state_get64(emu, statp, &tmp);
+    res_nclose(st);
+    convert_res_state_to_32(statp, st);
+}
+
+EXPORT void my32___res_iclose(x64emu_t* emu, void* statp, int free_addr)
+{
+    struct __res_state tmp = {0};
+    struct __res_state* st = res_state_get64(emu, statp, &tmp);
+    __res_iclose(st, free_addr);
+    convert_res_state_to_32(statp, st);
+}
+
+EXPORT int my32_res_nquery(x64emu_t* emu, void* statp, void* dname, int class, int type, void* answer, int anslen)
+{
+    struct __res_state tmp = {0};
+    struct __res_state* st = res_state_get64(emu, statp, &tmp);
+    int ret = res_nquery(st, dname, class, type, answer, anslen);
+    convert_res_state_to_32(statp, st);
+    emu->libc_herr = h_errno;
+    return ret;
+}
+
+EXPORT int my32_res_nsearch(x64emu_t* emu, void* statp, void* dname, int class, int type, void* answer, int anslen)
+{
+    struct __res_state tmp = {0};
+    struct __res_state* st = res_state_get64(emu, statp, &tmp);
+    int ret = res_nsearch(st, dname, class, type, answer, anslen);
+    convert_res_state_to_32(statp, st);
     emu->libc_herr = h_errno;
     return ret;
 }

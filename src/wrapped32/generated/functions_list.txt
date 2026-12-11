@@ -200,7 +200,6 @@
 #() vFlu -> vFlu
 #() vFlp -> vFlp
 #() vFLp -> vFLp
-#() vEpi -> vEpi
 #() vFpi -> vFpi
 #() vFpC -> vFpC
 #() vFpu -> vFpu
@@ -1798,7 +1797,6 @@
 #() iFupLpLp -> iFupLpLp
 #() iFpiippp -> iFpiippp
 #() iFppiiii -> iFppiiii
-#() iFppiipi -> iFppiipi
 #() iFppipip -> iFppipip
 #() iFppippi -> iFppippi
 #() iFppuIII -> iFppuIII
@@ -1958,6 +1956,7 @@
 #() iEEpLiipp -> iEEpLiipp
 #() iEEpLiipV -> iEEpLiipV
 #() iEEpLiLpV -> iEEpLiLpV
+#() iEEppiipi -> iEEppiipi
 #() iFEpppipp -> iFEpppipp
 #() iFEpppupp -> iFEpppupp
 #() iEEppppup -> iEEppppup
@@ -2474,6 +2473,7 @@ wrappedlibc:
   - exit
 - vEp:
   - __libc_free
+  - __res_nclose
   - __sched_cpufree
   - freeaddrinfo
   - regfree
@@ -2487,6 +2487,7 @@ wrappedlibc:
   - __close_nocancel
 - iEL:
 - iEp:
+  - __res_ninit
   - shmdt
   - sysinfo
 - iEO:
@@ -2552,6 +2553,7 @@ wrappedlibc:
   - asctime
 - vEip:
 - vEpi:
+  - __res_iclose
   - _obstack_newchunk
 - vEpu:
 - vEpp:
@@ -2756,6 +2758,9 @@ wrappedlibc:
 - iEpLiipp:
 - iEpLiipV:
 - iEpLiLpV:
+- iEppiipi:
+  - res_nquery
+  - res_nsearch
 - iFpppupp:
   - gethostbyname_r
 - iEppppup:
@@ -3211,9 +3216,10 @@ wrappedlibresolv:
   - __res_search
 - iFppppi:
   - __dn_expand
-- iFppiipi:
+- iEppiipi:
   - __res_nquery
   - __res_nsearch
+  - res_nquery
 wrappedlibrt:
 - iEup:
   - __clock_getres64
