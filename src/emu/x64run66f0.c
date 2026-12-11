@@ -606,6 +606,41 @@ uintptr_t Run66F0(x64emu_t *emu, rex_t rex, uintptr_t addr)
 #endif
             break;
 
+        case 0x87:                      /* XCHG Ew,Gw */
+            nextop = F8;
+            if(MODREG) {
+                emu->error |= ERR_ILLEGAL;
+                return 0;
+            }
+#if defined(DYNAREC) && !defined(TEST_INTERPRETER)
+            GETEW(0);
+            GETGW;
+            if((uintptr_t)EW&1) {
+                // unaligned
+                do {
+                    tmp16u = EW->word[0] & 0xff00;
+                    tmp16u |= native_lock_read_b(ED);
+                    
+                } while(native_lock_write_b(EW, GW->byte[0]));
+                EW->word[0] = GW->word[0];
+            } else
+                // aligned
+                do {
+                    tmp16u = EW->word[0];
+                } while(native_lock_write_h(EW, GW->word[0]));
+
+            GW->word[0] = tmp16u;
+#else
+            GETEW(0);
+            GETGW;
+            pthread_mutex_lock(&my_context->mutex_lock);
+            tmp16u = GW->word[0];
+            GW->word[0] = EW->word[0];
+            EW->word[0] = tmp16u;
+            pthread_mutex_unlock(&my_context->mutex_lock);
+#endif
+            break;            
+
         case 0xF7:                      /* GRP3 Ed(,Id) */
             nextop = F8;
             if(MODREG) {
