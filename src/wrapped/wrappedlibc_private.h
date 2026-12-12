@@ -564,7 +564,11 @@ GO(gai_suspend, iFpip)
 //GO(__gconv_transliterate, 
 GO(gcvt, pFdip)
 GO(getaddrinfo, iFpppp)
-//GOM(getaddrinfo_a, iFipip)
+#ifdef ANDROID
+GO(getaddrinfo_a, iFipip)
+#else
+GOM(getaddrinfo_a, iFEipip)
+#endif
 GO(getaliasbyname, pFp)
 GO(getaliasbyname_r, iFpppLp)
 GO(getaliasent, pFv)

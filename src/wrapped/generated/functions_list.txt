@@ -5918,6 +5918,8 @@ wrappedlibc:
   - __vdprintf_chk
 - iFipii:
   - epoll_wait
+- iFipip:
+  - getaddrinfo_a
 - iFipup:
   - __xmknod
 - iFippi:

@@ -45,6 +45,7 @@ extern const char *const sys_siglist[] __asm__("__sys_siglist");
 #include <ftw.h>
 #include <sys/syscall.h>
 #include <sys/socket.h>
+#include <netdb.h>
 #include <sys/utsname.h>
 #include <sys/mman.h>
 #include <sys/types.h>
@@ -1106,7 +1107,44 @@ static void* find_help_filter_Fct(void* fct)
     return NULL;
 }
 
+// sigev_notify
+#define GO(A)   \
+static uintptr_t my_sigev_notify_fct_##A = 0;                       \
+static void my_sigev_notify_##A(union sigval a)                     \
+{                                                                   \
+    RunFunctionFmt(my_sigev_notify_fct_##A, "p", a.sival_ptr);      \
+}
+SUPER()
+#undef GO
+static void* findsigev_notifyFct(void* fct)
+{
+    if (!fct) return NULL;
+    void* p;
+    if ((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if (my_sigev_notify_fct_##A == (uintptr_t)fct) return my_sigev_notify_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if (my_sigev_notify_fct_##A == 0) { my_sigev_notify_fct_##A = (uintptr_t)fct; return my_sigev_notify_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for libc sigev_notify callback\n");
+    return NULL;
+}
+
 #undef SUPER
+
+#ifndef ANDROID
+EXPORT int my_getaddrinfo_a(x64emu_t* emu, int mode, void* list, int nitems, struct sigevent* sevp)
+{
+    struct sigevent sevent;
+    if (sevp) {
+        memcpy(&sevent, sevp, sizeof(sevent));
+        if (sevent.sigev_notify == SIGEV_THREAD)
+            sevent.sigev_notify_function = findsigev_notifyFct(sevent.sigev_notify_function);
+    }
+    return getaddrinfo_a(mode, list, nitems, sevp ? &sevent : NULL);
+}
+#endif
 
 EXPORT int my_argp_parse(x64emu_t* emu, struct argp* argp, int argc, char** argv, int flags, int* index, void* input)
 {
