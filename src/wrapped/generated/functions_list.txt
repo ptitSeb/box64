@@ -7199,6 +7199,7 @@ wrappedpulse:
   - pa_context_set_sink_input_volume
   - pa_context_set_sink_port_by_index
   - pa_context_set_sink_volume_by_index
+  - pa_context_set_source_output_volume
   - pa_context_set_source_port_by_index
   - pa_context_set_source_volume_by_index
   - pa_stream_proplist_update

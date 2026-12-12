@@ -1335,6 +1335,11 @@ EXPORT void* my_pa_context_set_sink_input_volume(x64emu_t* emu, void* context, u
     return my->pa_context_set_sink_input_volume(context, idx, volume, find_success_context_Fct(cb), data);
 }
 
+EXPORT void* my_pa_context_set_source_output_volume(x64emu_t* emu, void* context, uint32_t idx, void* volume, void* cb, void* data)
+{
+    return my->pa_context_set_source_output_volume(context, idx, volume, find_success_context_Fct(cb), data);
+}
+
 EXPORT void* my_pa_context_get_sink_info_by_index(x64emu_t* emu, void* context, uint32_t idx, void* cb, void* data)
 {
     return my->pa_context_get_sink_info_by_index(context, idx, find_module_info_Fct(cb), data);
