@@ -19,6 +19,7 @@
 #include "bridge.h"
 #include "alternate.h"
 #include "guestalloc.h"
+#include "wrapper.h"
 #ifdef BOX32
 #include "box32.h"
 #endif
@@ -151,6 +152,11 @@ static uintptr_t ga_posix_memalign_f = 0;
 static uintptr_t ga_aligned_alloc_f = 0;
 static uintptr_t ga_usable_f = 0;
 static __thread int ga_in_guest = 0;
+static uintptr_t ga_hooked_free = 0;
+static uintptr_t ga_hooked_realloc = 0;
+static uintptr_t ga_hooked_usable = 0;
+
+static void ga_install_hooks(void);
 
 static uintptr_t ga_resolve_guest(const char* name)
 {
@@ -193,6 +199,7 @@ void guest_alloc_refresh(void)
     ga_aligned_alloc_f = ga_resolve_guest("aligned_alloc");
     ga_usable_f = ga_resolve_guest("malloc_usable_size");
     ga_active = 1;
+    ga_install_hooks();
     if(changed)
         printf_log(LOG_INFO, "Guest allocator detected (malloc=%p, free=%p), guest heap enabled\n",
                    (void*)m, (void*)f);
@@ -303,6 +310,47 @@ static size_t ga_ptr_size(void* p)
     while(s < ((size_t)1<<30) && (getProtection(a+s) & PROT_READ))
         s += box64_pagesize;
     return s;
+}
+
+// guest code can be handed host heap pointers to free (like libxcb replies)
+static void ga_hook_free(void* p)
+{
+    if(p && !isGuestHeap((uintptr_t)p)) {
+        actual_free(p);
+        return;
+    }
+    RunFunctionFmtNoAlt(ga_hooked_free, "p", p);
+}
+
+static void* ga_hook_realloc(void* p, size_t size)
+{
+    if(p && !isGuestHeap((uintptr_t)p))
+        return actual_realloc(p, size);
+    return (void*)RunFunctionFmtNoAlt(ga_hooked_realloc, "pL", p, (uint64_t)size);
+}
+
+static size_t ga_hook_usable(void* p)
+{
+    if(p && !isGuestHeap((uintptr_t)p))
+        return actual_malloc_usable_size(p);
+    return (size_t)RunFunctionFmtNoAlt(ga_hooked_usable, "p", p);
+}
+
+// alternates cannot be removed, so only the first guest allocator found is hooked
+static void ga_install_hooks(void)
+{
+    if(!ga_hooked_free && ga_free_f) {
+        ga_hooked_free = ga_free_f;
+        addAlternate((void*)ga_free_f, (void*)AddCheckBridge(my_context->system, vFp, ga_hook_free, 0, "guest free hook"));
+    }
+    if(!ga_hooked_realloc && ga_realloc_f) {
+        ga_hooked_realloc = ga_realloc_f;
+        addAlternate((void*)ga_realloc_f, (void*)AddCheckBridge(my_context->system, pFpL, ga_hook_realloc, 0, "guest realloc hook"));
+    }
+    if(!ga_hooked_usable && ga_usable_f) {
+        ga_hooked_usable = ga_usable_f;
+        addAlternate((void*)ga_usable_f, (void*)AddCheckBridge(my_context->system, LFp, ga_hook_usable, 0, "guest malloc_usable_size hook"));
+    }
 }
 
 void* guest_malloc(size_t size)
