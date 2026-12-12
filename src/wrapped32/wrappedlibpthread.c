@@ -21,19 +21,6 @@
 static const char* libpthreadName = "libpthread.so.0";
 #define LIBNAME libpthread
 
-EXPORT int my32_pthread_rwlock_wrlock(pthread_rwlock_t *rwlock)
-{
-    return pthread_rwlock_wrlock(rwlock);
-}
-EXPORT int my32_pthread_rwlock_rdlock(pthread_rwlock_t* rwlock)
-{
-    return pthread_rwlock_rdlock(rwlock);
-}
-EXPORT int my32_pthread_rwlock_unlock(pthread_rwlock_t *rwlock)
-{
-    return pthread_rwlock_unlock(rwlock);
-}
-
 EXPORT int32_t my32_pthread_atfork(x64emu_t *emu, void* prepare, void* parent, void* child)
 {
     // this is partly incorrect, because the emulated functions should be executed by actual fork and not by my32_atfork...

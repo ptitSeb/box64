@@ -328,34 +328,123 @@ EXPORT void my32___pthread_unregister_cancel(x64emu_t* emu, i386_unwind_buff_t* 
 }
 
 #define X86_RWLOCK_SIZE    32
-EXPORT int my32_pthread_rwlock_init(void* rdlock, void* attr)
+typedef struct i386_rwlock_s {
+    uint32_t    readers;
+    uint32_t    writers;
+    uint32_t    wrphase_futex;
+    uint32_t    writers_futex;
+    ptr_t       real_rwlock;    // __pad3
+    uint32_t    sign;           // __pad4
+    uint8_t     flags;
+    uint8_t     shared;
+    int8_t      rwelision;
+    uint8_t     pad2;
+    int32_t     cur_writer;     // also native __shared for an in place (process shared) rwlock
+} i386_rwlock_t;
+#define RWLOCK_SIGN 0xbad0f1a6
+static pthread_mutex_t mutex_rwlock = PTHREAD_MUTEX_INITIALIZER;
+
+static void inplace_rwlock_call(void* rdlock, void* attr, int destroy, int* ret)
 {
-    // the structure is bigger, but the "active" part should be the same size, so just save/restoore the padding at init
+    // the structure is bigger, but the "active" part should be the same size, so just save/restore the padding
     uint8_t buff[sizeof(pthread_rwlock_t)];
-    if(rdlock && sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE) {
+    if(sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE)
         memcpy(buff, rdlock+X86_RWLOCK_SIZE, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
-    }
-    int ret = pthread_rwlock_init(rdlock, attr);
-    if(rdlock && sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE) {
+    *ret = destroy?pthread_rwlock_destroy(rdlock):pthread_rwlock_init(rdlock, attr);
+    if(sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE)
         memcpy(rdlock+X86_RWLOCK_SIZE, buff, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
+}
+
+static pthread_rwlock_t* newNativeRWLock(void* attr, int kind)
+{
+    pthread_rwlock_t* ret = box32_calloc(1, sizeof(pthread_rwlock_t));
+    if(attr)
+        pthread_rwlock_init(ret, attr);
+    else {
+        pthread_rwlockattr_t a;
+        pthread_rwlockattr_init(&a);
+        pthread_rwlockattr_setkind_np(&a, kind);
+        pthread_rwlock_init(ret, &a);
+        pthread_rwlockattr_destroy(&a);
     }
     return ret;
+}
+
+static pthread_rwlock_t* getNativeRWLock(void* rdlock)
+{
+    i386_rwlock_t* rw = rdlock;
+    if(__atomic_load_n(&rw->sign, __ATOMIC_ACQUIRE)==RWLOCK_SIGN)
+        return from_ptrv(rw->real_rwlock);
+    if(rw->cur_writer)
+        return rdlock;
+    pthread_mutex_lock(&mutex_rwlock);
+    if(rw->sign!=RWLOCK_SIGN) {
+        rw->real_rwlock = to_ptrv(newNativeRWLock(NULL, rw->flags));
+        __atomic_store_n(&rw->sign, RWLOCK_SIGN, __ATOMIC_RELEASE);
+    }
+    pthread_mutex_unlock(&mutex_rwlock);
+    return from_ptrv(rw->real_rwlock);
+}
+
+EXPORT int my32_pthread_rwlock_init(void* rdlock, void* attr)
+{
+    if(!rdlock)
+        return EINVAL;
+    i386_rwlock_t* rw = rdlock;
+    int pshared = PTHREAD_PROCESS_PRIVATE;
+    if(attr)
+        pthread_rwlockattr_getpshared(attr, &pshared);
+    int ret;
+    if(pshared==PTHREAD_PROCESS_SHARED) {
+        inplace_rwlock_call(rdlock, attr, 0, &ret);
+        return ret;
+    }
+    memset(rw, 0, X86_RWLOCK_SIZE);
+    rw->real_rwlock = to_ptrv(newNativeRWLock(attr, 0));
+    __atomic_store_n(&rw->sign, RWLOCK_SIGN, __ATOMIC_RELEASE);
+    return 0;
 }
 EXPORT int my32___pthread_rwlock_init(void*, void*) __attribute__((alias("my32_pthread_rwlock_init")));
 
 EXPORT int my32_pthread_rwlock_destroy(void* rdlock)
 {
-    // the structure is bigger, but the "active" part should be the same size, so just save/restore the padding at init
-    uint8_t buff[sizeof(pthread_rwlock_t)];
-    if(rdlock && sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE) {
-        memcpy(buff, rdlock+X86_RWLOCK_SIZE, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
-    }
-    int ret = pthread_rwlock_destroy(rdlock);
-    if(rdlock && sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE) {
-        memcpy(rdlock+X86_RWLOCK_SIZE, buff, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
-    }
+    i386_rwlock_t* rw = rdlock;
+    int ret = 0;
+    if(rw->sign==RWLOCK_SIGN) {
+        pthread_rwlock_t* n = from_ptrv(rw->real_rwlock);
+        ret = pthread_rwlock_destroy(n);
+        box32_free(n);
+        rw->sign = 0;
+        rw->real_rwlock = 0;
+    } else if(rw->cur_writer)
+        inplace_rwlock_call(rdlock, NULL, 1, &ret);
     return ret;
 }
+EXPORT int my32___pthread_rwlock_destroy(void*) __attribute__((alias("my32_pthread_rwlock_destroy")));
+
+EXPORT int my32_pthread_rwlock_rdlock(void* rdlock)
+{
+    return pthread_rwlock_rdlock(getNativeRWLock(rdlock));
+}
+EXPORT int my32___pthread_rwlock_rdlock(void*) __attribute__((alias("my32_pthread_rwlock_rdlock")));
+EXPORT int my32_pthread_rwlock_tryrdlock(void* rdlock)
+{
+    return pthread_rwlock_tryrdlock(getNativeRWLock(rdlock));
+}
+EXPORT int my32_pthread_rwlock_wrlock(void* rdlock)
+{
+    return pthread_rwlock_wrlock(getNativeRWLock(rdlock));
+}
+EXPORT int my32___pthread_rwlock_wrlock(void*) __attribute__((alias("my32_pthread_rwlock_wrlock")));
+EXPORT int my32_pthread_rwlock_trywrlock(void* rdlock)
+{
+    return pthread_rwlock_trywrlock(getNativeRWLock(rdlock));
+}
+EXPORT int my32_pthread_rwlock_unlock(void* rdlock)
+{
+    return pthread_rwlock_unlock(getNativeRWLock(rdlock));
+}
+EXPORT int my32___pthread_rwlock_unlock(void*) __attribute__((alias("my32_pthread_rwlock_unlock")));
 
 EXPORT void my32___pthread_unwind_next(x64emu_t* emu, void* p)
 {

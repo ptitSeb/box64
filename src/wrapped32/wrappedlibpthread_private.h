@@ -133,21 +133,21 @@ GO(pthread_rwlockattr_getpshared, iEpp)
 GO(pthread_rwlockattr_init, iEp)
 GO(pthread_rwlockattr_setkind_np, iEpi)
 GO(pthread_rwlockattr_setpshared, iEpi)
-// __pthread_rwlock_destroy
+GOM(__pthread_rwlock_destroy, iEp)  //%noE
 GOM(pthread_rwlock_destroy, iEp)    //%noE
 GOM(__pthread_rwlock_init, iEpp)    //%noE
 GOM(pthread_rwlock_init, iEpp)  //%noE
-GO(__pthread_rwlock_rdlock, iEp)
-GO(pthread_rwlock_rdlock, iEp)
+GOM(__pthread_rwlock_rdlock, iEp)   //%noE
+GOM(pthread_rwlock_rdlock, iEp) //%noE
 // pthread_rwlock_timedrdlock
 // pthread_rwlock_timedwrlock
 // __pthread_rwlock_tryrdlock
-GO(pthread_rwlock_tryrdlock, iEp)
+GOM(pthread_rwlock_tryrdlock, iEp) //%noE
 // __pthread_rwlock_trywrlock
-GO(pthread_rwlock_trywrlock, iEp)
-GO(__pthread_rwlock_unlock, iEp)
+GOM(pthread_rwlock_trywrlock, iEp) //%noE
+GOM(__pthread_rwlock_unlock, iEp)   //%noE
 GOM(pthread_rwlock_unlock, iEp) //%noE
-GO(__pthread_rwlock_wrlock, iEp)
+GOM(__pthread_rwlock_wrlock, iEp)   //%noE
 GOM(pthread_rwlock_wrlock, iEp) //%noE
 GO(pthread_self, hEv)
 GOM(pthread_setaffinity_np, iEEhup)
