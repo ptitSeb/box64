@@ -496,3 +496,42 @@ arm64_x31_hash:
     bne     4b
 5:
     ret
+
+#ifdef BOX64EC
+.macro ec_sym_alias sym
+    .global "#\sym"
+    .set "#\sym", \sym
+.endm
+ec_sym_alias arm64_lock_read_b
+ec_sym_alias arm64_lock_write_b
+ec_sym_alias arm64_lock_read_h
+ec_sym_alias arm64_lock_write_h
+ec_sym_alias arm64_lock_read_d
+ec_sym_alias arm64_lock_write_d
+ec_sym_alias arm64_lock_read_dd
+ec_sym_alias arm64_lock_write_dd
+ec_sym_alias arm64_lock_read_dq
+ec_sym_alias arm64_lock_write_dq
+ec_sym_alias arm64_lock_xchg_dd
+ec_sym_alias arm64_lock_xchg_d
+ec_sym_alias arm64_lock_xchg_h
+ec_sym_alias arm64_lock_xchg_b
+ec_sym_alias arm64_lock_storeifnull
+ec_sym_alias arm64_lock_storeifnull_d
+ec_sym_alias arm64_lock_storeifref
+ec_sym_alias arm64_lock_storeifref2
+ec_sym_alias arm64_lock_storeifref_d
+ec_sym_alias arm64_lock_storeifref2_d
+ec_sym_alias arm64_lock_decifnot0b
+ec_sym_alias arm64_lock_storeb
+ec_sym_alias arm64_lock_incif0
+ec_sym_alias arm64_lock_inc
+ec_sym_alias arm64_lock_decifnot0
+ec_sym_alias arm64_lock_store
+ec_sym_alias arm64_lock_store_dd
+ec_sym_alias arm64_lock_get_b
+ec_sym_alias arm64_lock_get_d
+ec_sym_alias arm64_lock_get_dd
+ec_sym_alias arm64_crc
+ec_sym_alias arm64_x31_hash
+#endif

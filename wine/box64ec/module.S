@@ -815,6 +815,8 @@ ExitFunctionSuspendPoint:
     /* Continue into KiUser (or any PC) with SP = frame.
      * x0 = PC, x1 = SP. Used by STATUS_EMULATION_SYSCALL (H62). */
     .globl Box64EC_JumpSetStack
+    .globl "#Box64EC_JumpSetStack"
+"#Box64EC_JumpSetStack":
 Box64EC_JumpSetStack:
     mov     sp, x1
     br      x0
@@ -824,6 +826,8 @@ Box64EC_JumpSetStack:
     /* x0 = ARM64_NT_CONTEXT*, x1 = Alert                                  */
     /* ------------------------------------------------------------------ */
     .globl Box64EC_NtContinueNative
+    .globl "#Box64EC_NtContinueNative"
+"#Box64EC_NtContinueNative":
 Box64EC_NtContinueNative:
     adrp    x16, Box64EC_WineSyscallDispatcher
     ldr     x16, [x16, :lo12:Box64EC_WineSyscallDispatcher]
@@ -844,6 +848,8 @@ Box64EC_NtContinueNative:
     /* x28 are never live in C here.                                       */
     /* ------------------------------------------------------------------ */
     .globl Box64EC_SetJmp
+    .globl "#Box64EC_SetJmp"
+"#Box64EC_SetJmp":
 Box64EC_SetJmp:
     stp     x19, x20, [x0, #0x00]
     stp     x21, x22, [x0, #0x10]
@@ -859,6 +865,8 @@ Box64EC_SetJmp:
     ret
 
     .globl Box64EC_LongJmp
+    .globl "#Box64EC_LongJmp"
+"#Box64EC_LongJmp":
 Box64EC_LongJmp:
     ldp     x19, x20, [x0, #0x00]
     ldp     x21, x22, [x0, #0x10]

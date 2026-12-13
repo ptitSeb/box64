@@ -98,4 +98,6 @@
 .endm
 
 define_prolog arm64_prolog, 0
+.global "#arm64_prolog"
+.set "#arm64_prolog", arm64_prolog
 define_prolog arm64_prolog_callback, 1
