@@ -10,6 +10,8 @@
 #include <setjmp.h>
 #include <sys/mman.h>
 #include <dlfcn.h>
+#include <sys/syscall.h>
+#include <linux/futex.h>
 
 #include "os.h"
 #include "debug.h"
@@ -327,122 +329,118 @@ EXPORT void my32___pthread_unregister_cancel(x64emu_t* emu, i386_unwind_buff_t* 
     }
 }
 
-#define X86_RWLOCK_SIZE    32
 typedef struct i386_rwlock_s {
-    uint32_t    readers;
-    uint32_t    writers;
-    uint32_t    wrphase_futex;
-    uint32_t    writers_futex;
-    ptr_t       real_rwlock;    // __pad3
-    uint32_t    sign;           // __pad4
+    uint32_t    lock;
+    uint32_t    waiters;
+    uint32_t    pad[4];
     uint8_t     flags;
     uint8_t     shared;
-    int8_t      rwelision;
-    uint8_t     pad2;
-    int32_t     cur_writer;     // also native __shared for an in place (process shared) rwlock
+    uint8_t     pad2[6];
 } i386_rwlock_t;
-#define RWLOCK_SIGN 0xbad0f1a6
-static pthread_mutex_t mutex_rwlock = PTHREAD_MUTEX_INITIALIZER;
+#define RWLOCK_WRITER   0x7fffffffu
+#define RWLOCK_WAITING  0x80000000u
 
-static void inplace_rwlock_call(void* rdlock, void* attr, int destroy, int* ret)
+static int rwlock_futex_op(i386_rwlock_t* rw, int op)
 {
-    // the structure is bigger, but the "active" part should be the same size, so just save/restore the padding
-    uint8_t buff[sizeof(pthread_rwlock_t)];
-    if(sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE)
-        memcpy(buff, rdlock+X86_RWLOCK_SIZE, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
-    *ret = destroy?pthread_rwlock_destroy(rdlock):pthread_rwlock_init(rdlock, attr);
-    if(sizeof(pthread_rwlock_t)>X86_RWLOCK_SIZE)
-        memcpy(rdlock+X86_RWLOCK_SIZE, buff, sizeof(pthread_rwlock_t)-X86_RWLOCK_SIZE);
+    return rw->shared ? op : (op | FUTEX_PRIVATE_FLAG);
 }
 
-static pthread_rwlock_t* newNativeRWLock(void* attr, int kind)
+static void rwlock_wait(i386_rwlock_t* rw, int writer)
 {
-    pthread_rwlock_t* ret = box32_calloc(1, sizeof(pthread_rwlock_t));
-    if(attr)
-        pthread_rwlock_init(ret, attr);
-    else {
-        pthread_rwlockattr_t a;
-        pthread_rwlockattr_init(&a);
-        pthread_rwlockattr_setkind_np(&a, kind);
-        pthread_rwlock_init(ret, &a);
-        pthread_rwlockattr_destroy(&a);
-    }
-    return ret;
+    uint32_t val = __atomic_load_n(&rw->lock, __ATOMIC_SEQ_CST);
+    if(!val || (!writer && (val & RWLOCK_WRITER) != RWLOCK_WRITER))
+        return;
+    __atomic_add_fetch(&rw->waiters, 1, __ATOMIC_SEQ_CST);
+    __atomic_compare_exchange_n(&rw->lock, &val, val | RWLOCK_WAITING, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+    syscall(SYS_futex, &rw->lock, rwlock_futex_op(rw, FUTEX_WAIT), val | RWLOCK_WAITING, NULL, NULL, 0);
+    __atomic_sub_fetch(&rw->waiters, 1, __ATOMIC_SEQ_CST);
 }
 
-static pthread_rwlock_t* getNativeRWLock(void* rdlock)
+static void rwlock_spin(i386_rwlock_t* rw)
 {
-    i386_rwlock_t* rw = rdlock;
-    if(__atomic_load_n(&rw->sign, __ATOMIC_ACQUIRE)==RWLOCK_SIGN)
-        return from_ptrv(rw->real_rwlock);
-    if(rw->cur_writer)
-        return rdlock;
-    pthread_mutex_lock(&mutex_rwlock);
-    if(rw->sign!=RWLOCK_SIGN) {
-        rw->real_rwlock = to_ptrv(newNativeRWLock(NULL, rw->flags));
-        __atomic_store_n(&rw->sign, RWLOCK_SIGN, __ATOMIC_RELEASE);
-    }
-    pthread_mutex_unlock(&mutex_rwlock);
-    return from_ptrv(rw->real_rwlock);
+    for(int i = 0; i < 100 && __atomic_load_n(&rw->lock, __ATOMIC_RELAXED) && !__atomic_load_n(&rw->waiters, __ATOMIC_RELAXED); ++i)
+        __asm__ __volatile__("" ::: "memory");
 }
 
 EXPORT int my32_pthread_rwlock_init(void* rdlock, void* attr)
 {
-    if(!rdlock)
-        return EINVAL;
     i386_rwlock_t* rw = rdlock;
     int pshared = PTHREAD_PROCESS_PRIVATE;
-    if(attr)
+    int kind = PTHREAD_RWLOCK_DEFAULT_NP;
+    if(attr) {
         pthread_rwlockattr_getpshared(attr, &pshared);
-    int ret;
-    if(pshared==PTHREAD_PROCESS_SHARED) {
-        inplace_rwlock_call(rdlock, attr, 0, &ret);
-        return ret;
+        pthread_rwlockattr_getkind_np(attr, &kind);
     }
-    memset(rw, 0, X86_RWLOCK_SIZE);
-    rw->real_rwlock = to_ptrv(newNativeRWLock(attr, 0));
-    __atomic_store_n(&rw->sign, RWLOCK_SIGN, __ATOMIC_RELEASE);
+    memset(rw, 0, sizeof(*rw));
+    rw->flags = kind;
+    rw->shared = pshared == PTHREAD_PROCESS_SHARED;
     return 0;
 }
 EXPORT int my32___pthread_rwlock_init(void*, void*) __attribute__((alias("my32_pthread_rwlock_init")));
 
 EXPORT int my32_pthread_rwlock_destroy(void* rdlock)
 {
-    i386_rwlock_t* rw = rdlock;
-    int ret = 0;
-    if(rw->sign==RWLOCK_SIGN) {
-        pthread_rwlock_t* n = from_ptrv(rw->real_rwlock);
-        ret = pthread_rwlock_destroy(n);
-        box32_free(n);
-        rw->sign = 0;
-        rw->real_rwlock = 0;
-    } else if(rw->cur_writer)
-        inplace_rwlock_call(rdlock, NULL, 1, &ret);
-    return ret;
+    return 0;
 }
 EXPORT int my32___pthread_rwlock_destroy(void*) __attribute__((alias("my32_pthread_rwlock_destroy")));
 
-EXPORT int my32_pthread_rwlock_rdlock(void* rdlock)
-{
-    return pthread_rwlock_rdlock(getNativeRWLock(rdlock));
-}
-EXPORT int my32___pthread_rwlock_rdlock(void*) __attribute__((alias("my32_pthread_rwlock_rdlock")));
 EXPORT int my32_pthread_rwlock_tryrdlock(void* rdlock)
 {
-    return pthread_rwlock_tryrdlock(getNativeRWLock(rdlock));
+    i386_rwlock_t* rw = rdlock;
+    uint32_t val = __atomic_load_n(&rw->lock, __ATOMIC_RELAXED);
+    do {
+        uint32_t cnt = val & RWLOCK_WRITER;
+        if(cnt == RWLOCK_WRITER)
+            return EBUSY;
+        if(cnt == RWLOCK_WRITER - 1)
+            return EAGAIN;
+    } while(!__atomic_compare_exchange_n(&rw->lock, &val, val + 1, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED));
+    return 0;
 }
-EXPORT int my32_pthread_rwlock_wrlock(void* rdlock)
-{
-    return pthread_rwlock_wrlock(getNativeRWLock(rdlock));
-}
-EXPORT int my32___pthread_rwlock_wrlock(void*) __attribute__((alias("my32_pthread_rwlock_wrlock")));
 EXPORT int my32_pthread_rwlock_trywrlock(void* rdlock)
 {
-    return pthread_rwlock_trywrlock(getNativeRWLock(rdlock));
+    i386_rwlock_t* rw = rdlock;
+    uint32_t val = 0;
+    return __atomic_compare_exchange_n(&rw->lock, &val, RWLOCK_WRITER, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED) ? 0 : EBUSY;
 }
+
+EXPORT int my32_pthread_rwlock_rdlock(void* rdlock)
+{
+    int ret = my32_pthread_rwlock_tryrdlock(rdlock);
+    if(ret != EBUSY)
+        return ret;
+    rwlock_spin(rdlock);
+    while((ret = my32_pthread_rwlock_tryrdlock(rdlock)) == EBUSY)
+        rwlock_wait(rdlock, 0);
+    return ret;
+}
+EXPORT int my32___pthread_rwlock_rdlock(void*) __attribute__((alias("my32_pthread_rwlock_rdlock")));
+
+EXPORT int my32_pthread_rwlock_wrlock(void* rdlock)
+{
+    int ret = my32_pthread_rwlock_trywrlock(rdlock);
+    if(ret != EBUSY)
+        return ret;
+    rwlock_spin(rdlock);
+    while((ret = my32_pthread_rwlock_trywrlock(rdlock)) == EBUSY)
+        rwlock_wait(rdlock, 1);
+    return ret;
+}
+EXPORT int my32___pthread_rwlock_wrlock(void*) __attribute__((alias("my32_pthread_rwlock_wrlock")));
+
 EXPORT int my32_pthread_rwlock_unlock(void* rdlock)
 {
-    return pthread_rwlock_unlock(getNativeRWLock(rdlock));
+    i386_rwlock_t* rw = rdlock;
+    uint32_t val = __atomic_load_n(&rw->lock, __ATOMIC_SEQ_CST);
+    uint32_t cnt, newval, waiters;
+    do {
+        cnt = val & RWLOCK_WRITER;
+        waiters = __atomic_load_n(&rw->waiters, __ATOMIC_SEQ_CST);
+        newval = (cnt == RWLOCK_WRITER || cnt == 1) ? 0 : val - 1;
+    } while(!__atomic_compare_exchange_n(&rw->lock, &val, newval, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
+    if(!newval && (waiters || (val & RWLOCK_WAITING)))
+        syscall(SYS_futex, &rw->lock, rwlock_futex_op(rw, FUTEX_WAKE), cnt, NULL, NULL, 0);
+    return 0;
 }
 EXPORT int my32___pthread_rwlock_unlock(void*) __attribute__((alias("my32_pthread_rwlock_unlock")));
 
