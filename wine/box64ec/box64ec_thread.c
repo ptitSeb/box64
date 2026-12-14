@@ -72,6 +72,12 @@ NTSTATUS WINAPI ThreadInit(void)
     emu->sbiidx[4] = &emu->zero;
     emu->x64emu_parity_tab = x86emu_parity_tab;
     reset_fpu(emu);
+    emu->segs[_CS] = 0x33;
+    emu->segs[_DS] = 0x2b;
+    emu->segs[_ES] = 0x2b;
+    emu->segs[_FS] = 0x53;
+    emu->segs[_GS] = 0x2b;
+    emu->segs[_SS] = 0x2b;
     emu->win64_teb = (uint64_t)NtCurrentTeb();
     emu->segs_offs[_GS] = (uintptr_t)emu->win64_teb;
 
@@ -80,7 +86,7 @@ NTSTATUS WINAPI ThreadInit(void)
     ctx = area->ContextAmd64;
 
     if (!ctx->AMD64_SegCs) {
-        ctx->ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_FLOATING_POINT;
+        ctx->ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER | CONTEXT_SEGMENTS | CONTEXT_FLOATING_POINT;
         ctx->AMD64_SegCs = 0x33;
         ctx->AMD64_SegDs = 0x2b;
         ctx->AMD64_SegEs = 0x2b;
