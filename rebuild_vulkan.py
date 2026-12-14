@@ -924,6 +924,7 @@ GO(wine_vkReleaseKeyedMutex, iFpUU)
 
 GO(vkCmdSetLogicOp, vFpi)
 GO(vkCmdSetPatchControlPoints, vFpu)
+GOM(vkNegotiateLoaderLayerInterfaceVersion, iFEp)
 GO(vk_icdNegotiateLoaderICDInterfaceVersion, iFp)
 """
 

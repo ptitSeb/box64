@@ -15,13 +15,11 @@
 typedef int32_t (*iFp_t)(void*);
 typedef void (*vFpp_t)(void*, void*);
 typedef void* (*pFpp_t)(void*, void*);
-typedef void (*vFpUp_t)(void*, uint64_t, void*);
 typedef void (*vFppp_t)(void*, void*, void*);
 typedef int32_t (*iFppp_t)(void*, void*, void*);
 typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFpuppp_t)(void*, uint32_t, void*, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
-typedef int32_t (*iFpUuppp_t)(void*, uint64_t, uint32_t, void*, void*, void*);
 typedef int32_t (*iFppuppp_t)(void*, void*, uint32_t, void*, void*, void*);
 typedef int32_t (*iFpppuppp_t)(void*, void*, void*, uint32_t, void*, void*, void*);
 
@@ -32,8 +30,6 @@ typedef int32_t (*iFpppuppp_t)(void*, void*, void*, uint32_t, void*, void*, void
 	GO(vkGetPhysicalDeviceProperties2, vFpp_t) \
 	GO(vkGetDeviceProcAddr, pFpp_t) \
 	GO(vkGetInstanceProcAddr, pFpp_t) \
-	GO(vkDestroyCudaFunctionNV, vFpUp_t) \
-	GO(vkDestroyCudaModuleNV, vFpUp_t) \
 	GO(vkDestroyAccelerationStructureKHR, vFppp_t) \
 	GO(vkDestroyAccelerationStructureNV, vFppp_t) \
 	GO(vkDestroyBuffer, vFppp_t) \
@@ -41,6 +37,8 @@ typedef int32_t (*iFpppuppp_t)(void*, void*, void*, uint32_t, void*, void*, void
 	GO(vkDestroyCommandPool, vFppp_t) \
 	GO(vkDestroyCuFunctionNVX, vFppp_t) \
 	GO(vkDestroyCuModuleNVX, vFppp_t) \
+	GO(vkDestroyCudaFunctionNV, vFppp_t) \
+	GO(vkDestroyCudaModuleNV, vFppp_t) \
 	GO(vkDestroyDataGraphPipelineSessionARM, vFppp_t) \
 	GO(vkDestroyDebugReportCallbackEXT, vFppp_t) \
 	GO(vkDestroyDebugUtilsMessengerEXT, vFppp_t) \
@@ -148,8 +146,8 @@ typedef int32_t (*iFpppuppp_t)(void*, void*, void*, uint32_t, void*, void*, void
 	GO(vkCreateSharedSwapchainsKHR, iFpuppp_t) \
 	GO(vkCreateDisplayModeKHR, iFppppp_t) \
 	GO(vkRegisterDisplayEventEXT, iFppppp_t) \
-	GO(vkCreateExecutionGraphPipelinesAMDX, iFpUuppp_t) \
 	GO(vkCreateComputePipelines, iFppuppp_t) \
+	GO(vkCreateExecutionGraphPipelinesAMDX, iFppuppp_t) \
 	GO(vkCreateGraphicsPipelines, iFppuppp_t) \
 	GO(vkCreateRayTracingPipelinesNV, iFppuppp_t) \
 	GO(vkCreateDataGraphPipelinesARM, iFpppuppp_t) \
