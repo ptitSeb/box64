@@ -113,7 +113,7 @@ jobs:
         run: |
           skip=true
           case "$MODIFIED_DIRS" in
-            src/dynarec/arm64)   if [[ "$PLATFORM" =~ ^(RISCV|LARCH64|PPC64LE|X64)$ ]]; then skip=false; fi ;;
+            src/dynarec/arm64)   if [[ ! "$PLATFORM" =~ ^(RISCV|LARCH64|PPC64LE|X64)$ ]]; then skip=false; fi ;;
             src/dynarec/la64)    if [[ "$PLATFORM" == "LARCH64" ]]; then skip=false; fi ;;
             src/dynarec/rv64)    if [[ "$PLATFORM" == "RISCV" ]]; then skip=false; fi ;;
             src/dynarec/ppc64le) if [[ "$PLATFORM" == "PPC64LE" ]]; then skip=false; fi ;;
