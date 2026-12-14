@@ -3111,6 +3111,10 @@ wrappedlibpthread:
   - __pthread_mutex_trylock
   - __pthread_mutex_unlock
   - __pthread_mutexattr_init
+  - __pthread_rwlock_destroy
+  - __pthread_rwlock_rdlock
+  - __pthread_rwlock_unlock
+  - __pthread_rwlock_wrlock
   - pthread_attr_destroy
   - pthread_attr_init
   - pthread_cond_broadcast
@@ -3125,6 +3129,9 @@ wrappedlibpthread:
   - pthread_mutex_unlock
   - pthread_mutexattr_init
   - pthread_rwlock_destroy
+  - pthread_rwlock_rdlock
+  - pthread_rwlock_tryrdlock
+  - pthread_rwlock_trywrlock
   - pthread_rwlock_unlock
   - pthread_rwlock_wrlock
   - sem_close

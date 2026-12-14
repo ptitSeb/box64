@@ -47,6 +47,10 @@ typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 	GO(__pthread_mutex_trylock, iEp_t) \
 	GO(__pthread_mutex_unlock, iEp_t) \
 	GO(__pthread_mutexattr_init, iEp_t) \
+	GO(__pthread_rwlock_destroy, iEp_t) \
+	GO(__pthread_rwlock_rdlock, iEp_t) \
+	GO(__pthread_rwlock_unlock, iEp_t) \
+	GO(__pthread_rwlock_wrlock, iEp_t) \
 	GO(pthread_attr_destroy, iEp_t) \
 	GO(pthread_attr_init, iEp_t) \
 	GO(pthread_cond_broadcast, iEp_t) \
@@ -61,6 +65,9 @@ typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 	GO(pthread_mutex_unlock, iEp_t) \
 	GO(pthread_mutexattr_init, iEp_t) \
 	GO(pthread_rwlock_destroy, iEp_t) \
+	GO(pthread_rwlock_rdlock, iEp_t) \
+	GO(pthread_rwlock_tryrdlock, iEp_t) \
+	GO(pthread_rwlock_trywrlock, iEp_t) \
 	GO(pthread_rwlock_unlock, iEp_t) \
 	GO(pthread_rwlock_wrlock, iEp_t) \
 	GO(sem_close, iEp_t) \
