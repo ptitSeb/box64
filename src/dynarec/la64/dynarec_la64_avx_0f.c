@@ -484,7 +484,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, in
                             dyn->lsx.lsxcache[q1].t = LSX_CACHE_YMMW;
                             XVPERMI_Q(q1, VZERO, XVPERMI_IMM_4_0(0, 2));
                         } else {
-                            VST(VZERO, xEmu, offsetof(x64emu_t, ymm[i]));
+                            VST(VZERO, xEmu, YMMOFF(i));
                         }
                     }
                     SMWRITE2();

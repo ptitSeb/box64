@@ -1463,6 +1463,16 @@ static void mmx_reflectcache(dynarec_la64_t* dyn, int ninst, int s1)
 
 // SSE / SSE2 helpers
 
+static void avx_store_reg(dynarec_la64_t* dyn, int ninst, int reg, int a, int upper_zero_pending)
+{
+    if (upper_zero_pending) {
+        VST(reg, xEmu, XMMOFF(a));
+        VST(VZERO, xEmu, YMMOFF(a));
+    } else {
+        XVST(reg, xEmu, XMMOFF(a));
+    }
+}
+
 static void sse_save_entry_cache(dynarec_la64_t* dyn, int a)
 {
     if (a < 0 || a >= 16) return;
@@ -1497,7 +1507,7 @@ int sse_get_reg(dynarec_la64_t* dyn, int ninst, int s1, int a, int forwrite)
     int ret = dyn->lsx.ssecache[a].reg;
     dyn->lsx.ssecache[a].write = forwrite;
     dyn->lsx.xmm_load |= 1 << a;
-    VLD(ret, xEmu, offsetof(x64emu_t, xmm[a])); // skip VLD if migrate from avx
+    VLD(ret, xEmu, XMMOFF(a)); // skip VLD if migrate from avx
     return ret;
 }
 
@@ -1523,7 +1533,7 @@ int sse_get_reg_scalar(dynarec_la64_t* dyn, int ninst, int s1, int a, int forwri
     int ret = dyn->lsx.ssecache[a].reg;
     dyn->lsx.ssecache[a].write = forwrite;
     dyn->lsx.xmm_load |= 1 << a;
-    VLD(ret, xEmu, offsetof(x64emu_t, xmm[a]));
+    VLD(ret, xEmu, XMMOFF(a));
     return ret;
 }
 
@@ -1557,7 +1567,7 @@ void sse_forget_reg(dynarec_la64_t* dyn, int ninst, int a)
     xmm_scalar_merge(dyn, ninst, a);
     int reg = dyn->lsx.ssecache[a].reg;
     if (dyn->lsx.lsxcache[reg].t == LSX_CACHE_XMMW)
-        VST(reg, xEmu, offsetof(x64emu_t, xmm[a]));
+        VST(reg, xEmu, XMMOFF(a));
     fpu_free_reg(dyn, dyn->lsx.ssecache[a].reg);
     dyn->lsx.ssecache[a].v = -1;
     return;
@@ -1571,7 +1581,7 @@ void sse_reflect_reg(dynarec_la64_t* dyn, int ninst, int a)
     xmm_scalar_merge(dyn, ninst, a);
     int reg = dyn->lsx.ssecache[a].reg;
     if (dyn->lsx.lsxcache[reg].t == LSX_CACHE_XMMW)
-        VST(reg, xEmu, offsetof(x64emu_t, xmm[a]));
+        VST(reg, xEmu, XMMOFF(a));
 }
 
 // purge the SSE cache for XMM0..XMM7 (to use before function native call)
@@ -1587,17 +1597,11 @@ void sse_purge07cache(dynarec_la64_t* dyn, int ninst, int s1)
             }
             dyn->lsx.xmm_used |= 1 << i;
             if (dyn->lsx.avxcache[i].v != -1 && dyn->lsx.lsxcache[dyn->lsx.avxcache[i].reg].t == LSX_CACHE_YMMW) {
-                VST(dyn->lsx.avxcache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
-                if (dyn->lsx.avxcache[i].upper_zero_pending) {
-                    VST(VZERO, xEmu, offsetof(x64emu_t, ymm[i]));
-                } else {
-                    XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[i].reg, XVPERMI_IMM_4_0(0, 1));
-                    VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[i]));
-                }
+                avx_store_reg(dyn, ninst, dyn->lsx.avxcache[i].reg, i, dyn->lsx.avxcache[i].upper_zero_pending);
                 fpu_free_reg(dyn, dyn->lsx.avxcache[i].reg);
                 dyn->lsx.avxcache[i].v = -1;
             } else if (dyn->lsx.ssecache[i].v != -1 && dyn->lsx.lsxcache[dyn->lsx.ssecache[i].reg].t == LSX_CACHE_XMMW) {
-                VST(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+                VST(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
                 fpu_free_reg(dyn, dyn->lsx.ssecache[i].reg);
                 dyn->lsx.ssecache[i].v = -1;
             }
@@ -1620,7 +1624,7 @@ static void sse_purgecache(dynarec_la64_t* dyn, int ninst, int next, int s1)
                     MESSAGE(LOG_DUMP, "\tPurge %sSSE Cache ------\n", next ? "locally " : "");
                     ++old;
                 }
-                VST(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+                VST(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
             }
             if (!next) {
                 fpu_free_reg(dyn, dyn->lsx.ssecache[i].reg);
@@ -1639,7 +1643,7 @@ static void sse_reflectcache(dynarec_la64_t* dyn, int ninst, int s1)
         if (dyn->lsx.ssecache[i].v != -1) {
             dyn->lsx.xmm_used |= 1 << i;
             if (dyn->lsx.ssecache[i].write) {
-                VST(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+                VST(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
             }
         }
 }
@@ -1677,13 +1681,11 @@ int avx_get_reg(dynarec_la64_t* dyn, int ninst, int s1, int a, int forwrite, int
     dyn->lsx.avxcache[a].upper_zero_pending = 0;
     if (width == LSX_AVX_WIDTH_128 && forwrite) {
         dyn->lsx.xmm_load |= 1 << a;
-        VLD(ret, xEmu, offsetof(x64emu_t, xmm[a]));
+        VLD(ret, xEmu, XMMOFF(a));
         dyn->lsx.avxcache[a].upper_zero_pending = 1;
     } else {
         dyn->lsx.ymm_load |= 1 << a;
-        VLD(ret, xEmu, offsetof(x64emu_t, xmm[a]));
-        VLD(SCRATCH, xEmu, offsetof(x64emu_t, ymm[a]));
-        XVPERMI_Q(ret, SCRATCH, XVPERMI_IMM_4_0(0, 2));
+        XVLD(ret, xEmu, XMMOFF(a));
     }
     return ret;
 }
@@ -1722,10 +1724,10 @@ void avx_reflect_reg_upper128(dynarec_la64_t* dyn, int ninst, int a, int forwrit
         return;
     if (dyn->lsx.lsxcache[dyn->lsx.avxcache[a].reg].t == LSX_CACHE_YMMW) {
         if (dyn->lsx.avxcache[a].upper_zero_pending) {
-            VST(VZERO, xEmu, offsetof(x64emu_t, ymm[a]));
+            VST(VZERO, xEmu, YMMOFF(a));
         } else {
             XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[a].reg, XVPERMI_IMM_4_0(0, 1));
-            VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[a]));
+            VST(SCRATCH, xEmu, YMMOFF(a));
         }
     }
     dyn->lsx.avxcache[a].v = -1;
@@ -1739,13 +1741,7 @@ void avx_forget_reg(dynarec_la64_t* dyn, int ninst, int a)
     if (dyn->lsx.avxcache[a].v == -1)
         return;
     if (dyn->lsx.lsxcache[dyn->lsx.avxcache[a].reg].t == LSX_CACHE_YMMW) {
-        VST(dyn->lsx.avxcache[a].reg, xEmu, offsetof(x64emu_t, xmm[a]));
-        if (dyn->lsx.avxcache[a].upper_zero_pending) {
-            VST(VZERO, xEmu, offsetof(x64emu_t, ymm[a]));
-        } else {
-            XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[a].reg, XVPERMI_IMM_4_0(0, 1));
-            VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[a]));
-        }
+        avx_store_reg(dyn, ninst, dyn->lsx.avxcache[a].reg, a, dyn->lsx.avxcache[a].upper_zero_pending);
     }
     fpu_free_reg(dyn, dyn->lsx.avxcache[a].reg);
     dyn->lsx.avxcache[a].v = -1;
@@ -1759,15 +1755,11 @@ void avx_reflect_reg(dynarec_la64_t* dyn, int ninst, int a)
     if (dyn->lsx.avxcache[a].v == -1)
         return;
     if (dyn->lsx.lsxcache[dyn->lsx.avxcache[a].reg].t == LSX_CACHE_YMMW) {
-        VST(dyn->lsx.avxcache[a].reg, xEmu, offsetof(x64emu_t, xmm[a]));
         if (dyn->lsx.avxcache[a].upper_zero_pending) {
             XVPERMI_Q(dyn->lsx.avxcache[a].reg, VZERO, 0b00000010);
-            VST(VZERO, xEmu, offsetof(x64emu_t, ymm[a]));
-        } else {
-            XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[a].reg, XVPERMI_IMM_4_0(0, 1));
-            VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[a]));
+            dyn->lsx.avxcache[a].upper_zero_pending = 0;
         }
-        dyn->lsx.avxcache[a].upper_zero_pending = 0;
+        XVST(dyn->lsx.avxcache[a].reg, xEmu, XMMOFF(a));
     }
 }
 
@@ -1805,13 +1797,7 @@ static void avx_purgecache(dynarec_la64_t* dyn, int ninst, int next, int s1)
                     MESSAGE(LOG_DUMP, "\tPurge %sAVX Cache ------\n", next ? "locally " : "");
                     ++old;
                 }
-                VST(dyn->lsx.avxcache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
-                if (dyn->lsx.avxcache[i].upper_zero_pending) {
-                    VST(VZERO, xEmu, offsetof(x64emu_t, ymm[i]));
-                } else {
-                    XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[i].reg, XVPERMI_IMM_4_0(0, 1));
-                    VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[i]));
-                }
+                avx_store_reg(dyn, ninst, dyn->lsx.avxcache[i].reg, i, dyn->lsx.avxcache[i].upper_zero_pending);
             } else {
                 MESSAGE(LOG_DUMP, "\tAVX Cache for YMM%d is not write, no need to store back %d\n", i, dyn->lsx.lsxcache[dyn->lsx.avxcache[i].reg].t);
             }
@@ -1856,16 +1842,10 @@ void fpu_pushcache(dynarec_la64_t* dyn, int ninst, int s1, int not07)
         MESSAGE(LOG_DUMP, "\tPush XMM/YMM Cache (%d)------\n", n);
         for (int i = start; i < 16; ++i) {
             if ((dyn->lsx.ssecache[i].v != -1) && (dyn->lsx.ssecache[i].write)) {
-                VST(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+                VST(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
             }
             if ((dyn->lsx.avxcache[i].v != -1) && (dyn->lsx.avxcache[i].write)) {
-                VST(dyn->lsx.avxcache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
-                if (dyn->lsx.avxcache[i].upper_zero_pending) {
-                    VST(VZERO, xEmu, offsetof(x64emu_t, ymm[i]));
-                } else {
-                    XVPERMI_Q(SCRATCH, dyn->lsx.avxcache[i].reg, XVPERMI_IMM_4_0(0, 1));
-                    VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[i]));
-                }
+                avx_store_reg(dyn, ninst, dyn->lsx.avxcache[i].reg, i, dyn->lsx.avxcache[i].upper_zero_pending);
             }
         }
         MESSAGE(LOG_DUMP, "\t------- Pushed XMM/YMM Cache (%d)\n", n);
@@ -1886,15 +1866,14 @@ void fpu_popcache(dynarec_la64_t* dyn, int ninst, int s1, int not07)
         MESSAGE(LOG_DUMP, "\tPop XMM/YMM Cache (%d)------\n", n);
         for (int i = start; i < 16; ++i) {
             if (dyn->lsx.ssecache[i].v != -1) {
-                VLD(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+                VLD(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
             }
             if (dyn->lsx.avxcache[i].v != -1) {
-                VLD(dyn->lsx.avxcache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
-                if (!dyn->lsx.avxcache[i].upper_zero_pending) {
-                    VLD(SCRATCH, xEmu, offsetof(x64emu_t, ymm[i]));
-                    XVPERMI_Q(dyn->lsx.avxcache[i].reg, SCRATCH, XVPERMI_IMM_4_0(0, 2));
-                } else {
+                if (dyn->lsx.avxcache[i].upper_zero_pending) {
+                    VLD(dyn->lsx.avxcache[i].reg, xEmu, XMMOFF(i));
                     XVPERMI_Q(dyn->lsx.avxcache[i].reg, VZERO, XVPERMI_IMM_4_0(0, 2));
+                } else {
+                    XVLD(dyn->lsx.avxcache[i].reg, xEmu, XMMOFF(i));
                 }
             }
         }
@@ -2168,14 +2147,12 @@ static void loadCache(dynarec_la64_t* dyn, int ninst, int stack_cnt, int s1, int
         case LSX_CACHE_YMMR:
         case LSX_CACHE_YMMW:
             MESSAGE(LOG_DUMP, "\t  - Loading %s\n", getCacheName(t, n));
-            VLD(i, xEmu, offsetof(x64emu_t, xmm[n]));
-            VLD(SCRATCH, xEmu, offsetof(x64emu_t, ymm[n]));
-            XVPERMI_Q(i, SCRATCH, XVPERMI_IMM_4_0(0, 2));
+            XVLD(i, xEmu, XMMOFF(n));
             break;
         case LSX_CACHE_XMMR:
         case LSX_CACHE_XMMW:
             MESSAGE(LOG_DUMP, "\t  - Loading %s\n", getCacheName(t, n));
-            VLD(i, xEmu, offsetof(x64emu_t, xmm[n]));
+            VLD(i, xEmu, XMMOFF(n));
             break;
         case LSX_CACHE_MM:
             MESSAGE(LOG_DUMP, "\t  - Loading %s\n", getCacheName(t, n));
@@ -2227,18 +2204,11 @@ static void unloadCache(dynarec_la64_t* dyn, int ninst, int stack_cnt, int s1, i
             break;
         case LSX_CACHE_XMMW:
             MESSAGE(LOG_DUMP, "\t  - Unloading %s\n", getCacheName(t, n));
-            VST(i, xEmu, offsetof(x64emu_t, xmm[n]));
+            VST(i, xEmu, XMMOFF(n));
             break;
         case LSX_CACHE_YMMW:
             MESSAGE(LOG_DUMP, "\t  - Unloading %s\n", getCacheName(t, n));
-            if (dyn->lsx.avxcache[n].v != -1 && dyn->lsx.avxcache[n].upper_zero_pending) {
-                VST(i, xEmu, offsetof(x64emu_t, xmm[n]));
-                VST(VZERO, xEmu, offsetof(x64emu_t, ymm[n]));
-            } else {
-                XVPERMI_Q(SCRATCH, i, XVPERMI_IMM_4_0(0, 1));
-                VST(i, xEmu, offsetof(x64emu_t, xmm[n]));
-                VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[n]));
-            }
+            avx_store_reg(dyn, ninst, i, n, dyn->lsx.avxcache[n].v != -1 && dyn->lsx.avxcache[n].upper_zero_pending);
             break;
         case LSX_CACHE_MM:
             MESSAGE(LOG_DUMP, "\t  - Unloading %s\n", getCacheName(t, n));
@@ -2446,18 +2416,12 @@ static void fpuCacheTransform(dynarec_la64_t* dyn, int ninst, int s1, int s2, in
                     cache.lsxcache[i].t = LSX_CACHE_YMMW;
                 } else if (cache.lsxcache[i].t == LSX_CACHE_YMMW && cache_i2.lsxcache[i].t == LSX_CACHE_YMMR) {
                     MESSAGE(LOG_DUMP, "\t  - Refresh %s\n", getCacheName(cache.lsxcache[i].t, cache.lsxcache[i].n));
-                    if (dyn->lsx.avxcache[cache.lsxcache[i].n].v != -1 && dyn->lsx.avxcache[cache.lsxcache[i].n].upper_zero_pending) {
-                        VST(i, xEmu, offsetof(x64emu_t, xmm[cache.lsxcache[i].n]));
-                        VST(VZERO, xEmu, offsetof(x64emu_t, ymm[cache.lsxcache[i].n]));
-                    } else {
-                        XVPERMI_Q(SCRATCH, i, XVPERMI_IMM_4_0(0, 1));
-                        VST(i, xEmu, offsetof(x64emu_t, xmm[cache.lsxcache[i].n]));
-                        VST(SCRATCH, xEmu, offsetof(x64emu_t, ymm[cache.lsxcache[i].n]));
-                    }
+                    int n = cache.lsxcache[i].n;
+                    avx_store_reg(dyn, ninst, i, n, dyn->lsx.avxcache[n].v != -1 && dyn->lsx.avxcache[n].upper_zero_pending);
                     cache.lsxcache[i].t = LSX_CACHE_YMMR;
                 } else if (cache.lsxcache[i].t == LSX_CACHE_XMMW && cache_i2.lsxcache[i].t == LSX_CACHE_XMMR) {
                     MESSAGE(LOG_DUMP, "\t  - Refreh %s\n", getCacheName(cache.lsxcache[i].t, cache.lsxcache[i].n));
-                    VST(i, xEmu, offsetof(x64emu_t, xmm[cache.lsxcache[i].n]));
+                    VST(i, xEmu, XMMOFF(cache.lsxcache[i].n));
                     cache.lsxcache[i].t = LSX_CACHE_XMMR;
                 }
             }
@@ -2590,7 +2554,7 @@ void doPreload(dynarec_la64_t* dyn, int ninst)
             dyn->lsx.ssecache[i].reg = fpu_get_reg_xmm(dyn, t, i);
             dyn->lsx.ssecache[i].write = (t == LSX_CACHE_XMMW);
             if (!dyn->lsx.ssecache[i].v) dyn->lsx.ssecache[i].write = 1;
-            VLD(dyn->lsx.ssecache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
+            VLD(dyn->lsx.ssecache[i].reg, xEmu, XMMOFF(i));
         }
         if (preload & (1u << (16 + i))) {
             int t = dyn->insts[ninst].lsx.lsxcache[i].t == LSX_CACHE_YMMW ? LSX_CACHE_YMMW : LSX_CACHE_YMMR;
@@ -2600,9 +2564,7 @@ void doPreload(dynarec_la64_t* dyn, int ninst)
             dyn->lsx.avxcache[i].upper_zero_pending = 0;
             dyn->lsx.avxcache[i].write = (t == LSX_CACHE_YMMW);
             if (!dyn->lsx.avxcache[i].v) dyn->lsx.avxcache[i].write = 1;
-            VLD(dyn->lsx.avxcache[i].reg, xEmu, offsetof(x64emu_t, xmm[i]));
-            VLD(SCRATCH, xEmu, offsetof(x64emu_t, ymm[i]));
-            XVPERMI_Q(dyn->lsx.avxcache[i].reg, SCRATCH, XVPERMI_IMM_4_0(0, 2));
+            XVLD(dyn->lsx.avxcache[i].reg, xEmu, XMMOFF(i));
         }
     }
     MESSAGE(LOG_INFO, "-------- Preload XMM/YMM\n");
