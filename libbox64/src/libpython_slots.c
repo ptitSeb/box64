@@ -662,6 +662,12 @@ static void patch_slot(void** slot, pysig_t sig)
     if (py_is_tramp(*slot))
         return;
     uintptr_t p = (uintptr_t)*slot;
+    if (isBridgeAddress(p)) {
+        void* native = GetNativeFnc(p);
+        if (native && py_is_host_code((uintptr_t)native))
+            *slot = native;
+        return;
+    }
     elfheader_t* owner = FindElfAddress(my_context, p);
     if (!owner) {
         // inherited from a native base: a host address, not an offset
