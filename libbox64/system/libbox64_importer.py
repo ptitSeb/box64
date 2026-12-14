@@ -98,10 +98,23 @@ class Finder(importlib.abc.MetaPathFinder):
         for entry in (path if path is not None else sys.path):
             if not isinstance(entry, str):
                 continue
-            candidate = os.path.join(entry, tail + X86_64_SUFFIX)
-            if os.path.isfile(candidate):
-                return importlib.util.spec_from_file_location(
-                    fullname, candidate, loader=Loader(candidate))
+            stem = os.path.join(entry, tail)
+            if os.path.isfile(stem + _HOST_SUFFIX):
+                return None
+            candidate = stem + X86_64_SUFFIX
+            if not os.path.isfile(candidate):
+                candidate = stem + ".abi3.so"
+                if not os.path.isfile(candidate):
+                    candidate = stem + ".so"
+                try:
+                    with open(candidate, "rb") as extension:
+                        header = extension.read(20)
+                except OSError:
+                    continue
+                if not (header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\x3e\x00"):
+                    return None
+            return importlib.util.spec_from_file_location(
+                fullname, candidate, loader=Loader(candidate))
         return None
 
 
