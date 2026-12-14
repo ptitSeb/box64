@@ -7729,9 +7729,13 @@ wrappedssh4:
 wrappedssl3:
 wrappedsystemd:
 - iFppV:
+  - sd_bus_message_append
   - sd_bus_message_read
 - iFppA:
+  - sd_bus_message_appendv
   - sd_bus_message_readv
+- iFppppp:
+  - sd_bus_add_match
 - iFpppppppp:
   - sd_bus_match_signal
 - iFppppppppV:
