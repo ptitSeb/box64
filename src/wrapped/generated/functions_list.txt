@@ -536,8 +536,8 @@
 #() vFpul
 #() vFpuL
 #() vFpup
+#() vFpUu
 #() vFpUU
-#() vFpUp
 #() vFpff
 #() vFpdu
 #() vFpdd
@@ -1008,7 +1008,6 @@
 #() vFEpup
 #() vFEpuV
 #() vFEpuA
-#() vFEpUp
 #() vFEpLi
 #() vFEpLp
 #() vFEppp
@@ -1129,6 +1128,8 @@
 #() vFpupp
 #() vFpUuu
 #() vFpUUu
+#() vFpUUU
+#() vFpUUp
 #() vFpUpu
 #() vFpfff
 #() vFpdii
@@ -1160,7 +1161,9 @@
 #() vFppui
 #() vFppuu
 #() vFppup
-#() vFppUu
+#() vFppUi
+#() vFppUU
+#() vFppUp
 #() vFppfi
 #() vFppff
 #() vFppdu
@@ -1513,7 +1516,7 @@
 #() uFbipp
 #() UFppii
 #() UFppip
-#() UFppuu
+#() UFppui
 #() UFbipp
 #() UFbCCC
 #() UFbCCp
@@ -1868,9 +1871,11 @@
 #() vFpiiff
 #() vFpiipp
 #() vFpiuuu
+#() vFpiUpp
 #() vFpilpp
 #() vFpipii
 #() vFpipiu
+#() vFpipUu
 #() vFpippi
 #() vFpippp
 #() vFpuiii
@@ -1881,14 +1886,11 @@
 #() vFpuuuu
 #() vFpuuup
 #() vFpuupp
-#() vFpuUpp
 #() vFpuddd
 #() vFpulul
 #() vFpulll
 #() vFpupiu
 #() vFpupup
-#() vFpupUu
-#() vFpuppp
 #() vFpUpUu
 #() vFpfffi
 #() vFpffff
@@ -1927,11 +1929,13 @@
 #() vFppuui
 #() vFppuuu
 #() vFppuup
+#() vFppuUp
 #() vFppudd
 #() vFppupi
 #() vFppupu
 #() vFppupp
 #() vFppUuu
+#() vFppUUi
 #() vFppUUu
 #() vFppUUp
 #() vFppfff
@@ -2041,6 +2045,7 @@
 #() iFpiupi
 #() iFpiupp
 #() iFpiUpi
+#() iFpiUpU
 #() iFpiLip
 #() iFpiLuu
 #() iFpipii
@@ -2071,7 +2076,6 @@
 #() iFpuupi
 #() iFpuupp
 #() iFpuUup
-#() iFpuUpU
 #() iFpulup
 #() iFpulpp
 #() iFpuLpL
@@ -2543,25 +2547,25 @@
 #() vFpipiii
 #() vFpipipp
 #() vFpipipV
+#() vFpipuup
 #() vFpipppp
 #() vFpuiiii
 #() vFpuiiiu
 #() vFpuiipp
 #() vFpuuiii
 #() vFpuuuiu
-#() vFpuuuuu
 #() vFpuuuup
 #() vFpuuupp
 #() vFpuupuu
 #() vFpuuppp
-#() vFpuUUuu
 #() vFpudddd
 #() vFpuLuuu
+#() vFpupipu
 #() vFpupuuu
-#() vFpupuup
 #() vFpupupu
 #() vFpuppuu
 #() vFpupppp
+#() vFpUUUuu
 #() vFpUUUUu
 #() vFpdddii
 #() vFpddddd
@@ -2577,6 +2581,7 @@
 #() vFppiipi
 #() vFppiipp
 #() vFppilpp
+#() vFppipup
 #() vFppipLp
 #() vFppippi
 #() vFppippp
@@ -2588,7 +2593,6 @@
 #() vFppuuup
 #() vFppuUUU
 #() vFppupii
-#() vFppupup
 #() vFppuppp
 #() vFppffff
 #() vFppdidd
@@ -2600,6 +2604,7 @@
 #() vFppLppp
 #() vFpppiip
 #() vFpppiui
+#() vFpppiup
 #() vFpppiff
 #() vFpppipi
 #() vFpppipu
@@ -2767,7 +2772,7 @@
 #() iFppuIII
 #() iFppuIup
 #() iFppuuup
-#() iFppuuLp
+#() iFppuuUp
 #() iFppuupL
 #() iFppuupp
 #() iFppufff
@@ -3111,6 +3116,7 @@
 #() vFpiiLiip
 #() vFpiipCpp
 #() vFpipipiu
+#() vFpipuupp
 #() vFpippppu
 #() vFpuiippp
 #() vFpuipppp
@@ -3120,11 +3126,10 @@
 #() vFpuupppp
 #() vFpupiiiu
 #() vFpupuuup
-#() vFpupuupp
 #() vFpuppipp
 #() vFpupppui
 #() vFpuppppi
-#() vFpUuupup
+#() vFpUuupip
 #() vFpfffppp
 #() vFpddiidd
 #() vFpdddddd
@@ -3145,13 +3150,14 @@
 #() vFppiippp
 #() vFppilppi
 #() vFppipiip
+#() vFppipiup
 #() vFppipipp
 #() vFppipppp
 #() vFppuiiip
 #() vFppuuuii
 #() vFppuupii
+#() vFppuupuu
 #() vFppupipp
-#() vFppupuup
 #() vFppUpUuu
 #() vFppddddu
 #() vFppddpiu
@@ -3179,7 +3185,6 @@
 #() iFEilpppp
 #() iFEpipupp
 #() iFEpupppp
-#() iFEpUuppp
 #() iFEpLiLpp
 #() iFEpLiLpV
 #() iFEpLpiiL
@@ -3210,6 +3215,7 @@
 #() iFpiiiiup
 #() iFpiiiipi
 #() iFpiiiuwp
+#() iFpiiiuup
 #() iFpiiifff
 #() iFpiiippi
 #() iFpiiCCCC
@@ -3235,10 +3241,9 @@
 #() iFpWppppp
 #() iFpuiiuuu
 #() iFpuiCuCp
-#() iFpuuuuup
 #() iFpuuuupp
+#() iFpupiUpU
 #() iFpupuupp
-#() iFpupuLpL
 #() iFpupupui
 #() iFpuppppp
 #() iFpliippp
@@ -3493,12 +3498,12 @@
 #() vFpiiiiiii
 #() vFpiiiiiip
 #() vFpiiiipii
+#() vFpiiiuipp
 #() vFpiLLiipi
 #() vFpiLpiiuu
-#() vFpuuuuupp
-#() vFpuuULipp
+#() vFpipuupup
+#() vFpuiUUipp
 #() vFpudddddd
-#() vFpupuupup
 #() vFpuppippp
 #() vFpuppLLLL
 #() vFpliicppp
@@ -3507,13 +3512,13 @@
 #() vFpLpLpLpp
 #() vFpLppiipi
 #() vFppiiiiii
+#() vFppipiupi
 #() vFppipipiu
 #() vFppipppui
 #() vFppippppi
 #() vFppippppp
 #() vFppuuiiii
 #() vFppuupUUu
-#() vFppupuupu
 #() vFppuppiii
 #() vFppuppiiu
 #() vFpplpLplp
@@ -3553,6 +3558,7 @@
 #() iFupipppip
 #() iFdiippppL
 #() iFpiiiiiiu
+#() iFpiiiuuup
 #() iFpiiipppi
 #() iFpiiupppp
 #() iFpiuiiLLL
@@ -3570,7 +3576,6 @@
 #() iFpuuiiuuu
 #() iFpuuipppp
 #() iFpuuuiiii
-#() iFpuuuuuup
 #() iFpuuuuppp
 #() iFpuuupupu
 #() iFpuupuupp
@@ -3595,7 +3600,7 @@
 #() iFppipiipi
 #() iFppuiiuuu
 #() iFppuuuuuu
-#() iFppuuLpUu
+#() iFppuuUpUu
 #() iFppuppppp
 #() iFppliiiii
 #() iFppLpLpLi
@@ -7816,9 +7821,6 @@ wrappedvulkan:
 - pFpp:
   - vkGetDeviceProcAddr
   - vkGetInstanceProcAddr
-- vFpUp:
-  - vkDestroyCudaFunctionNV
-  - vkDestroyCudaModuleNV
 - vFppp:
   - vkDestroyAccelerationStructureKHR
   - vkDestroyAccelerationStructureNV
@@ -7827,6 +7829,8 @@ wrappedvulkan:
   - vkDestroyCommandPool
   - vkDestroyCuFunctionNVX
   - vkDestroyCuModuleNVX
+  - vkDestroyCudaFunctionNV
+  - vkDestroyCudaModuleNV
   - vkDestroyDataGraphPipelineSessionARM
   - vkDestroyDebugReportCallbackEXT
   - vkDestroyDebugUtilsMessengerEXT
@@ -7938,10 +7942,9 @@ wrappedvulkan:
 - iFppppp:
   - vkCreateDisplayModeKHR
   - vkRegisterDisplayEventEXT
-- iFpUuppp:
-  - vkCreateExecutionGraphPipelinesAMDX
 - iFppuppp:
   - vkCreateComputePipelines
+  - vkCreateExecutionGraphPipelinesAMDX
   - vkCreateGraphicsPipelines
   - vkCreateRayTracingPipelinesNV
 - iFpppuppp:
