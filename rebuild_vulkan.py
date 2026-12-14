@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 
+# Usage: ./rebuild_vulkan.py
+# You need 'vk.xml' in the cwd.
+# There will be another script outputted as well; follow the instructions displayed.
+
 # tail -n+4 ... | sed 's/^\([^(]*\)[(]\([^,]*\),/\20\t\1(\2,/' | sort | sed 's/^[^\t]*0\t//'
 
 import reg
@@ -879,6 +883,7 @@ for cmdname, elt in registry.cmddict.items():
 sorted_commands = sorted(commands.keys())
 
 lines = []
+signatures = []
 for cmdname in sorted_commands:
 	cmd = commands[cmdname]
 	try:
@@ -894,17 +899,22 @@ for cmdname in sorted_commands:
 			comment = " // " + ', '.join(map((lambda nty: f"{nty[1]} {nty[0]}"), nones))
 		if is_my:
 			go = "//GOM("
+			dosig = lambda s: None
 		elif has_none:
 			go = "//GO("
+			dosig = lambda s: None
 		else:
 			go = "GO("
+			dosig = lambda s: signatures.append(s)
 		def conv(s: str | None) -> str:
 			return s if s is not None else '?'
 		if len(cmd[1]) == 0:
 			conv_args = 'v'
 		else:
 			conv_args = ''.join(conv(arg[1][1].conv) for arg in cmd[1])
-		line = f"{go}{cmdname}, {conv(conv_ret)}F{'E' if is_my else ''}{conv_args}){comment}"
+		sig = f"{conv(conv_ret)}F{'E' if is_my else ''}{conv_args}"
+		dosig(sig)
+		line = f"{go}{cmdname}, {sig}){comment}"
 		lines.append(line)
 	except Exception as e:
 		print(cmdname)
@@ -932,3 +942,45 @@ with open("src/wrapped/wrappedvulkan_private.h", "w") as f:
 	f.write(header)
 	f.write('\n'.join(lines))
 	f.write(guard)
+
+pre = """Now src/libtools/vulkanoverlay.c must be updated. Run the following script:
+#!/usr/bin/env python3
+
+sort_order = ['v', 'W', 'i', 'u', 'I', 'U', 'L', 'p', 'f', 'b']
+types = {
+	'v': "void",
+	'W': "uint16_t",
+	'i': "int",
+	'u': "uint32_t",
+	'I': "int64_t",
+	'U': "uint64_t",
+	'L': "size_t",
+	'p': "void*",
+	'f': "float",
+	'b': "void*"
+}
+def sort_key(s):
+	def letter_idx(c):
+		if c in sort_order:
+			return sort_order.index(c)
+		else:
+			assert False, c
+	return (letter_idx(s[0]), len(s), [letter_idx(c) for c in s[2:]])
+
+l = sorted("""
+post = """, key=sort_key)
+
+for k in l:
+	if len(k) <= 11:
+		spaces = " " * (12 - len(k))
+	else:
+		spaces = " " * (20 - len(k))
+	rettype = types[k[0]]
+	letter = "abcdefghijklmno"
+	callstr = f"F{len(k) - 2}(A, SIGFMT(B), N);"
+	if k[0] != 'v':
+		callstr = f"return ({rettype}){callstr}"
+	print(f"#define GO_{k}(A, B, N){spaces}static {rettype} my_##A##_##N({', '.join(f"{types[c]} {letter[i]}" for i, c in enumerate(k[2:]))}) {{{callstr}}}")
+
+and paste (overwrite) the result at the appropriate location."""
+print(f"{pre}{signatures}{post}")
