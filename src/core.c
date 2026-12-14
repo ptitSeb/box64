@@ -217,7 +217,7 @@ void SetYmmMode(void)
 {
     #ifdef ARM64
     printf_log(LOG_DEBUG, "Using separate xmm/ymm registers\n");
-    #elif defined(RV64)
+    #elif defined(RV64) || defined(LA64)
     box64_ymm_split = 0;
     printf_log(LOG_DEBUG, "Using unified xmm/ymm registers\n");
     #else

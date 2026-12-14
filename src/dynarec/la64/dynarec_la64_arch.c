@@ -255,7 +255,7 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
     while (ymm_zero) {
         int r = __builtin_ctz(ymm_zero);
         ymm_zero &= ymm_zero - 1;
-        emu->ymm[r].u128 = 0;
+        getYMM(emu, r)->u128 = 0;
     }
     if (arch->rsp && !arch->host_call) emu->regs[_SP].q[0] += arch->rsp;
     if (arch->x87delta) {
@@ -300,14 +300,14 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
             for (int i = 0; i < 16; ++i) {
                 if (!((xmm >> i) & 1) && !((ymm >> i) & 1)) continue;
                 if (stride == 1) {
-                    emu->xmm[i].q[0] = vec[i];
+                    getXMM(emu, i)->q[0] = vec[i];
                 } else {
-                    memcpy(&emu->xmm[i].u128, &vec[i * stride], 16);
+                    memcpy(getXMM(emu, i), &vec[i * stride], 16);
                     if ((ymm >> i) & 1) {
                         if ((arch->ymm_zero >> i) & 1)
-                            emu->ymm[i].u128 = 0;
+                            getYMM(emu, i)->u128 = 0;
                         else if (stride == 4)
-                            memcpy(&emu->ymm[i].u128, &vec[i * stride + 2], 16);
+                            memcpy(getYMM(emu, i), &vec[i * stride + 2], 16);
                     }
                 }
             }
@@ -317,9 +317,9 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                 uint64_t raw = vec[(16 + i) * stride];
                 int guest = scalar & 0x0F;
                 if (scalar & 0x10)
-                    emu->xmm[guest].q[0] = raw;
+                    getXMM(emu, guest)->q[0] = raw;
                 else
-                    emu->xmm[guest].ud[0] = (uint32_t)raw;
+                    getXMM(emu, guest)->ud[0] = (uint32_t)raw;
             }
             uint16_t xmm_upper_zero = arch->xmm_upper_zero;
             while (xmm_upper_zero) {
@@ -330,10 +330,10 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                     if ((arch->scalar[i] != 0xFF) && ((arch->scalar[i] & 0x0F) == r))
                         is_double = (arch->scalar[i] & 0x10) != 0;
                 if (is_double)
-                    emu->xmm[r].q[1] = 0;
+                    getXMM(emu, r)->q[1] = 0;
                 else {
-                    emu->xmm[r].ud[1] = 0;
-                    emu->xmm[r].q[1] = 0;
+                    getXMM(emu, r)->ud[1] = 0;
+                    getXMM(emu, r)->q[1] = 0;
                 }
             }
             uint8_t x87 = arch->x87;
