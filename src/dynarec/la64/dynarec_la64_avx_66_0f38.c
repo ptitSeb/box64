@@ -64,8 +64,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 0);
             q0 = fpu_get_scratch(dyn);
-            VLDIxy(q0, 0b0000010001111); // broadcast 0b10001111 as byte
-            VAND_Vxy(q0, q0, v2);
+            VANDIxy(q0, v2, 0x8f);
             VMINIxy(BU, q0, q0, 0x1f);
             VSHUF_Bxy(v0, VZERO, v1, q0);
             break;
@@ -178,20 +177,21 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             INST_NAME("VPERMILPS Gx, Vx, Ex");
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 0);
-            d0 = fpu_get_scratch(dyn);
+            d0 = v0 == v1 ? fpu_get_scratch(dyn) : v0;
             VANDIxy(d0, v2, 0b11);
             VSHUFxy(W, d0, v1, v1);
-            VOR_Vxy(v0, d0, d0);
+            if (d0 != v0) VOR_Vxy(v0, d0, d0);
             break;
         case 0x0D:
             INST_NAME("VPERMILPD Gx, Vx, Ex");
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 0);
-            d0 = fpu_get_scratch(dyn);
-            VSRLIxy(D, d0, v2, 0x1);
-            VANDIxy(d0, d0, 0b1);
-            VSHUFxy(D, d0, v2, v1);
-            VOR_Vxy(v0, d0, d0);
+            d0 = v0 == v1 ? fpu_get_scratch(dyn) : v0;
+            // Older cores can zero lanes for out-of-range shuffle indices.
+            VSRLIxy(D, d0, v2, 1);
+            VANDIxy(d0, d0, 1);
+            VSHUFxy(D, d0, v1, v1);
+            if (d0 != v0) VOR_Vxy(v0, d0, d0);
             break;
         case 0x0E:
         case 0x0F:

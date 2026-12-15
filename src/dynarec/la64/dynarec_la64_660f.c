@@ -342,8 +342,7 @@ uintptr_t dynarec64_660F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     GETGX(q0, 1);
                     GETEX(q1, 0, 0);
                     v0 = fpu_get_scratch(dyn);
-                    VLDI(v0, 0b0000010001111); // broadcast 0b10001111 as byte
-                    VAND_V(v0, v0, q1);
+                    VANDI_B(v0, q1, 0x8f);
                     VMINI_BU(v0, v0, 0x1f);
                     VSHUF_B(q0, VZERO, q0, v0);
                     break;
