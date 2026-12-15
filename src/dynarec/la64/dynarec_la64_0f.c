@@ -660,19 +660,13 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         VEXT2XV_W_H(v0, q0);
                         VEXT2XV_W_H(v1, q1);
                         XVMUL_W(v0, v0, v1);
-                        VSRLI_W(v0, v0, 14);
-                        VADDI_WU(v0, v0, 1);
-                        VSRLNI_H_W(q0, v0, 1);
+                        VSRARNI_H_W(q0, v0, 15);
                     } else {
                         VMULWEV_W_H(v0, q0, q1);
                         VMULWOD_W_H(v1, q0, q1);
-                        VSRLI_W(v0, v0, 14);
-                        VSRLI_W(v1, v1, 14);
-                        VADDI_WU(v0, v0, 1);
-                        VADDI_WU(v1, v1, 1);
-                        VSRLNI_H_W(v1, v0, 1);
-                        VSHUF4I_W(v1, v1, 0b11011000);
-                        VSHUF4I_H(q0, v1, 0b11011000);
+                        VSRARNI_H_W(v0, v0, 15);
+                        VSRARNI_H_W(v1, v1, 15);
+                        VILVL_H(q0, v1, v0);
                     }
                     break;
                 case 0x1C:
@@ -2716,10 +2710,9 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
             GETGM(v0);
             GETEM(v1, 0);
             q0 = fpu_get_scratch(dyn);
-            VXOR_V(q0, q0, q0);
-            VMADDWEV_W_H(q0, v0, v1);
+            VMULWEV_W_H(q0, v0, v1);
             VMADDWOD_W_H(q0, v0, v1);
-            VBSLL_V(v0, q0, 0);
+            VOR_V(v0, q0, q0);
             break;
         case 0xF6:
             INST_NAME("PSADBW Gm, Em");
