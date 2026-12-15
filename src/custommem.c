@@ -3067,6 +3067,8 @@ int getMmapped(uintptr_t addr)
 
 int isGuestHeap(uintptr_t addr)
 {
+    if(!mapallmem)
+        return 0;
     uint32_t f = rb_get(mapallmem, addr);
     return (f & MEM_GUEST_BIT) || (f == MEM_MMAP);
 }

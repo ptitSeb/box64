@@ -365,6 +365,7 @@ typedef struct my_wl_pointer_listener_s {
     uintptr_t   axis_discrete;   //vFppui
     uintptr_t   axis_value120;   //vFppui
     uintptr_t   axis_relative_direction;   //vFppuu
+    uintptr_t   warp;   //vFppii
 } my_wl_pointer_listener_t;
 #define GO(A)   \
 static my_wl_pointer_listener_t* ref_wl_pointer_listener_##A = NULL;                                             \
@@ -412,6 +413,10 @@ static void my_wl_pointer_listener_axis_relative_direction_##A(void* a, void* b,
 {                                                                                                                \
     RunFunctionFmt(ref_wl_pointer_listener_##A->axis_relative_direction, "ppuu", a, b, c, d);                    \
 }                                                                                                                \
+static void my_wl_pointer_listener_warp_##A(void* a, void* b, int c, int d)                                      \
+{                                                                                                                \
+    RunFunctionFmt(ref_wl_pointer_listener_##A->warp, "ppii", a, b, c, d);                                       \
+}                                                                                                                \
 static my_wl_pointer_listener_t my_wl_pointer_listener_fct_##A = {                                               \
     (uintptr_t)my_wl_pointer_listener_enter_##A,                                                                 \
     (uintptr_t)my_wl_pointer_listener_leave_##A,                                                                 \
@@ -423,7 +428,8 @@ static my_wl_pointer_listener_t my_wl_pointer_listener_fct_##A = {              
     (uintptr_t)my_wl_pointer_listener_axis_stop_##A,                                                             \
     (uintptr_t)my_wl_pointer_listener_axis_discrete_##A,                                                         \
     (uintptr_t)my_wl_pointer_listener_axis_value120_##A,                                                         \
-    (uintptr_t)my_wl_pointer_listener_axis_relative_direction_##A                                                \
+    (uintptr_t)my_wl_pointer_listener_axis_relative_direction_##A,                                               \
+    (uintptr_t)my_wl_pointer_listener_warp_##A                                                                   \
 };
 SUPER()
 #undef GO
@@ -665,6 +671,8 @@ typedef struct my_wl_touch_listener_s {
     uintptr_t   motion; //vFppuiii
     uintptr_t   frame; //vFpp
     uintptr_t   cancel; //vFpp
+    uintptr_t   shape; //vFppiii
+    uintptr_t   orientation; //vFppii
 } my_wl_touch_listener_t;
 #define GO(A)   \
 static my_wl_touch_listener_t* ref_wl_touch_listener_##A = NULL;                                                    \
@@ -688,12 +696,22 @@ static void my_wl_touch_listener_cancel_##A(void* a, void* b)                   
 {                                                                                                                   \
     RunFunctionFmt(ref_wl_touch_listener_##A->cancel, "pp", a, b);                                                  \
 }                                                                                                                   \
+static void my_wl_touch_listener_shape_##A(void* a, void* b, int c, int d, int e)                                   \
+{                                                                                                                   \
+    RunFunctionFmt(ref_wl_touch_listener_##A->shape, "ppiii", a, b, c, d, e);                                       \
+}                                                                                                                   \
+static void my_wl_touch_listener_orientation_##A(void* a, void* b, int c, int d)                                    \
+{                                                                                                                   \
+    RunFunctionFmt(ref_wl_touch_listener_##A->orientation, "ppii", a, b, c, d);                                     \
+}                                                                                                                   \
 static my_wl_touch_listener_t my_wl_touch_listener_fct_##A = {                                                      \
     (uintptr_t)my_wl_touch_listener_down_##A,                                                                       \
     (uintptr_t)my_wl_touch_listener_up_##A,                                                                         \
     (uintptr_t)my_wl_touch_listener_motion_##A,                                                                     \
     (uintptr_t)my_wl_touch_listener_frame_##A,                                                                      \
     (uintptr_t)my_wl_touch_listener_cancel_##A,                                                                     \
+    (uintptr_t)my_wl_touch_listener_shape_##A,                                                                      \
+    (uintptr_t)my_wl_touch_listener_orientation_##A,                                                                \
 };
 SUPER()
 #undef GO
@@ -836,20 +854,32 @@ static void* find_xdg_activation_token_v1_listener_Fct(void* fct)
 typedef struct my_wl_surface_listener_s {
     uintptr_t   enter; //vFppp
     uintptr_t   leave; //vFppp
+    uintptr_t   preferred_buffer_scale; //vFppi
+    uintptr_t   preferred_buffer_transform; //vFppu
 } my_wl_surface_listener_t;
 #define GO(A)   \
-static my_wl_surface_listener_t* ref_wl_surface_listener_##A = NULL;        \
-static void my_wl_surface_listener_enter_##A(void* a, void* b, void* c)     \
-{                                                                           \
-    RunFunctionFmt(ref_wl_surface_listener_##A->enter, "ppp", a, b, c);     \
-}                                                                           \
-static void my_wl_surface_listener_leave_##A(void* a, void* b, void* c)     \
-{                                                                           \
-    RunFunctionFmt(ref_wl_surface_listener_##A->leave, "ppp", a, b, c);     \
-}                                                                           \
-static my_wl_surface_listener_t my_wl_surface_listener_fct_##A = {          \
-    (uintptr_t)my_wl_surface_listener_enter_##A,                            \
-    (uintptr_t)my_wl_surface_listener_leave_##A,                            \
+static my_wl_surface_listener_t* ref_wl_surface_listener_##A = NULL;                            \
+static void my_wl_surface_listener_enter_##A(void* a, void* b, void* c)                         \
+{                                                                                               \
+    RunFunctionFmt(ref_wl_surface_listener_##A->enter, "ppp", a, b, c);                         \
+}                                                                                               \
+static void my_wl_surface_listener_leave_##A(void* a, void* b, void* c)                         \
+{                                                                                               \
+    RunFunctionFmt(ref_wl_surface_listener_##A->leave, "ppp", a, b, c);                         \
+}                                                                                               \
+static void my_wl_surface_listener_preferred_buffer_scale_##A(void* a, void* b, int c)          \
+{                                                                                               \
+    RunFunctionFmt(ref_wl_surface_listener_##A->preferred_buffer_scale, "ppi", a, b, c);        \
+}                                                                                               \
+static void my_wl_surface_listener_preferred_buffer_transform_##A(void* a, void* b, uint32_t c) \
+{                                                                                               \
+    RunFunctionFmt(ref_wl_surface_listener_##A->preferred_buffer_transform, "ppu", a, b, c);    \
+}                                                                                               \
+static my_wl_surface_listener_t my_wl_surface_listener_fct_##A = {                              \
+    (uintptr_t)my_wl_surface_listener_enter_##A,                                                \
+    (uintptr_t)my_wl_surface_listener_leave_##A,                                                \
+    (uintptr_t)my_wl_surface_listener_preferred_buffer_scale_##A,                               \
+    (uintptr_t)my_wl_surface_listener_preferred_buffer_transform_##A,                           \
 };
 SUPER()
 #undef GO
