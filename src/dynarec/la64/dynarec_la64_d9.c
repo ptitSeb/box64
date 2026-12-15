@@ -316,20 +316,21 @@ uintptr_t dynarec64_D9(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 x87_unstackcount(dyn, ninst, x3, s0);
                 break;
             case 0xF6:
-                INST_NAME("FDECSTP");
-                BARRIER(BARRIER_FLOAT);
-                LD_W(x2, xEmu, offsetof(x64emu_t, top));
-                ADDI_D(x2, x2, -1);
-                ANDI(x2, x2, 7);
-                ST_W(x2, xEmu, offsetof(x64emu_t, top));
-                break;
             case 0xF7:
-                INST_NAME("FINCSTP");
+                INST_NAME((nextop == 0xF6) ? "FDECSTP" : "FINCSTP");
                 BARRIER(BARRIER_FLOAT);
                 LD_W(x2, xEmu, offsetof(x64emu_t, top));
-                ADDI_D(x2, x2, 1);
+                ADDI_D(x2, x2, (nextop == 0xF6) ? -1 : 1);
                 ANDI(x2, x2, 7);
                 ST_W(x2, xEmu, offsetof(x64emu_t, top));
+                LD_HU(x2, xEmu, offsetof(x64emu_t, fpu_tags));
+                SLLI_W(x3, x2, 16);
+                OR(x2, x2, x3);
+                SRLI_W(x2, x2, (nextop == 0xF6) ? 14 : 2);
+                ST_H(x2, xEmu, offsetof(x64emu_t, fpu_tags));
+                LD_HU(x2, xEmu, offsetof(x64emu_t, sw));
+                BSTRINS_D(x2, xZR, 9, 9);
+                ST_H(x2, xEmu, offsetof(x64emu_t, sw));
                 break;
             case 0xF8:
                 INST_NAME("FPREM");
