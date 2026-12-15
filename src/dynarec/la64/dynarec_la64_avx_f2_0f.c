@@ -462,9 +462,9 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             nextop = F8;
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 1);
-            GETGYx(v0, 1);
+            GETGYx_empty(v0);
             u8 = F8;
-            q0 = ((u8 & 0xf) == 0x0b) ? VZERO : fpu_get_scratch(dyn);
+            q0 = ((u8 & 0xf) == 0x0b) ? VZERO : (v0 == v1 ? fpu_get_scratch(dyn) : v0);
             switch (u8 & 0xf) {
                 case 0x00: VFCMP_D(q0, v1, v2, cEQ); break;  // Equal, not unordered
                 case 0x01: VFCMP_D(q0, v1, v2, cLT); break;  // Less than
@@ -483,8 +483,13 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 case 0x0e: VFCMP_D(q0, v2, v1, cLT); break;  // Greater ordered
                 case 0x0f: VSEQ_B(q0, v1, v1); break;        // true
             }
-            XVPERMI_Q(v0, v1, XVPERMI_IMM_4_0(3, 0));
-            XVINSVE0_D(v0, q0, 0);
+            if (q0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else if (v0 == v1) {
+                VEXTRINS_D(v0, q0, 0);
+            } else {
+                VILVH_D(v0, v1, VZERO);
+            }
             break;
         case 0xD0:
             INST_NAME("VADDSUBPS Gx, Vx, Ex");
