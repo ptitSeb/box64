@@ -133,9 +133,13 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             INST_NAME("VPERMILPD Gx, Ex, Imm8");
             nextop = F8;
             GETGY_empty_EY_xy(v0, v1, 1);
-            u8 = F8;
-            u8 = 0b10100000 + ((u8 & 0b00001000) << 3) + ((u8 & 0b00000100) << 2) + ((u8 & 0b00000010) << 1) + (u8 & 0b00000001);
-            XVPERMI_D(v0, v1, u8);
+            u8 = F8 & (vex.l ? 0xf : 3);
+            if (v0 == v1 && u8 == (vex.l ? 0xa : 2)) break;
+            if (!vex.l || (u8 >> 2) == (u8 & 3)) {
+                VSHUF4Ixy(D, v0, v1, 0xa | (u8 & 1) | ((u8 & 2) << 1));
+            } else {
+                XVPERMI_D(v0, v1, 0xa0 | ((u8 & 8) << 3) | ((u8 & 4) << 2) | ((u8 & 2) << 1) | (u8 & 1));
+            }
             break;
         case 0x06:
         case 0x46:
@@ -161,8 +165,18 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             uint8_t index_lo = u8 & 0x1;
             uint8_t vec_hi = (u8 & 0x20) >> 5;
             uint8_t index_hi = (u8 & 0x10) >> 4;
+            int src_lo = vec_lo ? v2 : v1;
+            int src_hi = vec_hi ? v2 : v1;
             if (!zero_low && !zero_up) {
-                if (v0 == v1) {
+                if (src_lo == src_hi) {
+                    if (!index_lo && index_hi) {
+                        if (v0 != src_lo) XVOR_V(v0, src_lo, src_lo);
+                    } else if (!index_lo && !index_hi) {
+                        XVREPLVE0_Q(v0, src_lo);
+                    } else {
+                        XVPERMI_D(v0, src_lo, 0x44 | (index_lo ? 0x0a : 0) | (index_hi ? 0xa0 : 0));
+                    }
+                } else if (v0 == v1) {
                     XVPERMI_Q(v0, v2, XVPERMI_IMM_4_0((vec_hi ? 0 : 2) | index_hi, (vec_lo ? 0 : 2) | index_lo));
                 } else if (v0 == v2) {
                     XVPERMI_Q(v0, v1, XVPERMI_IMM_4_0((vec_hi << 1) | index_hi, ((vec_lo) << 1) | index_lo));
@@ -173,10 +187,10 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
                 break;
             }
             if (zero_low) {
-                XVORI_B(v0, vec_hi ? v2 : v1, 0);
+                if (v0 != src_hi) XVOR_V(v0, src_hi, src_hi);
                 XVPERMI_Q(v0, VZERO, XVPERMI_IMM_4_0(2 + index_hi, 0));
             } else {
-                XVORI_B(v0, vec_lo ? v2 : v1, 0);
+                if (v0 != src_lo) XVOR_V(v0, src_lo, src_lo);
                 XVPERMI_Q(v0, VZERO, XVPERMI_IMM_4_0(0, 2 + index_lo));
             }
             break;
