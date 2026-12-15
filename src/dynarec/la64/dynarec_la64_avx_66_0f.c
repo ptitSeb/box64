@@ -944,26 +944,31 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 1);
             u8 = F8 & 0xf;
-            d0 = fpu_get_scratch(dyn);
-            d1 = fpu_get_scratch(dyn);
-            if (vex.l) {
-                if ((u8 >> 2) == (u8 & 0b11)) {
-                    XVOR_V(d0, v1, v1);
-                    XVSHUF4I_D(d0, v2, 0x8 | (u8 & 1) | ((u8 & 2) << 1));
-                    XVOR_V(v0, d0, d0);
-                } else {
-                    XVOR_V(d0, v1, v1);
-                    XVOR_V(d1, v1, v1);
-                    XVSHUF4I_D(d0, v2, 0x8 | (u8 & 1) | ((u8 & 2) << 1));
-                    XVSHUF4I_D(d1, v2, 0x8 | ((u8 & 4) >> 2) | ((u8 & 8) >> 1));
-                    XVPERMI_Q(d1, d0, XVPERMI_IMM_4_0(3, 0));
-                    XVOR_V(v0, d1, d1);
+            d0 = -1;
+            if (vex.l && (u8 >> 2) != (u8 & 3)) {
+                d0 = fpu_get_scratch(dyn);
+                switch (u8 & 3) {
+                    case 0: XVILVL_D(d0, v2, v1); break;
+                    case 3: XVILVH_D(d0, v2, v1); break;
+                    default:
+                        XVOR_V(d0, v1, v1);
+                        XVSHUF4I_D(d0, v2, 0x8 | (u8 & 1) | ((u8 & 2) << 1));
+                        break;
                 }
-            } else {
-                VOR_V(d0, v1, v1);
-                VSHUF4I_D(d0, v2, 0x8 | (u8 & 1) | ((u8 & 2) << 1));
-                VOR_V(v0, d0, d0);
+                u8 >>= 2;
             }
+            u8 &= 3;
+            if (!u8) {
+                VILVLxy(D, v0, v2, v1);
+            } else if (u8 == 3) {
+                VILVHxy(D, v0, v2, v1);
+            } else if (v0 == v2) {
+                VSHUF4Ixy(D, v0, v1, 0x2 | (u8 & 1) | ((u8 & 2) << 1));
+            } else {
+                if (v0 != v1) VOR_Vxy(v0, v1, v1);
+                VSHUF4Ixy(D, v0, v2, 0x8 | (u8 & 1) | ((u8 & 2) << 1));
+            }
+            if (d0 >= 0) XVPERMI_Q(v0, d0, XVPERMI_IMM_4_0(3, 0));
             break;
         case 0xD0:
             INST_NAME("VADDSUBPD Gx, Vx, Ex");

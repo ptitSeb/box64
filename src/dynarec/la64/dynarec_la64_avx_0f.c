@@ -589,14 +589,37 @@ uintptr_t dynarec64_AVX_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, in
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 1);
             u8 = F8;
-            d0 = fpu_get_scratch(dyn);
-            d1 = fpu_get_scratch(dyn);
-            if (v1 == v2) {
+            if (u8 == 0x44) {
+                VILVLxy(D, v0, v2, v1);
+            } else if (u8 == 0xee) {
+                VILVHxy(D, v0, v2, v1);
+            } else if (u8 == 0x88) {
+                VPICKEVxy(W, v0, v2, v1);
+            } else if (u8 == 0xdd) {
+                VPICKODxy(W, v0, v2, v1);
+            } else if (v1 == v2) {
                 VSHUF4Ixy(W, v0, v1, u8);
+            } else if (u8 == 0xe4 || u8 == 0x4e) {
+                u8 = u8 == 0xe4 ? 0xc : 0x9;
+                if (v0 == v2) {
+                    VSHUF4Ixy(D, v0, v1, u8 ^ 0xa);
+                } else {
+                    if (v0 != v1) VOR_Vxy(v0, v1, v1);
+                    VSHUF4Ixy(D, v0, v2, u8);
+                }
             } else {
-                VSHUF4Ixy(W, d0, v1, u8);
-                VSHUF4Ixy(W, d1, v2, u8 >> 4);
-                VPICKEVxy(D, v0, d1, d0);
+                if ((u8 & 0xf) != 0x4) {
+                    d0 = fpu_get_scratch(dyn);
+                    VSHUF4Ixy(W, d0, v1, u8);
+                    v1 = d0;
+                }
+                if ((u8 >> 4) == 0xe && v0 == v1) {
+                    VSHUF4Ixy(D, v0, v2, 0xc);
+                } else {
+                    d1 = fpu_get_scratch(dyn);
+                    VSHUF4Ixy(W, d1, v2, u8 >> 4);
+                    VPICKEVxy(D, v0, d1, v1);
+                }
             }
             break;
         default:
