@@ -333,6 +333,7 @@
 #() fFpL
 #() fFpp
 #() dFEd
+#() dFEp
 #() dFid
 #() dFud
 #() dFdi
@@ -882,6 +883,7 @@
 #() pFEup
 #() pFEuV
 #() pFEuA
+#() pFEdd
 #() pFEpi
 #() pFEpu
 #() pFEpL
@@ -6717,6 +6719,7 @@ wrappedlibpython:
   - PyObject_CallMethodObjArgs
   - PyType_FromSpecWithBases
   - PyUnicode_FromFormatV
+  - _PyObject_CallFunction_SizeT
 - iFplp:
   - PyErr_ResourceWarning
   - PyErr_WarnFormat

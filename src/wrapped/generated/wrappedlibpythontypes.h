@@ -63,6 +63,7 @@ typedef int32_t (*iFppippp_t)(void*, void*, int32_t, void*, void*, void*);
 	GO(PyObject_CallMethodObjArgs, pFpp_t) \
 	GO(PyType_FromSpecWithBases, pFpp_t) \
 	GO(PyUnicode_FromFormatV, pFpp_t) \
+	GO(_PyObject_CallFunction_SizeT, pFpp_t) \
 	GO(PyErr_ResourceWarning, iFplp_t) \
 	GO(PyErr_WarnFormat, iFplp_t) \
 	GO(PyOS_snprintf, iFpLp_t) \
