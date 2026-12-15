@@ -1609,6 +1609,7 @@
 #() pFEpip
 #() pFEpiV
 #() pFEpCL
+#() pFEpuu
 #() pFEpup
 #() pFEplp
 #() pFEpLL
@@ -6982,6 +6983,8 @@ wrappedlibx11:
   - XESetWireToEvent
 - pFpCL:
   - _XGetRequest
+- pFpuu:
+  - XkbGetKeyboard
 - iFpppp:
   - XCheckIfEvent
   - XIfEvent

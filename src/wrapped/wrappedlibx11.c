@@ -1781,6 +1781,16 @@ EXPORT int my_XCloseDisplay(x64emu_t* emu, void* dpy)
     return ret;
 }
 
+#define XkbGeometryMask (1<<6)
+EXPORT void* my_XkbGetKeyboard(x64emu_t* emu, void* dpy, uint32_t which, uint32_t spec)
+{
+    void* ret = my->XkbGetKeyboard(dpy, which, spec);
+    // Xwayland has no keyboard geometry, so requesting it makes the whole call fail
+    if(!ret && (which&XkbGeometryMask))
+        ret = my->XkbGetKeyboard(dpy, which&~XkbGeometryMask, spec);
+    return ret;
+}
+
 #define CUSTOM_INIT                 \
     AddAutomaticBridge(lib->w.bridge, vFp, *(void**)dlsym(lib->w.lib, "_XLockMutex_fn"), 0, "_XLockMutex_fn"); \
     AddAutomaticBridge(lib->w.bridge, vFp, *(void**)dlsym(lib->w.lib, "_XUnlockMutex_fn"), 0, "_XUnlockMutex_fn"); \
