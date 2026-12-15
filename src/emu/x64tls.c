@@ -46,6 +46,13 @@ typedef struct thread_area_32_s
 
 int GetTID();
 
+static uint32_t user_segment_access(const thread_area_32_t* td)
+{
+    return 0x00007100 | (td->contents << 10) | (!td->read_exec_only << 9)
+        | (!td->seg_not_present << 15) | (td->useable << 20)
+        | (td->seg_32bit << 22) | (td->limit_in_pages << 23);
+}
+
 uint32_t my_set_thread_area_32(x64emu_t* emu, thread_area_32_t* td)
 {
     printf_log(LOG_DEBUG, "%04d| set_thread_area_32(%p[%d/base=%p/limit=%u/32bits:%u/%u/%u...])\n", GetTID(), td, td->entry_number, (void*)(uintptr_t)td->base_addr, td->limit_in_pages, td->seg_32bit, td->contents, td->read_exec_only);
@@ -89,11 +96,9 @@ uint32_t my_set_thread_area_32(x64emu_t* emu, thread_area_32_t* td)
     my_context->seggdt[idx].limit = td->limit;
     my_context->seggdt[idx].present = 1;
     my_context->seggdt[idx].is32bits = 1;
+    my_context->seggdt[idx].access = user_segment_access(td);
     if(idx>5) {
-        emu->seggdt[idx].base = td->base_addr;
-        emu->seggdt[idx].limit = td->limit;
-        emu->seggdt[idx].present = 1;
-        emu->seggdt[idx].is32bits = 1;
+        emu->seggdt[idx] = my_context->seggdt[idx];
     }
 
     return 0;
@@ -126,6 +131,7 @@ uint32_t my_modify_ldt(x64emu_t* emu, int op, thread_area_32_t* td, int size)
         emu->segldt[idx].base = td->base_addr;
         emu->segldt[idx].limit = td->limit;
         emu->segldt[idx].present = 1;
+        emu->segldt[idx].access = user_segment_access(td);
         if((emu->segs[_FS]>>3)==idx)
             emu->segs_offs[_FS] =emu->segldt[idx].base;
         if((emu->segs[_GS]>>3)==idx)
@@ -219,10 +225,9 @@ int EXPORT my_arch_prctl(x64emu_t *emu, int code, void* addr)
             my_context->seggdt[idx].base = (uintptr_t)addr;
             my_context->seggdt[idx].limit = 0;
             my_context->seggdt[idx].present = 1;
+            my_context->seggdt[idx].access = 0x0040f300;
             if(idx>5) {
-                emu->seggdt[idx].base = (uintptr_t)addr;
-                emu->seggdt[idx].limit = 0;
-                emu->seggdt[idx].present = 1;
+                emu->seggdt[idx] = my_context->seggdt[idx];
             }
             emu->segs_offs[seg] = (uintptr_t)addr;
             return 0;

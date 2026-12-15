@@ -256,6 +256,7 @@ box64context_t *NewBox64Context(int argc)
     // init segments
     for(int i=0; i<16; i++) {
         context->seggdt[i].limit = (uintptr_t)-1LL;
+        context->seggdt[i].access = 0x00c0f300; // Flat user data.
     }
     // 0x53 selector
     context->seggdt[10].present = 1;
@@ -263,11 +264,13 @@ box64context_t *NewBox64Context(int argc)
     context->seggdt[8].present = 1;
     // 0x33 selector
     context->seggdt[6].present = 1;
+    context->seggdt[6].access = 0x00a0fb00; // 64-bit user code.
     // 0x2b selector
     context->seggdt[5].present = 1;
     // 0x23 selector
     context->seggdt[4].present = 1;
     context->seggdt[4].is32bits = 1;
+    context->seggdt[4].access = 0x00c0fb00; // Compatibility-mode user code.
 
     context->globdata = NewMapSymbols();
     context->uniques = NewMapSymbols();
