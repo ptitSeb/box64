@@ -623,11 +623,6 @@ uintptr_t dynarec64_0F_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             ZEXTW2(xRAX, x2);
                         }
                         break;
-                    case 4:
-                        INST_NAME("Unsupported XSAVEC Ed");
-                        FAKEED;
-                        UDF();
-                        break;
                     default: DEFAULT;
                 }
             }
