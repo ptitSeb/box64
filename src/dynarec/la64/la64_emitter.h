@@ -131,6 +131,9 @@
 // rd = rj != 0
 #define SNEZ(rd, rj) SLTU(rd, xZR, rj)
 
+// GR[rd] = GR[rk] == 0 ? 0 : GR[rj]
+#define MASKEQZ(rd, rj, rk) EMIT(type_3R(0b00000000000100110, rk, rj, rd))
+
 // GR[rd] = PC + SignExtend({imm20, 2'b0}, GRLEN)
 #define PCADDI(rd, imm20) EMIT(type_1RI20(0b0001100, imm20, rd))
 // GR[rd] = PC + SignExtend({imm20, 12'b0}, GRLEN)
