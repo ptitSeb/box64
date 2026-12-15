@@ -99,6 +99,7 @@ typedef struct base_segment_s {
     uint64_t        limit;
     uint8_t         present;
     uint8_t         is32bits;
+    uint32_t        access;
 } base_segment_t;
 
 typedef struct box64context_s {

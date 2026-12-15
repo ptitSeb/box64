@@ -104,6 +104,13 @@ uintptr_t Run66(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
         break;
 
     case 0x0F:                              /* more opcdes */
+        if(!rex.rep && (PK(0) == 0x00 || PK(0) == 0x02 || PK(0) == 0x03)) {
+            #ifdef TEST_INTERPRETER
+            return Test0F(test, rex, addr, step);
+            #else
+            return Run0F(emu, rex, addr, step);
+            #endif
+        }
         switch(rex.rep) {
             case 0:
                 #ifdef TEST_INTERPRETER

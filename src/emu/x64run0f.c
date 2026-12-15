@@ -34,6 +34,15 @@
 
 #include "modrm.h"
 
+static const base_segment_t* query_user_segment(x64emu_t* emu, uint16_t selector)
+{
+    unsigned index = selector >> 3;
+    if(index >= 16 || (selector & 0xfffc) == 0)
+        return NULL;
+    const base_segment_t* segment = (selector & 4) ? &emu->segldt[index] : &my_context->seggdt[index];
+    return segment->present ? segment : NULL;
+}
+
 #ifdef TEST_INTERPRETER
 uintptr_t Test0F(x64test_t *test, rex_t rex, uintptr_t addr, int *step)
 #else
@@ -61,45 +70,38 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
     switch(opcode) {
 
         case 0x00:
-            if(rex.is32bits) {          /* VERx Ed */
-                nextop = F8;
-                switch((nextop>>3)&7) {
-                    case 0:                 /* SLDT Ew */
-                        GETEW(0);
+            nextop = F8;
+            switch((nextop>>3)&7) {
+                case 0:                 /* SLDT Ew */
+                    GETEW(0);
+                    if(MODREG && !rex.is32bits)
+                        ED->q[0] = 0;
+                    else {
                         EW->word[0] = 0;
-                        if(MODREG)
-                            EW->word[1] = 0;
-                        break;
-                    case 1:                 /* STR Ew */
-                        GETEW(0);
-                        EW->word[0] = 0x7f; // dummy return
-                        if(MODREG)
-                            EW->word[1] = 0;
-                        break;
-                    case 4: //VERR
-                    case 5: //VERW
-                        GETEW(0);
-                        if(!EW->word[0])
-                            CLEAR_FLAG(F_ZF);
-                        else
-                            SET_FLAG(F_ZF); // should test if selector is ok
-                        break;
-                    default:
-                        return 0;
+                        if(MODREG) EW->word[1] = 0;
+                    }
+                    break;
+                case 1:                 /* STR Ew */
+                    if(!rex.is32bits) return 0;
+                    GETEW(0);
+                    EW->word[0] = 0x7f;
+                    if(MODREG) EW->word[1] = 0;
+                    break;
+                case 4:                 /* VERR Ew */
+                case 5: {               /* VERW Ew */
+                    GETEW(0);
+                    CHECK_FLAGS(emu);
+                    const base_segment_t* segment = query_user_segment(emu, EW->word[0]);
+                    int write = (nextop >> 3 & 7) == 5;
+                    if(segment && (write ? (segment->access & 0xa00) == 0x200
+                                         : (segment->access & 0xa00) != 0x800))
+                        SET_FLAG(F_ZF);
+                    else
+                        CLEAR_FLAG(F_ZF);
+                    break;
                 }
-            } else {
-                nextop = F8;
-                switch((nextop>>3)&7) {
-                    case 0:                 /* SLDT Ew */
-                        GETEW(0);
-                        if(MODREG)
-                            ED->q[0] = 0;
-                        else
-                            EW->word[0] = 0;
-                        break;
-                    default:
-                        return 0;
-                }
+                default:
+                    return 0;
             }
             break;
         case 0x01:                      /* XGETBV, SGDT, etc... */
@@ -176,20 +178,29 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
             }
             break;
 
-        case 0x03:                      /* LSL */
+        case 0x02:                      /* LAR */
+        case 0x03: {                    /* LSL */
             nextop = F8;
-            GETED(0);
+            GETEW(0);
             GETGD;
             CHECK_FLAGS(emu);
-            tmp32u = ED->word[0]>>3;
-            tmp8s = !!(ED->word[0]&4);
-            if (tmp32u >= 16 || !(tmp8s?emu->segldt[tmp32u].present:my_context->seggdt[tmp32u].present)) {
+            const base_segment_t* segment = query_user_segment(emu, EW->word[0]);
+            if(!segment) {
                 CLEAR_FLAG(F_ZF);
-            } else {
-                GD->dword[0] = tmp8s?emu->segldt[tmp32u].limit:my_context->seggdt[tmp32u].limit;
-                SET_FLAG(F_ZF);
+                break;
             }
+            uint32_t result = segment->limit;
+            if(opcode == 0x02)
+                result = segment->access;
+            else if(segment->access & (1u << 23))
+                result = (result << 12) | 0xfff;
+            if(rex.is66 && !rex.w)
+                GD->word[0] = result;
+            else
+                GD->q[0] = result;
+            SET_FLAG(F_ZF);
             break;
+        }
 
         case 0x05:                      /* SYSCALL */
             #ifndef TEST_INTERPRETER
