@@ -499,37 +499,42 @@ uintptr_t dynarec64_660F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION);
                     GETGX(q0, 0);
                     GETEX(q1, 0, 0);
+                    SET_DFNONE();
                     if (!cpuext.lbt) {
                         CLEAR_FLAGS(x3);
                     } else IFX (X_ALL) {
                         X64_SET_EFLAGS(xZR, X_ALL);
                     }
-                    SET_DFNONE();
                     v0 = fpu_get_scratch(dyn);
                     IFX (X_ZF) {
-                        VAND_V(v0, q1, q0);
-                        VSETEQZ_V(fcc0, v0);
-                        BCEQZ_MARK(fcc0);
+                        int value = q0;
+                        if (q0 != q1) {
+                            VAND_V(v0, q1, q0);
+                            value = v0;
+                        }
+                        VSETEQZ_V(fcc0, value);
+                        MOVCF2GR(x3, fcc0);
                         if (cpuext.lbt) {
-                            ADDI_D(x3, xZR, 1 << F_ZF);
+                            SLLI_D(x3, x3, F_ZF);
                             X64_SET_EFLAGS(x3, X_ZF);
                         } else {
-                            ORI(xFlags, xFlags, 1 << F_ZF);
+                            BSTRINS_D(xFlags, x3, F_ZF, F_ZF);
                         }
                     }
-                    MARK;
                     IFX (X_CF) {
-                        VANDN_V(v0, q0, q1);
-                        VSETEQZ_V(fcc0, v0);
-                        BCEQZ_MARK2(fcc0);
+                        if (q0 == q1) {
+                            ADDI_D(x3, xZR, 1);
+                        } else {
+                            VANDN_V(v0, q0, q1);
+                            VSETEQZ_V(fcc0, v0);
+                            MOVCF2GR(x3, fcc0);
+                        }
                         if (cpuext.lbt) {
-                            ADDI_D(x3, xZR, 1 << F_CF);
                             X64_SET_EFLAGS(x3, X_CF);
                         } else {
-                            ORI(xFlags, xFlags, 1 << F_CF);
+                            BSTRINS_D(xFlags, x3, F_CF, F_CF);
                         }
                     }
-                    MARK2;
                     break;
                 case 0x1C:
                     INST_NAME("PABSB Gx, Ex");
