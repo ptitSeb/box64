@@ -238,8 +238,8 @@ OVERRIDES = {
     # pybind11 passes a heap PyMethodDef per bound function to PyCMethod_New.
     "PyCMethod_New": "pFEpppp",
     # hand-written struct-by-value and va_list wrappers; this is the guest-visible call
-    "PyComplex_AsCComplex": "dFp",          # real part; the imag part is fetched too
-    "PyComplex_FromCComplex": "pFdd",       # takes the pair in xmm0/xmm1
+    "PyComplex_AsCComplex": "dFEp",         # real part; the imag part is fetched too
+    "PyComplex_FromCComplex": "pFEdd",       # takes the pair in xmm0/xmm1
     "PyUnicode_FromFormatV": "pFEpp",       # (format, va_list)
     "PyArg_VaParseTupleAndKeywords": "iFEppppp",
     # capsules publish native function pointers that need bridging when imported
@@ -282,6 +282,7 @@ VARARGS = {
     "PySys_FormatStderr":           "vFEp",
     "PyErr_WarnExplicitFormat":     "iFEppippp",
     "PyUnicode_FromFormat":         "pFEp",
+    "_PyObject_CallFunction_SizeT": "pFEpp",
 }
 
 LIBPYTHON_SONAMES = [

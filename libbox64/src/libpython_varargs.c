@@ -225,6 +225,37 @@ EXPORT void* my__Py_BuildValue_SizeT(x64emu_t* emu, const char* format)
     return real(format, sysv_varargs);
 }
 
+EXPORT void* my__PyObject_CallFunction_SizeT(x64emu_t* emu, void* callable, const char* format)
+{
+    void* (*call)(void*, void*) = lpx("PyObject_CallObject");
+    if (!format || !*format)
+        return call(callable, NULL);
+    void* (*build)(const char*, va_list) = lpx("_Py_VaBuildValue_SizeT");
+    int (*isinstance)(void*, void*) = lpx("PyObject_IsInstance");
+    void* (*pack)(intptr_t, ...) = lpx("PyTuple_Pack");
+    void (*decref)(void*) = lpx("Py_DecRef");
+    if (!build) build = lpx("Py_VaBuildValue");
+    PY_BUILD_VARARGS(2, format);
+    void* args = build(format, sysv_varargs);
+    if (!args)
+        return NULL;
+    int is_tuple = isinstance(args, lpx("PyTuple_Type"));
+    if (is_tuple < 0) {
+        decref(args);
+        return NULL;
+    }
+    if (!is_tuple) {
+        void* tuple = pack(1, args);
+        decref(args);
+        if (!tuple)
+            return NULL;
+        args = tuple;
+    }
+    void* result = call(callable, args);
+    decref(args);
+    return result;
+}
+
 EXPORT void* my_PyErr_Format(x64emu_t* emu, void* exception, void* format)
 {
     // PyErr_Format is variadic; call the va_list form instead.
