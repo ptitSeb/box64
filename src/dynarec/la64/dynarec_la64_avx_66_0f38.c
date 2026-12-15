@@ -163,25 +163,16 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             GETGY_empty_VYEY_xy(v0, v1, v2, 0);
             q0 = fpu_get_scratch(dyn);
             q1 = fpu_get_scratch(dyn);
+            VMULWEVxy(W_H, q0, v1, v2);
+            VMULWODxy(W_H, q1, v1, v2);
             if (vex.l) {
-                XVMULWEV_W_H(q0, v1, v2);
-                XVMULWOD_W_H(q1, v1, v2);
-                XVSRLI_W(q0, q0, 14);
-                XVSRLI_W(q1, q1, 14);
-                XVADDI_WU(q0, q0, 1);
-                XVADDI_WU(q1, q1, 1);
-                XVSRLNI_H_W(q0, q0, 1);
-                XVSRLNI_H_W(q1, q1, 1);
-                XVILVL_H(v0, q1, q0);
+                XVSRARNI_H_W(q0, q0, 15);
+                XVSRARNI_H_W(q1, q1, 15);
             } else {
-                VEXT2XV_W_H(q0, v1);
-                VEXT2XV_W_H(q1, v2);
-                XVMUL_W(q0, q0, q1);
-                XVSRLI_W(q0, q0, 14);
-                XVADDI_WU(q0, q0, 1);
-                XVSRLNI_H_W(q0, q0, 1);
-                XVPERMI_D(v0, q0, 0b1000);
+                VSRARNI_H_W(q0, q0, 15);
+                VSRARNI_H_W(q1, q1, 15);
             }
+            VILVLxy(H, v0, q1, q0);
             break;
         case 0x0C:
             INST_NAME("VPERMILPS Gx, Vx, Ex");
