@@ -1039,7 +1039,7 @@ void propagateFpuBarrier(dynarec_la64_t* dyn)
 
 enum {
     UPPER_LIVENESS_VECTOR_SHIFT = 16,
-    UPPER_PENDING_YMM_SHIFT = 16,
+    UPPER_STATE_YMM_SHIFT = 16,
 };
 
 static vector_upper_t transferXmmCopyLiveness(vector_upper_t live_out, const vector_liveness_t* liveness)
@@ -1256,16 +1256,15 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         return;
 
     size_t live_size = (size_t)n * sizeof(uint64_t);
-    size_t pending_size = (size_t)n * sizeof(uint32_t);
+    size_t materialized_size = (size_t)n * sizeof(uint32_t);
     size_t work_size = (size_t)n * sizeof(int);
     size_t list_size = (size_t)n * sizeof(uint8_t);
-    void* buffer = calloc(1, 2 * live_size + pending_size + work_size + list_size);
+    void* buffer = calloc(1, live_size + materialized_size + work_size + list_size);
     if (!buffer)
         return;
     uint64_t* live_in = (uint64_t*)buffer;
-    uint64_t* live_out = (uint64_t*)((char*)live_in + live_size);
-    uint32_t* pending_in = (uint32_t*)((char*)live_out + live_size);
-    int* work = (int*)((char*)pending_in + pending_size);
+    uint32_t* materialized_out = (uint32_t*)((char*)live_in + live_size);
+    int* work = (int*)((char*)materialized_out + materialized_size);
     uint8_t* on_list = (uint8_t*)((char*)work + work_size);
 
     int sp = 0;
@@ -1275,38 +1274,41 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
             on_list[i] = 1;
         }
     }
-    // backward analysis
+    // Propagate liveness backward and possible materialization forward.
     while (sp > 0) {
         int i = work[--sp];
         on_list[i] = 0;
-        const instruction_la64_t* inst = &dyn->insts[i];
-        if (!inst->x64.alive)
-            continue;
+        instruction_la64_t* inst = &dyn->insts[i];
+        uint32_t materialized_in = i ? 0 : UINT32_MAX;
+        for (int p = 0; p < inst->pred_sz; ++p)
+            materialized_in |= materialized_out[inst->pred[p]];
+
         uint64_t combined_out = 0;
-        if (inst->x64.has_next && i + 1 < n && dyn->insts[i + 1].x64.alive)
+        int next = inst->x64.has_next && i + 1 < n && dyn->insts[i + 1].x64.alive;
+        int jump = inst->x64.jmp ? inst->x64.jmp_insts : -1;
+        int internal_jump = jump >= 0 && jump < n;
+        if (next)
             combined_out |= live_in[i + 1];
         if (inst->x64.jmp) {
-            if (inst->x64.jmp_insts >= 0 && inst->x64.jmp_insts < n)
-                combined_out |= live_in[inst->x64.jmp_insts];
+            if (internal_jump)
+                combined_out |= live_in[jump];
             else
                 combined_out = UINT64_MAX;
         }
-        int has_internal_jump = inst->x64.jmp && inst->x64.jmp_insts >= 0 && inst->x64.jmp_insts < n;
-        if ((inst->x64.has_next && i == n - 1) || (!inst->x64.has_next && !has_internal_jump))
+        if ((inst->x64.has_next && i == n - 1) || (!inst->x64.has_next && !internal_jump))
             combined_out = UINT64_MAX;
-        live_out[i] = combined_out;
 
         uint16_t gpr_live_out = (uint16_t)combined_out;
         uint16_t gpr_live_in = inst->up32_read | (gpr_live_out & (uint16_t)~inst->up32_write64);
+        vector_liveness_t* liveness = &inst->vector_liveness;
+        liveness->live.raw = combined_out >> UPPER_LIVENESS_VECTOR_SHIFT;
         vector_upper_t vector_live_in = {0};
         if ((inst->x64.barrier & BARRIER_FLOAT) || inst->x64.has_callret || inst->fpupurge || inst->host_call) {
             vector_live_in.xmm_lane1 = 0xFFFF;
             vector_live_in.xmm_lanes23 = 0xFFFF;
             vector_live_in.ymm_upper = 0xFFFF;
         } else {
-            const vector_liveness_t* liveness = &inst->vector_liveness;
-            vector_upper_t vector_live_out = {.raw = combined_out >> UPPER_LIVENESS_VECTOR_SHIFT};
-            vector_live_out = transferXmmCopyLiveness(vector_live_out, liveness);
+            vector_upper_t vector_live_out = transferXmmCopyLiveness(liveness->live, liveness);
             vector_live_in.raw = liveness->use.raw | (vector_live_out.raw & ~liveness->def.raw);
             uint16_t touched = inst->lsx.xmm_used | inst->lsx.ymm_used;
             uint16_t untracked = touched & (uint16_t)~liveness->xmm_tracked;
@@ -1316,6 +1318,10 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
                 vector_live_in.xmm_lane1 = 0xFFFF;
                 vector_live_in.xmm_lanes23 = 0xFFFF;
             }
+        }
+        if (inst->pred_sz > 1 || (!i && inst->pred_sz)) {
+            gpr_live_in |= (uint16_t)materialized_in;
+            vector_live_in.ymm_upper |= (uint16_t)(materialized_in >> UPPER_STATE_YMM_SHIFT);
         }
         uint64_t combined_in = gpr_live_in | (vector_live_in.raw << UPPER_LIVENESS_VECTOR_SHIFT);
         if (combined_in != live_in[i]) {
@@ -1328,61 +1334,26 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
                 }
             }
         }
-    }
+        inst->up32_skip = inst->up32_write32 & (uint16_t)~gpr_live_out;
+        // At convergence a clear is pending on every incoming path or none.
+        inst->up32_pending = (uint16_t)~materialized_in;
+        liveness->ymm_pending = (uint16_t)(~materialized_in >> UPPER_STATE_YMM_SHIFT);
 
-    for (int i = 0; i < n; ++i) {
-        instruction_la64_t* inst = &dyn->insts[i];
-        inst->up32_skip = inst->up32_write32 & (uint16_t)~live_out[i];
-        inst->vector_liveness.live.raw = live_out[i] >> UPPER_LIVENESS_VECTOR_SHIFT;
-    }
-
-    memset(on_list, 0, list_size);
-    sp = 0;
-    for (int i = 0; i < n; ++i) {
-        if (dyn->insts[i].x64.alive) {
-            work[sp++] = i;
-            on_list[i] = 1;
-        }
-    }
-    // forward analysis
-
-    // This is intentionally a may analysis. At a merge, adjust_arch cannot tell
-    // which path supplied a deferred zero, so raw signal state can be ambiguous.
-    while (sp > 0) {
-        int i = work[--sp];
-        on_list[i] = 0;
-        instruction_la64_t* inst = &dyn->insts[i];
-        if (!inst->x64.alive)
-            continue;
-
-        uint32_t merged_pending = 0;
-        for (int p = 0; p < inst->pred_sz; ++p) {
-            int j = inst->pred[p];
-            const instruction_la64_t* pred = &dyn->insts[j];
-            uint16_t ymm_write = pred->vector_liveness.def.ymm_upper;
-            uint16_t ymm_dead = (uint16_t)~pred->vector_liveness.live.ymm_upper;
-            uint32_t kill = pred->up32_write64 | ((uint32_t)ymm_write << UPPER_PENDING_YMM_SHIFT);
-            uint32_t deferred_zero = pred->up32_skip | ((uint32_t)(pred->vector_liveness.ymm_zero & ymm_dead) << UPPER_PENDING_YMM_SHIFT);
-            merged_pending |= (pending_in[j] & ~kill) | deferred_zero;
-        }
-        if (merged_pending != pending_in[i]) {
-            pending_in[i] = merged_pending;
-            if (inst->x64.has_next && i + 1 < n && dyn->insts[i + 1].x64.alive && !on_list[i + 1]) {
+        uint16_t ymm_deferred = liveness->ymm_zero & (uint16_t)~liveness->live.ymm_upper;
+        uint32_t deferred = inst->up32_skip | ((uint32_t)ymm_deferred << UPPER_STATE_YMM_SHIFT);
+        uint32_t writes = inst->up32_write64 | ((uint32_t)liveness->def.ymm_upper << UPPER_STATE_YMM_SHIFT);
+        uint32_t materialized = (materialized_in | writes) & ~deferred;
+        if (materialized != materialized_out[i]) {
+            materialized_out[i] = materialized;
+            if (next && !on_list[i + 1]) {
                 work[sp++] = i + 1;
                 on_list[i + 1] = 1;
             }
-            if (inst->x64.jmp && inst->x64.jmp_insts >= 0 && inst->x64.jmp_insts < n) {
-                int j = inst->x64.jmp_insts;
-                if (dyn->insts[j].x64.alive && !on_list[j]) {
-                    work[sp++] = j;
-                    on_list[j] = 1;
-                }
+            if (internal_jump && dyn->insts[jump].x64.alive && !on_list[jump]) {
+                work[sp++] = jump;
+                on_list[jump] = 1;
             }
         }
-    }
-    for (int i = 0; i < n; ++i) {
-        dyn->insts[i].up32_pending = (uint16_t)pending_in[i];
-        dyn->insts[i].vector_liveness.ymm_pending = (uint16_t)(pending_in[i] >> UPPER_PENDING_YMM_SHIFT);
     }
 
     free(buffer);
