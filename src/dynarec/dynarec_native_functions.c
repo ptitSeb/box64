@@ -921,8 +921,8 @@ static void propagate_dfneeded_internal(dynarec_native_t* dyn, int ninst)
 static void propagate_nodf_internal(dynarec_native_t* dyn, int ninst)
 {
     while(ninst>=0) {
-        if(dyn->insts[ninst].df_needed)
-            return; // flag are needed, stop
+        if(dyn->insts[ninst].df_needed || dyn->insts[ninst].x64.need_before)
+            return; // flags are still live
         if(dyn->insts[ninst].df_notneeded)
             return; // already flagged
         if(dyn->insts[ninst].x64.has_callret || (dyn->insts[ninst].x64.barrier&BARRIER_FLAGS))
