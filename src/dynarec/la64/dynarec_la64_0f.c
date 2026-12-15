@@ -2418,15 +2418,7 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         DEFAULT;
                 }
             } else {
-                switch ((nextop >> 3) & 7) {
-                    case 4:
-                        INST_NAME("Unsupported XSAVEC Ed");
-                        FAKEED;
-                        UDF();
-                        break;
-                    default:
-                        DEFAULT;
-                }
+                DEFAULT;
             }
             break;
         case 0xC8:

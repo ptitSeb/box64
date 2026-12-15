@@ -2712,13 +2712,6 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     SMWRITE();
                 }
                 break;
-            case 4:
-                INST_NAME("Unsupported XSAVEC Ed");
-                FAKEED;
-                BARRIER(BARRIER_FLOAT);
-                GETIP(ip);
-                UDF(0);
-                break;
             default:
                 DEFAULT;
             }
