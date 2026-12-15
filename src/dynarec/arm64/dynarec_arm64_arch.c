@@ -331,25 +331,28 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, arm_signal_context_t* p, uintpt
     }
     SUPER()
     #undef GO
-#ifdef BOX64EC
-    // Box64EC restarts ninst from its start: the caches are the state after ninst-1, but the flags must be
-    // the entry state of ninst, which differs from ninst-1's when ninst is a jump target
-    flags = NULL;
+    // The interrupted instruction's entry state tells us whether the deferred
+    // flags in memory are still live. The previous instruction may be on another path.
     arch_arch_t* entry = (i > ninst) ? arch : next;
-    if((i > ninst || (uintptr_t)next < (uintptr_t)db->arch + db->arch_size) && entry->flags)
-        flags = (arch_flags_t*)((uintptr_t)entry + sizeof(arch_arch_t));
-    // without a record the flags are in xFlags and the df left in memory is stale
-    if(!flags)
-        emu->df = d_none;
+    int has_entry = (uintptr_t)entry < (uintptr_t)db->arch + db->arch_size;
+    arch_flags_t* entry_flags = NULL;
+    if(has_entry && entry->flags)
+        entry_flags = (arch_flags_t*)((uintptr_t)entry + sizeof(arch_arch_t));
+    int deferred = entry_flags && entry_flags->defered;
+#ifdef BOX64EC
+    // Box64EC restarts the instruction and also needs its incoming native flags.
+    flags = entry_flags;
+#else
+    if(!has_entry)
+        deferred = !flags || flags->defered;
 #endif
+    if(deferred) {
+        CHECK_FLAGS(emu);
+    } else {
+        emu->df = d_none;
+    }
     if(flags) {
-        dynarec_log_prefix(0, LOG_INFO, " flags[%s-%s%s%s%s] ", flags->defered?"defered":"", flags->nf?"S":"", flags->vf?"O":"", flags->eq?"Z":"", flags->cf?(flags->inv_cf?"C(inv)":"C"):"");
-        if(flags->defered) {
-            CHECK_FLAGS(emu);
-            //return;
-        } else {
-            emu->df = d_none;
-        }
+        dynarec_log_prefix(0, LOG_INFO, " flags[%s-%s%s%s%s] ", deferred?"defered":"", flags->nf?"S":"", flags->vf?"O":"", flags->eq?"Z":"", flags->cf?(flags->inv_cf?"C(inv)":"C"):"");
         if(flags->nf) {
             CONDITIONAL_SET_FLAG(PSTATE(p)&(1<<NZCV_N), F_SF);
         }
