@@ -255,18 +255,20 @@ void my_cpuid(x64emu_t* emu)
                 R_RAX = R_RBX = R_RCX = R_RDX = 0;
             }
             break;
-        case 0xD:
+        case 0xD: {
             // Processor Extended State Enumeration Main Leaf / Sub Leaf
+            const uint32_t xsave_size = 512 + 64 + 16 * 16;
             switch(subleaf) {
             case 0:
                 R_RAX = 0b111;          // x87 SSE AVX saved
-                R_RBX = 512+64+16*16;     // size of xsave/xrstor
-                R_RCX = 512+64+16*16;     // maximum size of xsave area
+                R_RBX = xsave_size;     // size of xsave/xrstor
+                R_RCX = xsave_size;     // maximum size of xsave area
                 R_RDX = 0;              // more bits
                 break;
             case 1:
-                R_RAX = 0;      // XSAVEOPT (0) and XSAVEC (1), XGETBV with ECX=1 (2) XSAVES (3) and XFD (4) not supported yet
-                R_RCX = R_RBX = R_RDX = 0;
+                R_RAX = 1<<1;           // XSAVEC and compacted XRSTOR
+                R_RBX = xsave_size;     // compacted size for the state enabled in XCR0
+                R_RCX = R_RDX = 0;
                 break;
             case 2:
                 // componant 2: avx
@@ -280,6 +282,7 @@ void my_cpuid(x64emu_t* emu)
                 break;
             }
             break;
+        }
         case 0xE:   //?
             R_RAX = R_RCX = R_RBX = R_RDX = 0;
             break;
