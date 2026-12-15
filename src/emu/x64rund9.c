@@ -229,13 +229,14 @@ uintptr_t RunD9(x64emu_t *emu, rex_t rex, uintptr_t addr)
             }
             break;
         case 0xF6:  /* FDECSTP */
-            emu->top=(emu->top-1)&7;    // this will probably break a few things
+            emu->top = (emu->top - 1) & 7;
+            emu->fpu_tags = (uint16_t)((emu->fpu_tags << 2) | (emu->fpu_tags >> 14));
+            emu->sw.f.F87_C1 = 0;
             break;
         case 0xF7:  /* FINCSTP */
-            if(emu->fpu_tags&0b11)
-                fpu_do_pop(emu);
-            else
-                emu->top=(emu->top+1)&7;    // this will probably break a few things
+            emu->top = (emu->top + 1) & 7;
+            emu->fpu_tags = (uint16_t)((emu->fpu_tags >> 2) | (emu->fpu_tags << 14));
+            emu->sw.f.F87_C1 = 0;
             break;
         case 0xF8:  /* FPREM */
             {
