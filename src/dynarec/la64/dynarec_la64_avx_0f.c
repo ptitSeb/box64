@@ -476,9 +476,9 @@ uintptr_t dynarec64_AVX_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, in
                 } else {
                     for (int i = 0; i < (rex.is32bits ? 8 : 16); ++i) {
                         ymm_live_zero(dyn, ninst, i);
+                        dyn->lsx.ymm_used |= 1 << i;
                         if (dyn->lsx.avxcache[i].v != -1) {
                             q1 = dyn->lsx.avxcache[i].reg;
-                            dyn->lsx.ymm_used |= 1 << i;
                             dyn->lsx.avxcache[i].write = 1;
                             dyn->lsx.avxcache[i].upper_zero_pending = 0;
                             dyn->lsx.lsxcache[q1].t = LSX_CACHE_YMMW;
