@@ -719,6 +719,18 @@ uintptr_t dynarec64_F30F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             VMOVQSfrom(v0, 0, x2);
             break;
 
+        case 0xC7:
+            nextop = F8;
+            if(!MODREG || ((nextop >> 3) & 7) != 7) {
+                DEFAULT;
+            } else {
+                INST_NAME("RDPID Ed");
+                GETED(0);
+                CALL(const_helper_getcpu, x1);
+                MOVw_REG(ed, x1);
+            }
+            break;
+
         case 0xD6:
             INST_NAME("MOVQ2DQ Gx, Em");
             nextop = F8;
