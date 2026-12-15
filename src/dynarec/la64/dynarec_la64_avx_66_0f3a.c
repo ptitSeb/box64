@@ -93,26 +93,29 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             nextop = F8;
             GETGY_empty_VYEY_xy(v0, v1, v2, 1);
             u8 = F8;
-            d0 = fpu_get_scratch(dyn);
-            if (vex.l) {
-                // 256bits fast path
-                if (u8 == 0) {
-                    if (v0 != v1) XVOR_V(v0, v1, v1);
-                    break;
-                } else if (u8 == 0xFF) {
-                    if (v0 != v2) XVOR_V(v0, v2, v2);
-                    break;
+            if (!vex.l || (u8 >> 4) == (u8 & 0xf)) {
+                u8 &= 0xf;
+                // Prefer an existing destination, or the source that supplies more lanes.
+                if (u8 == 0xf || (u8 && (v0 == v2 || (v0 != v1 && __builtin_popcount(u8) > 2)))) {
+                    int src = v1;
+                    v1 = v2;
+                    v2 = src;
+                    u8 ^= 0xf;
                 }
-            } else {
-                // VEX.128 128bits fast path
-                if ((u8 & 0xf) == 0) {
-                    if (v0 != v1) VOR_V(v0, v1, v1);
-                    break;
-                } else if ((u8 & 0xf) == 0xF) {
-                    if (v0 != v2) VOR_V(v0, v2, v2);
-                    break;
+                if (v0 != v1) VOR_Vxy(v0, v1, v1);
+                if (v1 != v2) {
+                    for (int i = 0; i < 4; i += 2) {
+                        if (((u8 >> i) & 3) == 3) {
+                            VEXTRINSxy(D, v0, v2, VEXTRINS_IMM_4_0(i / 2, i / 2));
+                        } else {
+                            if (u8 & (1 << i)) VEXTRINSxy(W, v0, v2, VEXTRINS_IMM_4_0(i, i));
+                            if (u8 & (2 << i)) VEXTRINSxy(W, v0, v2, VEXTRINS_IMM_4_0(i + 1, i + 1));
+                        }
+                    }
                 }
+                break;
             }
+            d0 = fpu_get_scratch(dyn);
             tmp64u = 0;
             for (int i = 0; i < 8; i++) {
                 if (u8 & (1 << i)) tmp64u |= (0xffULL << (i * 8));
