@@ -411,20 +411,23 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             break;
         case 0xF6:
-            INST_NAME("FDECSTP");
-            BARRIER(BARRIER_FLOAT);
-            LDRw_U12(x2, xEmu, offsetof(x64emu_t, top));
-            SUBw_U12(x2, x2, 1);
-            ANDw_mask(x2, x2, 0, 2);    //mask=7
-            STRw_U12(x2, xEmu, offsetof(x64emu_t, top));
-            break;
         case 0xF7:
-            INST_NAME("FINCSTP");
+            INST_NAME((nextop == 0xF6) ? "FDECSTP" : "FINCSTP");
             BARRIER(BARRIER_FLOAT);
             LDRw_U12(x2, xEmu, offsetof(x64emu_t, top));
-            ADDw_U12(x2, x2, 1);
+            if (nextop == 0xF6)
+                SUBw_U12(x2, x2, 1);
+            else
+                ADDw_U12(x2, x2, 1);
             ANDw_mask(x2, x2, 0, 2);    //mask=7
             STRw_U12(x2, xEmu, offsetof(x64emu_t, top));
+            LDRH_U12(x2, xEmu, offsetof(x64emu_t, fpu_tags));
+            ORRw_REG_LSL(x2, x2, x2, 16);
+            LSRw_IMM(x2, x2, (nextop == 0xF6) ? 14 : 2);
+            STRH_U12(x2, xEmu, offsetof(x64emu_t, fpu_tags));
+            LDRH_U12(x2, xEmu, offsetof(x64emu_t, sw));
+            BFCw(x2, 9, 1);
+            STRH_U12(x2, xEmu, offsetof(x64emu_t, sw));
             break;
         case 0xF8:
             INST_NAME("FPREM");
