@@ -280,10 +280,13 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSS(v2, 0, 0);
             GETGYx_empty(v0);
-            d1 = fpu_get_scratch(dyn);
+            d1 = v0 == v1 ? fpu_get_scratch(dyn) : v0;
             FCVT_D_S(d1, v2);
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d1, 0);
+            if (v0 == v1) {
+                VEXTRINS_D(v0, d1, 0);
+            } else {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            }
             break;
         case 0x5B:
             INST_NAME("VCVTTPS2DQ Gx, Ex");

@@ -66,8 +66,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 GETVYx(q1, 0);
                 GETEYSD(q2, 0, 0);
                 GETGYx_empty(q0);
-                if (q0 != q2) VEXTRINS_D(q0, q2, 0b00000);
-                if (q0 != q1) VEXTRINS_D(q0, q1, 0b10001);
+                if (q1 == q2) {
+                    if (q0 != q1) VOR_V(q0, q1, q1);
+                } else {
+                    if (q0 != q2) VEXTRINS_D(q0, q2, 0b00000);
+                    if (q0 != q1) VEXTRINS_D(q0, q1, 0b10001);
+                }
             } else {
                 GETEYSD(q2, 0, 0);
                 GETGYx_empty(q0);
@@ -81,8 +85,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             if (MODREG) {
                 GETVYx(q1, 0);
                 GETEYSD(q0, 1, 0);
-                if (q0 != q2) VEXTRINS_D(q0, q2, 0b00000);
-                if (q0 != q1) VEXTRINS_D(q0, q1, 0b10001);
+                if (q1 == q2) {
+                    if (q0 != q1) VOR_V(q0, q1, q1);
+                } else {
+                    if (q0 != q2) VEXTRINS_D(q0, q2, 0b00000);
+                    if (q0 != q1) VEXTRINS_D(q0, q1, 0b10001);
+                }
             } else {
                 addr = geted(dyn, addr, ninst, nextop, &ed, x2, x1, &fixedaddress, rex, NULL, 1, 0);
                 FST_D(q2, ed, fixedaddress);
@@ -117,7 +125,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETED(0);
             GETVYx(v1, 0);
             GETGYx_empty(v0);
-            d1 = fpu_get_scratch(dyn);
+            d1 = (v0 == v1) ? fpu_get_scratch(dyn) : v0;
             if (rex.w) {
                 MOVGR2FR_D(d1, ed);
                 FFINT_D_L(d1, d1);
@@ -125,8 +133,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 MOVGR2FR_W(d1, ed);
                 FFINT_D_W(d1, d1);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d1, 0);
+            if (d1 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d1, 0);
+            }
             break;
         case 0x2C:
             INST_NAME("VCVTTSD2SI Gd, Ex");
@@ -192,15 +204,19 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            d1 = fpu_get_scratch(dyn);
+            d1 = (v0 == v1 || (v0 == v2 && !BOX64ENV(dynarec_fastnan))) ? fpu_get_scratch(dyn) : v0;
             FSQRT_D(d1, v2);
             if (!BOX64ENV(dynarec_fastnan)) {
                 FCMP_D(fcc0, v2, VZERO, cLT);
                 BCEQZ(fcc0, 4 + 4);
                 FNEG_D(d1, d1);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d1, 0);
+            if (d1 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d1, 0);
+            }
             break;
         case 0x58:
             INST_NAME("VADDSD Gx, Vx, Ex");
@@ -208,7 +224,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            d0 = fpu_get_scratch(dyn);
+            d0 = (v0 == v1 || (v0 == v2 && !BOX64ENV(dynarec_fastnan))) ? fpu_get_scratch(dyn) : v0;
             FADD_D(d0, v1, v2);
             if (!BOX64ENV(dynarec_fastnan)) {
                 d1 = fpu_get_scratch(dyn);
@@ -225,8 +241,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 FCMP_D(fcc0, v1, v1, cUN);
                 FSEL(d0, d0, d1, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d0, 0);
+            if (d0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d0, 0);
+            }
             break;
         case 0x59:
             INST_NAME("VMULSD Gx, Vx, Ex");
@@ -234,7 +254,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            d0 = fpu_get_scratch(dyn);
+            d0 = (v0 == v1 || (v0 == v2 && !BOX64ENV(dynarec_fastnan))) ? fpu_get_scratch(dyn) : v0;
             FMUL_D(d0, v1, v2);
             if (!BOX64ENV(dynarec_fastnan)) {
                 d1 = fpu_get_scratch(dyn);
@@ -251,8 +271,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 FCMP_D(fcc0, v1, v1, cUN);
                 FSEL(d0, d0, d1, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d0, 0);
+            if (d0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d0, 0);
+            }
             break;
         case 0x5A:
             INST_NAME("VCVTSD2SS Gx, Vx, Ex");
@@ -271,7 +295,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            d0 = fpu_get_scratch(dyn);
+            d0 = (v0 == v1 || (v0 == v2 && !BOX64ENV(dynarec_fastnan))) ? fpu_get_scratch(dyn) : v0;
             FSUB_D(d0, v1, v2);
             if (!BOX64ENV(dynarec_fastnan)) {
                 d1 = fpu_get_scratch(dyn);
@@ -288,8 +312,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 FCMP_D(fcc0, v1, v1, cUN);
                 FSEL(d0, d0, d1, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d0, 0);
+            if (d0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d0, 0);
+            }
             break;
         case 0x5D:
             INST_NAME("VMINSD Gx, Vx, Ex");
@@ -297,15 +325,19 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            q0 = fpu_get_scratch(dyn);
+            q0 = (v0 == v1) ? fpu_get_scratch(dyn) : v0;
             if (BOX64ENV(dynarec_fastnan)) {
                 FMIN_D(q0, v1, v2);
             } else {
                 FCMP_D(fcc0, v2, v1, cULE);
                 FSEL(q0, v1, v2, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, q0, 0);
+            if (q0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, q0, 0);
+            }
             break;
         case 0x5E:
             INST_NAME("VDIVSD Gx, Vx, Ex");
@@ -313,7 +345,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            d0 = fpu_get_scratch(dyn);
+            d0 = (v0 == v1 || (v0 == v2 && !BOX64ENV(dynarec_fastnan))) ? fpu_get_scratch(dyn) : v0;
             FDIV_D(d0, v1, v2);
             if (!BOX64ENV(dynarec_fastnan)) {
                 d1 = fpu_get_scratch(dyn);
@@ -330,8 +362,12 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
                 FCMP_D(fcc0, v1, v1, cUN);
                 FSEL(d0, d0, d1, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, d0, 0);
+            if (d0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, d0, 0);
+            }
             break;
         case 0x5F:
             INST_NAME("VMAXSD Gx, Vx, Ex");
@@ -339,15 +375,19 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip,
             GETVYx(v1, 0);
             GETEYSD(v2, 0, 0);
             GETGYx_empty(v0);
-            q0 = fpu_get_scratch(dyn);
+            q0 = (v0 == v1) ? fpu_get_scratch(dyn) : v0;
             if (BOX64ENV(dynarec_fastnan)) {
                 FMAX_D(q0, v1, v2);
             } else {
                 FCMP_D(fcc0, v2, v1, cLT);
                 FSEL(q0, v2, v1, fcc0);
             }
-            if (v0 != v1) VOR_V(v0, v1, v1);
-            VEXTRINS_D(v0, q0, 0);
+            if (q0 == v0) {
+                VEXTRINS_D(v0, v1, VEXTRINS_IMM_4_0(1, 1));
+            } else {
+                if (v0 != v1) VOR_V(v0, v1, v1);
+                VEXTRINS_D(v0, q0, 0);
+            }
             break;
         case 0x70:
             INST_NAME("VPSHUFLW Gx, Ex, Ib");
