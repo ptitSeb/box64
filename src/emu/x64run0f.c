@@ -1462,11 +1462,15 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
                     ED->dword[0] = emu->mxcsr.x32;
                     break;
                 case 4:                 /* XSAVE Ed */
+                case 6:                 /* XSAVEOPT Ed */
                     _GETED(0);
                     #ifdef TEST_INTERPRETER
                     emu->sw.f.F87_TOP = emu->top&7;
                     #else
-                    fpu_xsave(emu, ED, rex.is32bits);
+                    if(((uintptr_t)ED) & 63)
+                        EmitSignal(emu, X64_SIGSEGV, (void*)R_RIP, 0xbad0);
+                    else
+                        fpu_xsave(emu, ED, rex.is32bits);
                     #endif
                     break;
                 case 5:                 /* XRSTOR Ed */
@@ -1954,6 +1958,16 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
                                 R_RDX = tmp32u2;
                             }
                         }
+                        break;
+                    case 4: /* XSAVEC Ed */
+                        #ifdef TEST_INTERPRETER
+                        emu->sw.f.F87_TOP = emu->top & 7;
+                        #else
+                        if(((uintptr_t)ED) & 63)
+                            EmitSignal(emu, X64_SIGSEGV, (void*)R_RIP, 0xbad0);
+                        else
+                            fpu_xsavec(emu, ED, rex.is32bits);
+                        #endif
                         break;
                     default:
                         return 0;
