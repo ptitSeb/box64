@@ -2080,28 +2080,28 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip,
                 YMM0(gd);
             break;
         case 0x7E:
-            INST_NAME("VMOVD Ed, Gx");
+            INST_NAME(rex.w ? "VMOVQ Ed, Gx" : "VMOVD Ed, Gx");
             nextop = F8;
             GETGX();
-            ed = TO_NAT((nextop & 7) + (rex.b << 3));
-            if (rex.w) {
-                if (MODREG) {
+            if (MODREG) {
+                ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                UP32_WRITE64(ed);
+                if (rex.w) {
                     LD(ed, gback, gdoffset);
                 } else {
-                    addr = geted(dyn, addr, ninst, nextop, &wback, x2, x3, &fixedaddress, rex, NULL, 1, 0);
-                    LD(x3, gback, gdoffset);
-                    SD(x3, wback, fixedaddress);
-                    SMWRITE2();
+                    LWU(ed, gback, gdoffset);
+                    UP32_ZERO(ed);
                 }
             } else {
-                if (MODREG) {
-                    LWU(ed, gback, gdoffset);
+                addr = geted(dyn, addr, ninst, nextop, &wback, x2, x3, &fixedaddress, rex, NULL, 1, 0);
+                if (rex.w) {
+                    LD(x3, gback, gdoffset);
+                    SD(x3, wback, fixedaddress);
                 } else {
-                    addr = geted(dyn, addr, ninst, nextop, &wback, x2, x3, &fixedaddress, rex, NULL, 1, 0);
                     LWU(x3, gback, gdoffset);
                     SW(x3, wback, fixedaddress);
-                    SMWRITE2();
                 }
+                SMWRITE2();
             }
             break;
         case 0x7F:
