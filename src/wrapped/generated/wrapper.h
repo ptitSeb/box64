@@ -1623,6 +1623,7 @@ void LFplLL(x64emu_t *emu, uintptr_t fnc);
 void LFpLCL(x64emu_t *emu, uintptr_t fnc);
 void LFpLuu(x64emu_t *emu, uintptr_t fnc);
 void LFpLLp(x64emu_t *emu, uintptr_t fnc);
+void pFEpuu(x64emu_t *emu, uintptr_t fnc);
 void LFpLLS(x64emu_t *emu, uintptr_t fnc);
 void LFpLpi(x64emu_t *emu, uintptr_t fnc);
 void LFpLpL(x64emu_t *emu, uintptr_t fnc);

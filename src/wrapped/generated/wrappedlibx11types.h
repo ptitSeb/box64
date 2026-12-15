@@ -24,6 +24,7 @@ typedef void (*vFppp_t)(void*, void*, void*);
 typedef int32_t (*iFppp_t)(void*, void*, void*);
 typedef void* (*pFpip_t)(void*, int32_t, void*);
 typedef void* (*pFpCL_t)(void*, uint8_t, uintptr_t);
+typedef void* (*pFpuu_t)(void*, uint32_t, uint32_t);
 typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef void* (*pFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
@@ -64,6 +65,7 @@ typedef uintptr_t (*LFpLiiuuuiupLp_t)(void*, uintptr_t, int32_t, int32_t, uint32
 	GO(XESetFreeGC, pFpip_t) \
 	GO(XESetWireToEvent, pFpip_t) \
 	GO(_XGetRequest, pFpCL_t) \
+	GO(XkbGetKeyboard, pFpuu_t) \
 	GO(XCheckIfEvent, iFpppp_t) \
 	GO(XIfEvent, iFpppp_t) \
 	GO(XPeekIfEvent, iFpppp_t) \
