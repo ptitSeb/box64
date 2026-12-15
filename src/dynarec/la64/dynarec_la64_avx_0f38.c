@@ -178,29 +178,26 @@ uintptr_t dynarec64_AVX_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, 
             GETVDs;
             CLEAR_FLAGS(x6);
             BSTRPICK_D(x4, vd, 7, 0);
-            MOV64x(x5, rex.w ? 64 : 32);
-            BGE_MARK(x4, x5);
+            // A count outside the operand width leaves the source unchanged.
+            SLTUI(x5, x4, rex.w ? 64 : 32);
             ADDI_D(x6, xZR, -1);
             SLL_D(x6, x6, x4);
+            MASKEQZ(x6, x6, x5);
             ANDN(gd, ed, x6);
-            B_MARK2_nocond;
-            MARK;
-            OR(gd, ed, ed);
             IFX (X_CF) {
-                ORI(xFlags, xFlags, 1 << F_CF);
+                XORI(x5, x5, 1);
+                OR(xFlags, xFlags, x5);
             }
-            MARK2;
             if (!rex.w) {
-                BSTRPICK_D(gd, gd, 31, 0);
+                ZEROUP_RESULT(gd);
             }
             IFX (X_ZF) {
-                BNEZ(gd, 8);
-                ORI(xFlags, xFlags, 1 << F_ZF);
+                SEQZ(x5, gd);
+                BSTRINS_D(xFlags, x5, F_ZF, F_ZF);
             }
             IFX (X_SF) {
                 BSTRPICK_D(x5, gd, rex.w ? 63 : 31, rex.w ? 63 : 31);
-                SLLI_D(x5, x5, F_SF);
-                OR(xFlags, xFlags, x5);
+                BSTRINS_D(xFlags, x5, F_SF, F_SF);
             }
             SPILL_EFLAGS();
             break;
@@ -214,24 +211,26 @@ uintptr_t dynarec64_AVX_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, 
             GETVDs;
             BSTRPICK_D(x4, vd, 7, 0);  // start
             BSTRPICK_D(x3, vd, 15, 8); // length
-            XOR(x5, x5, x5);
-            BEQZ_MARK(x3);
-            MOV64xw(x6, rex.w ? 64 : 32);
-            BGE_MARK(x4, x6);
-            SRLxw(x5, ed, x4);
-            BLT_MARK(x6, x3);
-            SUBxw(x6, x6, x3);
-            SLLxw(x5, x5, x6);
-            SRLxw(x5, x5, x6);
-            MARK;
-            OR(gd, x5, x5);
+            SLTUI(x5, x4, rex.w ? 64 : 32);
+            SLTUI(x6, x3, rex.w ? 64 : 32);
+            if (rex.w) {
+                SRL_D(x4, ed, x4);
+            } else {
+                SRL_W(x4, ed, x4);
+            }
+            MASKEQZ(x4, x4, x5);
+            // A length at least as large as the operand width needs no mask.
+            ADDI_D(x5, xZR, -1);
+            SLL_D(x5, x5, x3);
+            MASKEQZ(x5, x5, x6);
+            ANDN(gd, x4, x5);
             if (!rex.w) {
-                BSTRPICK_D(gd, gd, 31, 0);
+                ZEROUP_RESULT(gd);
             }
             CLEAR_FLAGS(x6);
             IFX (X_ZF) {
-                BNEZ(gd, 8);
-                ORI(xFlags, xFlags, 1 << F_ZF);
+                SEQZ(x5, gd);
+                BSTRINS_D(xFlags, x5, F_ZF, F_ZF);
             }
             SPILL_EFLAGS();
             break;
