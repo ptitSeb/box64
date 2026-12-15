@@ -276,18 +276,37 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t i
             XVPERM_W(v0, v2, v1);
             break;
         case 0x18:
-            INST_NAME("VBROADCASTSS Gx, Ex");
-            nextop = F8;
-            GETEYSS(q2, 0, 0);
-            GETGYxy_empty(q0);
-            VREPLVE0xy(W, q0, q2);
-            break;
         case 0x19:
-            INST_NAME("VBROADCASTSD Gx, Ex");
+            INST_NAME(opcode == 0x18 ? "VBROADCASTSS Gx, Ex" : "VBROADCASTSD Gx, Ex");
             nextop = F8;
-            GETEYSD(q2, 0, 0);
-            GETGYxy_empty(q0);
-            VREPLVE0xy(D, q0, q2);
+            if (MODREG) {
+                GETEYx(v1, 0, 0);
+                GETGYxy_empty(v0);
+                if (opcode == 0x18) {
+                    VREPLVE0xy(W, v0, v1);
+                } else {
+                    VREPLVE0xy(D, v0, v1);
+                }
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x2, x1, &fixedaddress, rex, NULL, 1, 0);
+                GETGYxy_empty(v0);
+                if (opcode == 0x18) {
+                    if (!(fixedaddress & 3)) {
+                        VLDREPLxy(W, v0, ed, fixedaddress);
+                    } else {
+                        FLD_S(v0, ed, fixedaddress);
+                        VREPLVE0xy(W, v0, v0);
+                    }
+                } else {
+                    if (!(fixedaddress & 7)) {
+                        VLDREPLxy(D, v0, ed, fixedaddress);
+                    } else {
+                        FLD_D(v0, ed, fixedaddress);
+                        VREPLVE0xy(D, v0, v0);
+                    }
+                }
+            }
             break;
         case 0x1A:
             INST_NAME("VBROADCASTF128 Gx, Ex");
