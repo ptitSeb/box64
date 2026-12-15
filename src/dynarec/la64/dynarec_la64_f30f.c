@@ -664,13 +664,9 @@ uintptr_t dynarec64_F30F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             }
             SET_DFNONE();
             nextop = F8;
-            GETGDsd;
+            GETGDd;
             GETED(0);
-            if (!rex.w && MODREG) {
-                ZEROUP2(x4, ed);
-                ed = x4;
-            }
-            RESTORE_EFLAGS(x6);
+            IFX (X_ALL) RESTORE_EFLAGS(x6);
             /*
                 ZF is set if gd is zero, unset non-zero.
                 CF is set if ed is zero, unset non-zero.
@@ -678,11 +674,16 @@ uintptr_t dynarec64_F30F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             */
             CLEAR_FLAGS(x2);
             CTZxw(gd, ed);
-            BNE(gd, xZR, 4 + 4);
-            ORI(xFlags, xFlags, 1 << F_ZF);
-            SRLI_W(x5, gd, rex.w ? 6 : 5); // maximum value is 64/32, F_CF = 0
-            OR(xFlags, xFlags, x5);
-            SPILL_EFLAGS();
+            if (!rex.w) UP32_ZERO(gd);
+            IFX (X_ZF) {
+                SEQZ(x5, gd);
+                BSTRINS_D(xFlags, x5, F_ZF, F_ZF);
+            }
+            IFX (X_CF) {
+                SRLI_W(x5, gd, rex.w ? 6 : 5); // maximum value is 64/32
+                BSTRINS_D(xFlags, x5, F_CF, F_CF);
+            }
+            IFX (X_ALL) SPILL_EFLAGS();
             break;
         case 0xBD:
             INST_NAME("LZCNT Gd, Ed");
@@ -693,13 +694,9 @@ uintptr_t dynarec64_F30F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             }
             SET_DFNONE();
             nextop = F8;
-            GETGDsd;
+            GETGDd;
             GETED(0);
-            if (!rex.w && MODREG) {
-                ZEROUP2(x4, ed);
-                ed = x4;
-            }
-            RESTORE_EFLAGS(x6);
+            IFX (X_ALL) RESTORE_EFLAGS(x6);
             /*
                 ZF is set if gd is zero, unset non-zero.
                 CF is set if ed is zero, unset non-zero.
@@ -707,11 +704,16 @@ uintptr_t dynarec64_F30F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             */
             CLEAR_FLAGS(x2);
             CLZxw(gd, ed);
-            BNE(gd, xZR, 4 + 4);
-            ORI(xFlags, xFlags, 1 << F_ZF);
-            SRLI_W(x5, gd, rex.w ? 6 : 5); // maximum value is 64/32, F_CF = 0
-            OR(xFlags, xFlags, x5);
-            SPILL_EFLAGS();
+            if (!rex.w) UP32_ZERO(gd);
+            IFX (X_ZF) {
+                SEQZ(x5, gd);
+                BSTRINS_D(xFlags, x5, F_ZF, F_ZF);
+            }
+            IFX (X_CF) {
+                SRLI_W(x5, gd, rex.w ? 6 : 5); // maximum value is 64/32
+                BSTRINS_D(xFlags, x5, F_CF, F_CF);
+            }
+            IFX (X_ALL) SPILL_EFLAGS();
             break;
         case 0xC2:
             INST_NAME("CMPSS Gx, Ex, Ib");
