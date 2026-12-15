@@ -540,8 +540,7 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                     GETGM(q0);
                     GETEM(q1, 0);
                     v0 = fpu_get_scratch(dyn);
-                    VLDI(v0, 0b0000010000111); // broadcast 0b10000111 as byte
-                    VAND_V(v0, v0, q1);
+                    VANDI_B(v0, q1, 0x87);
                     VMINI_BU(v0, v0, 0x1f);
                     VSHUF_B(q0, VZERO, q0, v0);
                     break;
