@@ -24,7 +24,8 @@ typedef struct arch_arch_s
     uint16_t seq : 9;        // how many instruction on the same values
     uint16_t up32;           // GPRs with pending 32-bit zero-up at this instruction
     uint16_t ymm_zero;       // YMM upper halves with a deferred architectural zero
-    uint16_t xmm_upper_zero; // XMM upper lanes with a deferred architectural zero
+    uint16_t xmm_lane1_zero;   // XMM[63:32] with a deferred architectural zero
+    uint16_t xmm_lanes23_zero; // XMM[127:64] with a deferred architectural zero
     uint16_t df_stale : 1;   // emu->df is not live at this instruction (nativeflags)
     int16_t rsp;             // pending rsp offset at this instruction
     uint32_t call_window;    // spill offset within the instruction
@@ -45,7 +46,8 @@ typedef struct arch_build_s
     uint16_t vec;
     uint16_t up32;
     uint16_t ymm_zero;
-    uint16_t xmm_upper_zero;
+    uint16_t xmm_lane1_zero;
+    uint16_t xmm_lanes23_zero;
     uint8_t df_stale;
     int16_t rsp;
     uint32_t call_window;
@@ -68,13 +70,17 @@ static int arch_build(dynarec_la64_t* dyn, int ninst, arch_build_t* arch)
     arch->call_window = dyn->insts[ninst].call_window;
     // pending 32-bit zero-ups at this instruction
     arch->up32 = dyn->insts[ninst].up32_pending;
-    arch->ymm_zero = dyn->insts[ninst].vector_liveness.ymm_pending;
+    vector_upper_t pending = dyn->insts[ninst].vector_liveness.pending;
+    arch->ymm_zero = pending.ymm_upper;
+    arch->xmm_lane1_zero = pending.xmm_lane1;
+    arch->xmm_lanes23_zero = pending.xmm_lanes23;
     // deferred flags are live unless they are known to be none
     arch->df_stale = (dyn->insts[ninst].f_entry != status_set && dyn->insts[ninst].f_entry != status_unk);
     arch->rsp = dyn->insts[ninst].rsp_entry;
     lsxcache_t entry = dyn->insts[ninst].lsx;
     lsxcacheUnwind(&entry);
-    arch->xmm_upper_zero = entry.upper_clear_pending;
+    arch->xmm_lanes23_zero |= entry.upper_clear_pending;
+    uint16_t xmm_double = 0;
     arch->x87delta = entry.x87stack;
     for (int i = 0; i < 16; ++i) {
         if (entry.ssecache[i].v != -1) arch->xmm |= (uint16_t)(1 << i);
@@ -101,15 +107,18 @@ static int arch_build(dynarec_la64_t* dyn, int ninst, arch_build_t* arch)
                 case LSX_CACHE_XMM_S:
                 case LSX_CACHE_XMM_D:
                     arch->scalar[i - 16] = (uint8_t)((n & 0x0F) | ((entry.lsxcache[i].t == LSX_CACHE_XMM_D) ? 0x10 : 0));
+                    if (entry.lsxcache[i].t == LSX_CACHE_XMM_D)
+                        xmm_double |= 1u << n;
                     scalar_used = 1;
                     break;
                 default: break;
             }
         }
     }
-    arch->vec = (arch->xmm || arch->ymm || arch->x87 || arch->mmx || scalar_used || arch->xmm_upper_zero);
+    arch->xmm_lane1_zero |= entry.upper_clear_pending & ~xmm_double;
+    arch->vec = (arch->xmm || arch->ymm || arch->x87 || arch->mmx || scalar_used);
     return arch->unaligned || arch->host_call || arch->vec || arch->up32 || arch->ymm_zero ||
-           arch->rsp || arch->x87delta || arch->df_stale;
+           arch->xmm_lane1_zero || arch->xmm_lanes23_zero || arch->rsp || arch->x87delta || arch->df_stale;
 }
 
 size_t get_size_arch(dynarec_la64_t* dyn)
@@ -146,7 +155,8 @@ static void build_next(arch_arch_t* arch, arch_build_t* build)
     arch->seq = 0;
     arch->up32 = build->up32;
     arch->ymm_zero = build->ymm_zero;
-    arch->xmm_upper_zero = build->xmm_upper_zero;
+    arch->xmm_lane1_zero = build->xmm_lane1_zero;
+    arch->xmm_lanes23_zero = build->xmm_lanes23_zero;
     arch->df_stale = build->df_stale;
     arch->rsp = build->rsp;
     arch->vec = build->vec;
@@ -321,21 +331,6 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                 else
                     getXMM(emu, guest)->ud[0] = (uint32_t)raw;
             }
-            uint16_t xmm_upper_zero = arch->xmm_upper_zero;
-            while (xmm_upper_zero) {
-                int r = __builtin_ctz(xmm_upper_zero);
-                xmm_upper_zero &= xmm_upper_zero - 1;
-                int is_double = 0;
-                for (int i = 0; i < 8; ++i)
-                    if ((arch->scalar[i] != 0xFF) && ((arch->scalar[i] & 0x0F) == r))
-                        is_double = (arch->scalar[i] & 0x10) != 0;
-                if (is_double)
-                    getXMM(emu, r)->q[1] = 0;
-                else {
-                    getXMM(emu, r)->ud[1] = 0;
-                    getXMM(emu, r)->q[1] = 0;
-                }
-            }
             uint8_t x87 = arch->x87;
             while (x87) {
                 int i = __builtin_ctz(x87);
@@ -361,6 +356,20 @@ void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc)
                 mmx &= mmx - 1;
                 emu->mmx[i].q = vec[(16 + i) * stride] & 0xffffffffffffffffULL;
             }
+        }
+    }
+    if (!prefix) {
+        uint16_t lane1 = arch->xmm_lane1_zero;
+        uint16_t lanes23 = arch->xmm_lanes23_zero;
+        while (lane1) {
+            int r = __builtin_ctz(lane1);
+            lane1 &= lane1 - 1;
+            getXMM(emu, r)->ud[1] = 0;
+        }
+        while (lanes23) {
+            int r = __builtin_ctz(lanes23);
+            lanes23 &= lanes23 - 1;
+            getXMM(emu, r)->q[1] = 0;
         }
     }
 }

@@ -1932,7 +1932,7 @@ void fpu_reset_cache(dynarec_la64_t* dyn, int ninst, int reset_n)
     // for STEP 2 & 3, just need to refresh with current, and undo the changes (push & swap)
     dyn->lsx = dyn->insts[ninst].lsx;
     lsxcacheUnwind(&dyn->lsx);
-    uint16_t ymm_pending = dyn->insts[ninst].vector_liveness.ymm_pending;
+    uint16_t ymm_pending = dyn->insts[ninst].vector_liveness.pending.ymm_upper;
     for (int i = 0; i < 16; ++i)
         if (dyn->lsx.avxcache[i].v != -1)
             dyn->lsx.avxcache[i].upper_zero_pending = (ymm_pending >> i) & 1;

@@ -1039,8 +1039,19 @@ void propagateFpuBarrier(dynarec_la64_t* dyn)
 
 enum {
     UPPER_LIVENESS_VECTOR_SHIFT = 16,
-    UPPER_STATE_YMM_SHIFT = 16,
 };
+
+static uint16_t transferXmmCopyMaterialization(uint16_t incoming, uint16_t written, const vector_liveness_t* liveness)
+{
+    uint16_t outgoing = incoming | written;
+    if (liveness->xmm_copy_dst) {
+        uint16_t dst_bit = 1u << (liveness->xmm_copy_dst - 1);
+        outgoing &= (uint16_t)~dst_bit;
+        if (incoming & (1u << liveness->xmm_copy_src))
+            outgoing |= dst_bit;
+    }
+    return outgoing;
+}
 
 static vector_upper_t transferXmmCopyLiveness(vector_upper_t live_out, const vector_liveness_t* liveness)
 {
@@ -1256,14 +1267,14 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         return;
 
     size_t live_size = (size_t)n * sizeof(uint64_t);
-    size_t materialized_size = (size_t)n * sizeof(uint32_t);
+    size_t materialized_size = (size_t)n * sizeof(uint64_t);
     size_t work_size = (size_t)n * sizeof(int);
     size_t list_size = (size_t)n * sizeof(uint8_t);
     void* buffer = calloc(1, live_size + materialized_size + work_size + list_size);
     if (!buffer)
         return;
     uint64_t* live_in = (uint64_t*)buffer;
-    uint32_t* materialized_out = (uint32_t*)((char*)live_in + live_size);
+    uint64_t* materialized_out = (uint64_t*)((char*)live_in + live_size);
     int* work = (int*)((char*)materialized_out + materialized_size);
     uint8_t* on_list = (uint8_t*)((char*)work + work_size);
 
@@ -1279,9 +1290,10 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         int i = work[--sp];
         on_list[i] = 0;
         instruction_la64_t* inst = &dyn->insts[i];
-        uint32_t materialized_in = i ? 0 : UINT32_MAX;
+        uint64_t materialized_in = i ? 0 : UINT64_MAX;
         for (int p = 0; p < inst->pred_sz; ++p)
             materialized_in |= materialized_out[inst->pred[p]];
+        vector_upper_t vector_materialized_in = {.raw = materialized_in >> UPPER_LIVENESS_VECTOR_SHIFT};
 
         uint64_t combined_out = 0;
         int next = inst->x64.has_next && i + 1 < n && dyn->insts[i + 1].x64.alive;
@@ -1321,7 +1333,7 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         }
         if (inst->pred_sz > 1 || (!i && inst->pred_sz)) {
             gpr_live_in |= (uint16_t)materialized_in;
-            vector_live_in.ymm_upper |= (uint16_t)(materialized_in >> UPPER_STATE_YMM_SHIFT);
+            vector_live_in.raw |= vector_materialized_in.raw;
         }
         uint64_t combined_in = gpr_live_in | (vector_live_in.raw << UPPER_LIVENESS_VECTOR_SHIFT);
         if (combined_in != live_in[i]) {
@@ -1337,12 +1349,20 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         inst->up32_skip = inst->up32_write32 & (uint16_t)~gpr_live_out;
         // At convergence a clear is pending on every incoming path or none.
         inst->up32_pending = (uint16_t)~materialized_in;
-        liveness->ymm_pending = (uint16_t)(~materialized_in >> UPPER_STATE_YMM_SHIFT);
+        liveness->pending.raw = ~materialized_in >> UPPER_LIVENESS_VECTOR_SHIFT;
 
-        uint16_t ymm_deferred = liveness->ymm_zero & (uint16_t)~liveness->live.ymm_upper;
-        uint32_t deferred = inst->up32_skip | ((uint32_t)ymm_deferred << UPPER_STATE_YMM_SHIFT);
-        uint32_t writes = inst->up32_write64 | ((uint32_t)liveness->def.ymm_upper << UPPER_STATE_YMM_SHIFT);
-        uint32_t materialized = (materialized_in | writes) & ~deferred;
+        vector_upper_t vector_deferred = {.raw = liveness->zero.raw & ~liveness->live.raw};
+        // A single-precision scalar write can omit the clear only if both regions are dead.
+        vector_deferred.xmm_lane1 &= ~liveness->live.xmm_lanes23;
+        vector_deferred.xmm_lanes23 &= ~(liveness->zero.xmm_lane1 & liveness->live.xmm_lane1);
+        vector_upper_t vector_materialized_out = {.raw = vector_materialized_in.raw | liveness->def.raw};
+        vector_materialized_out.xmm_lane1 = transferXmmCopyMaterialization(
+            vector_materialized_in.xmm_lane1, liveness->def.xmm_lane1, liveness);
+        vector_materialized_out.xmm_lanes23 = transferXmmCopyMaterialization(
+            vector_materialized_in.xmm_lanes23, liveness->def.xmm_lanes23, liveness);
+        uint16_t gpr_materialized_out = ((uint16_t)materialized_in | inst->up32_write64) & (uint16_t)~inst->up32_skip;
+        uint64_t materialized = gpr_materialized_out |
+                                ((vector_materialized_out.raw & ~vector_deferred.raw) << UPPER_LIVENESS_VECTOR_SHIFT);
         if (materialized != materialized_out[i]) {
             materialized_out[i] = materialized;
             if (next && !on_list[i + 1]) {
