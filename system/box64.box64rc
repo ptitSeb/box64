@@ -345,6 +345,10 @@ BOX64_PREFER_EMULATED=1
 [streaming_client]
 BOX64_EMULATED_LIBS=libSDL2-2.0.so.0:libSDL2_ttf-2.0.so.0
 
+[StyxGame.exe]
+BOX64_ARCH=arm64
+BOX64_DYNAREC_STRONGMEM=1
+
 # Linux Steam configurations
 
 [steam-runtime-launcher-service]
