@@ -82,12 +82,13 @@ uintptr_t dynarec64_0F_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             SETFLAGS(X_ALL, SF_SET_PENDING, NAT_FLAGS_NOFUSION);
             nextop = F8;
             GETGDs;
-            MARKREGsd(xRAX);
+            UP32_READ(xRAX);
+            UP32_WRITE64(xRAX);
             MVxw(x7, xRAX);
             if (MODREG) {
                 ed = TO_NAT((nextop & 7) + (rex.b << 3));
-                MARKREGsd(ed);
                 UP32_READ(ed);
+                UP32_WRITE64(ed);
                 MVxw(x1, ed);
                 wback = 0;
             } else {
