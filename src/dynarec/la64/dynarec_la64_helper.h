@@ -135,7 +135,7 @@ static inline void ymm_live_zero(dynarec_la64_t* dyn, int ninst, int reg)
 {
 #if STEP == 0
     ymm_live_write(dyn, ninst, reg);
-    dyn->insts[ninst].vector_liveness.ymm_zero |= (uint16_t)(1 << reg);
+    dyn->insts[ninst].vector_liveness.zero.ymm_upper |= (uint16_t)(1 << reg);
 #endif
 }
 
@@ -202,12 +202,21 @@ static inline int ymm_upper_dead(dynarec_la64_t* dyn, int ninst, int reg)
 #endif
 }
 
-static inline void xmm_scalar_track_write(dynarec_la64_t* dyn, int ninst, int reg, xmm_upper_policy_t upper_policy)
+static inline void xmm_scalar_track_write(dynarec_la64_t* dyn, int ninst, int reg, xmm_scalar_kind_t kind, xmm_upper_policy_t upper_policy)
 {
-    if (upper_policy == XMM_UPPER_CLEAR)
-        xmm_live_write(dyn, ninst, reg);
-    else
-        xmm_live_track(dyn, ninst, reg);
+#if STEP == 0
+    xmm_live_track(dyn, ninst, reg);
+    vector_liveness_t* liveness = &dyn->insts[ninst].vector_liveness;
+    uint16_t bit = 1u << reg;
+    if (kind == XMM_SCALAR_SD || upper_policy == XMM_UPPER_CLEAR)
+        liveness->def.xmm_lane1 |= bit;
+    if (upper_policy == XMM_UPPER_CLEAR) {
+        liveness->def.xmm_lanes23 |= bit;
+        liveness->zero.xmm_lanes23 |= bit;
+        if (kind == XMM_SCALAR_SS)
+            liveness->zero.xmm_lane1 |= bit;
+    }
+#endif
 }
 
 static inline void xmm_scalar_merge(dynarec_la64_t* dyn, int ninst, int reg)
@@ -241,7 +250,7 @@ static inline void xmm_scalar_discard(dynarec_la64_t* dyn, int reg)
 static inline int xmm_scalar_begin(dynarec_la64_t* dyn, int ninst, xmm_scalar_t* scalar, int host_dst, int guest_dst, int allow_direct, xmm_scalar_kind_t kind, xmm_upper_policy_t upper_policy)
 {
     int preserved_dead = xmm_preserved_lanes_dead(dyn, ninst, guest_dst, kind);
-    xmm_scalar_track_write(dyn, ninst, guest_dst, upper_policy);
+    xmm_scalar_track_write(dyn, ninst, guest_dst, kind, upper_policy);
     int full_dst = dyn->lsx.ssecache[guest_dst].reg;
     int renamed = dyn->lsx.scalarcache[guest_dst];
     if (renamed >= 0 && dyn->lsx.lsxcache[renamed].t != (kind == XMM_SCALAR_SS ? LSX_CACHE_XMM_S : LSX_CACHE_XMM_D)) {
@@ -303,11 +312,13 @@ static inline void xmm_scalar_end(dynarec_la64_t* dyn, int ninst, const xmm_scal
 
 static inline void xmm_scalar_move(dynarec_la64_t* dyn, int ninst, int host_dst, int host_src, int guest_dst, xmm_scalar_kind_t kind, xmm_upper_policy_t upper_policy)
 {
-    xmm_scalar_track_write(dyn, ninst, guest_dst, upper_policy);
+    xmm_scalar_track_write(dyn, ninst, guest_dst, kind, upper_policy);
     if (dyn->lsx.scalarcache[guest_dst] != -1)
         xmm_scalar_merge(dyn, ninst, guest_dst);
-    if (xmm_preserved_lanes_dead(dyn, ninst, guest_dst, kind)) {
-        if (upper_policy == XMM_UPPER_PRESERVE || host_dst != host_src) {
+    if (upper_policy == XMM_UPPER_PRESERVE && host_dst == host_src)
+        return;
+    if (upper_policy == XMM_UPPER_CLEAR && xmm_preserved_lanes_dead(dyn, ninst, guest_dst, kind)) {
+        if (host_dst != host_src) {
             if (kind == XMM_SCALAR_SS)
                 FMOV_S(host_dst, host_src);
             else
