@@ -460,7 +460,7 @@ GO("libandroid-support.so", androidsupport)
 
 GO("ld-linux-x86-64.so.2", ldlinux)
 
-#ifdef LIBBOX64
+#ifdef HAVE_WRAPPED_LIBPYTHON
 #include "wrapped/wrappedlibpython_list.inc"
 #endif
 
