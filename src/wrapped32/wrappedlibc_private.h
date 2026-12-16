@@ -1287,6 +1287,7 @@ GOW(pipe2, iEpO) // assuming this works the same as pipe, so pointer for array o
 // pmap_unset
 GOW(poll, iEpLi)    // poll have an array of struct as 1st argument
 GO(__poll, iEpLi)
+GOM(__ppoll64, iFEpupp)
 GO(popen, SEpp)
 GO(posix_fadvise, iEilli)
 GO(posix_fadvise64, iEiIIi)
@@ -1437,7 +1438,7 @@ GO(removexattr, iEpp)
 // remque
 GO(rename, iEpp)
 GO(renameat, iEipip)
-//GO(renameat2, iEipipu)
+GOM(renameat2, iFEipipu)
 // _res // type B
 //GOW(re_search, iEppiiip)
 //GOW(re_search_2, iEppipiiipi)
