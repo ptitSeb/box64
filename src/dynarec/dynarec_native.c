@@ -815,6 +815,8 @@ dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int is_new,
                     while(ii<helper.size && !helper.insts[ii].pred_sz) {
                         fpu_reset_ninst(&helper, ii);
                         RAZ_SPECIFIC(&helper, ii);
+                        // skipped call has no return path that requires a cache reset
+                        helper.insts[ii].x64.has_callret = 0;
                         ++ii;
                     }
                     i = ii;
