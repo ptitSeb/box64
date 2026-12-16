@@ -174,8 +174,8 @@ static int arch_build(dynarec_arm_t* dyn, int ninst, arch_build_t* arch, int noa
             arch->ymm = 1;
             arch->ymm_.ymm0 = dyn->insts[ninst].ymm0_out;
         }
-        // x87 top
-        if((dyn->use_x87 || dyn->insts[ninst].x87_used) && dyn->insts[ninst].n.x87stack) {
+        // A stack-only pop can leave a pending TOP change without a cached x87 register.
+        if(dyn->insts[ninst].n.x87stack) {
             arch->x87 = 1;
             arch->x87_.delta = dyn->insts[ninst].n.x87stack;
         }
