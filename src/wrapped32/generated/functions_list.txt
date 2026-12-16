@@ -1488,6 +1488,7 @@
 #() iEEpipV -> iEEpipV
 #() iFEpuip -> iFEpuip
 #() iFEpupu -> iFEpupu
+#() iFEpupp -> iFEpupp
 #() iEEpLpp -> iEEpLpp
 #() iFEpLpp -> iFEpLpp
 #() iEEpLpV -> iEEpLpV
@@ -1764,6 +1765,7 @@
 #() iEEiippi -> iEEiippi
 #() iEEiLLLL -> iEEiLLLL
 #() iEEipiup -> iEEipiup
+#() iFEipipu -> iFEipipu
 #() iEEippup -> iEEippup
 #() iEEuppLp -> iEEuppLp
 #() iEEpiipi -> iEEpiipi
@@ -2706,6 +2708,8 @@ wrappedlibc:
 - iEpipp:
 - iEpipV:
 - iEpuiL:
+- iFpupp:
+  - __ppoll64
 - iEpLpp:
 - iEpLpV:
 - iEppii:
@@ -2730,6 +2734,8 @@ wrappedlibc:
   - prctl
 - iEipiup:
   - statx
+- iFipipu:
+  - renameat2
 - iEippup:
   - getprotobynumber_r
 - iEipppp:

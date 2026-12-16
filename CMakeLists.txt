@@ -137,7 +137,7 @@ option(NO_LIB_INSTALL "Set ON to not install a few x86_64 libs that are used by 
 option(NO_CONF_INSTALL "Set ON to not install config files" ${NO_CONF_INSTALL})
 
 # Box32 is not supported on static, Android or Termux builds
-if(STATICBUILD OR ANDROID OR TERMUX OR WINLATOR_GLIBC)
+if(STATICBUILD OR ANDROID OR TERMUX)
     if(BOX32)
         message(STATUS "Box32 is not supported on this target, disabling it")
     endif()

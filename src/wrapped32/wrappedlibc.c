@@ -2663,6 +2663,23 @@ EXPORT int32_t my32___poll_chk(void* a, uint32_t b, int c, size_t l)
     return poll(a, b, c);   // no check...
 }
 
+struct i386_timespec {
+    int64_t tv_sec;
+    int64_t tv_nsec;
+};
+
+EXPORT int my32___ppoll64(x64emu_t* emu, struct pollfd* fds, unsigned long nfds, const struct i386_timespec* i386ts, void* sigmask)
+{
+    if(i386ts) {
+        struct timespec ts;
+        ts.tv_sec = (time_t)i386ts->tv_sec;
+        ts.tv_nsec = (long)i386ts->tv_nsec;
+        return ppoll(fds, (nfds_t)nfds, &ts, (const sigset_t*)sigmask);
+    }
+    else
+        return ppoll(fds, (nfds_t)nfds, NULL, (const sigset_t*)sigmask);
+}
+
 EXPORT int32_t my32_fcntl64(x64emu_t* emu, int32_t a, int32_t b, uint32_t d1, uint32_t d2, uint32_t d3, uint32_t d4, uint32_t d5, uint32_t d6)
 {
     // Implemented starting glibc 2.14+
@@ -3760,6 +3777,26 @@ EXPORT void* my32___sched_cpualloc(x64emu_t* emu, uint32_t count)
 EXPORT void my32___sched_cpufree(x64emu_t* emu, void* p)
 {
     box32_free(p);
+}
+
+EXPORT int my32_renameat2(x64emu_t* emu, int olddirfd, const char* oldpath, int newdirfd, const char* newpath, unsigned int flags)
+{
+    int ret = -1;
+    if(!flags)
+        ret = renameat(olddirfd, oldpath, newdirfd, newpath);
+    else
+    #ifdef __NR_renameat2
+    {
+        ret = syscall(__NR_renameat2, olddirfd, oldpath, newdirfd, newpath, flags);
+        if(ret<0) {
+            errno = -ret;
+            ret = -1;
+        }
+    }
+    #else
+    errno = ENOSYS;
+    #endif
+    return ret;
 }
 
 #undef HAS_MY
