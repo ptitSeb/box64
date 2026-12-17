@@ -171,43 +171,6 @@ Enable the emulation of x86 strong memory model. Available in WowBox64 and Box64
  * 3: All in 2, plus more memory barriers on a regular basis.
  * 4: Mimic x86 TSO similarly to QEMU's approach, for evaluation purposes.
 
-### BOX64_DYNACACHE
-
-Enable/disable the Dynamic Recompiler Cache (a.k.a DynaCache). This option defaults to 1 (enable). DynaCache writes files to the home folder by default, and keeps its folder below BOX64_DYNACACHE_LIMIT when generating new cache files.
-
- * 0: Disable DynaCache.
- * 1: Enable DynaCache. [Default]
- * 2: Use DynaCache files if present, but do not generate new one.
-
-### BOX64_DYNACACHE_FOLDER
-
-Set the folder for DynaCache files. Default is $XDG_CACHE_HOME/box64 or $HOME/.cache/box64 if $XDG_CACHE_HOME is not set.
-
- * XXXX: Use folder XXXX for DynaCache files.
-
-### BOX64_DYNACACHE_LIMIT
-
-Maximum size, in MiB, for the DynaCache folder. When the limit is exceeded, invalid DynaCache files are removed first, then the oldest valid files are removed if needed. Default size is 2048MiB.
-
- * 0: Do not limit the DynaCache folder size.
- * XXXX: Keep the DynaCache folder below XXXX MiB by removing invalid cache files first, then the oldest valid cache files.
- * 2048: A size of 2048 MiB is the default value. [Default]
-
-### BOX64_DYNACACHE_COMPRESS
-
-Compress or not DynaCache files on disk
-
- * 0: Do not compress dynacache files
- * 1: Compress dynacache files using Zlib with fastest compression. [Default]
- * 2: Compress dynacache files using ZLib with default compression.
-
-### BOX64_DYNACACHE_MIN
-
-Minimum size, in KB, for a DynaCache to be written to disk. Default size is 30KB
-
- * XXXX: Set a minimum size of XXXX KB of DynaRec code to write the dynacache to disk. Will not be saved to disk else.
- * 30: A size of 30 KB is the default value. [Default]
-
 ### BOX64_SKIPCPU
 
 Skip N first CPU cores (Is apply before MAXCPU) Available in WowBox64 and Box64EC.

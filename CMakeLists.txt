@@ -439,7 +439,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/LibcChecks.cmake)
 # generated files
 set_source_files_properties(
     "${BOX64_ROOT}/src/git_head.h"
-    "${BOX64_ROOT}/src/dynacache_hashes.h"
     PROPERTIES GENERATED TRUE
     HEADER_FILE_ONLY TRUE)
 
@@ -508,7 +507,6 @@ set(ELFLOADER_SRC
     "${BOX64_ROOT}/src/tools/rbtree.c"
     "${BOX64_ROOT}/src/tools/ranges.c"
     "${BOX64_ROOT}/src/tools/env.c"
-    "${BOX64_ROOT}/src/tools/dynacache.c"
     "${BOX64_ROOT}/src/tools/wine_tools.c"
     "${BOX64_ROOT}/src/tools/pe_tools.c"
     "${BOX64_ROOT}/src/tools/volatile_fences.c"
@@ -1061,8 +1059,7 @@ if(DYNAREC)
         "${BOX64_ROOT}/src/dynarec/dynablock.c"
         "${BOX64_ROOT}/src/dynarec/dynarec_native.c"
         "${BOX64_ROOT}/src/dynarec/dynarec_native_functions.c"
-        "${BOX64_ROOT}/src/dynarec/dynacache_reloc.c"
-        "${BOX64_ROOT}/src/dynarec/dynacache_compress.c"
+        "${BOX64_ROOT}/src/dynarec/dynarec_reloc.c"
         "${BOX64_ROOT}/src/tools/tbb.c"
         "${BOX64_ROOT}/src/emu/x64test.c"
     )
@@ -1413,7 +1410,6 @@ endif()
 
 add_library(mainobj OBJECT ${OS_LINUX_SRC} ${ELFLOADER_SRC} ${WRAPPEDS} ${WRAPPEDS32} ${LIBPYTHON_SUPPORT_SRC})
 add_dependencies(mainobj generate_git_head_target)
-add_dependencies(mainobj generate_dynacache_hashes)
 
 if(LIBBOX64)
     add_library(libbox64 SHARED)

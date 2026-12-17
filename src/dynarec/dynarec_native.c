@@ -522,9 +522,9 @@ int interblock_flags_needed(dynarec_native_t* dyn, uintptr_t addr, int is32bits)
     return 1;
 }
 
-dynablock_t* CreateEmptyBlock(uintptr_t addr, int is32bits, int is_new) {
+dynablock_t* CreateEmptyBlock(uintptr_t addr, int is32bits) {
     size_t sz = JMPNEXT_SIZE + sizeof(dynablock_t);
-    void* actual_p = (void*)AllocDynarecMap(addr, sz, is_new);
+    void* actual_p = (void*)AllocDynarecMap(addr, sz);
     void* p = actual_p + sizeof(void*);
     if(actual_p==NULL) {
         dynarec_log(LOG_INFO, "AllocDynarecMap(%p, %zu) failed, canceling block\n", (void*)addr, sz);
@@ -596,9 +596,9 @@ static block_layout_t get_dynablock_layout(dynarec_native_t* dyn, size_t native_
     return layout;
 }
 
-static dynablock_t* alloc_block(dynarec_native_t* dyn, const block_layout_t* layout, uintptr_t entry, int is_new)
+static dynablock_t* alloc_block(dynarec_native_t* dyn, const block_layout_t* layout, uintptr_t entry)
 {
-    uint8_t* buffer = (uint8_t*)AllocDynarecMap(entry, layout->total, is_new);
+    uint8_t* buffer = (uint8_t*)AllocDynarecMap(entry, layout->total);
     if(!buffer) {
         dynarec_log(LOG_INFO, "AllocDynarecMap(%p, %zu) failed, canceling block\n", (void*)dyn->start, layout->total);
         return NULL;
@@ -691,7 +691,7 @@ static void fill_block_metadata(dynarec_native_t* dyn, dynablock_t* block, const
     ClearCache(block->block, layout->native_size);
 }
 
-static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr, int is32bits, int inst_max, int is_new, int noalt)
+static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr, int is32bits, int inst_max, int noalt)
 {
     const uint32_t req_prot = (box64_pagesize==4096)?(PROT_EXEC|PROT_READ):PROT_READ;
     uintptr_t old_addr = addr;
@@ -706,7 +706,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     #endif
     if(nodynarec_tree && rb_get(nodynarec_tree, addr)) {
         dynarec_log(LOG_INFO, "Create empty block in no-dynarec zone\n");
-        return BOX64ENV(nodynarec_delay)?NULL:CreateEmptyBlock(old_addr, is32bits, is_new);
+        return BOX64ENV(nodynarec_delay)?NULL:CreateEmptyBlock(old_addr, is32bits);
     }
     int is_inhotpage = checkInHotPage(addr);
     if(is_inhotpage && !BOX64ENV(dynarec_dirty)) {
@@ -765,7 +765,6 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     helper.end = addr + SizeFileMapped(addr);
     if(helper.end == helper.start)  // that means there is no mmap with a file associated to the memory
         helper.end = (uintptr_t)~0LL;
-    helper.need_reloc = IsAddrNeedReloc(addr);
     size_t insts_rsize = 0;
     size_t oldinstsize = 0;
     uintptr_t end = 0;
@@ -802,7 +801,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
             return NULL;
         case BUILD_ABORT_EMPTY:
             CancelBlock64(0);
-            return CreateEmptyBlock(old_addr, is32bits, is_new);
+            return CreateEmptyBlock(old_addr, is32bits);
         case BUILD_PASS0:
             // pass 0, addresses, x64 jump addresses, overall size of the block
             end = native_pass0(&helper, addr, altjump?1:0, is32bits, inst_max);
@@ -980,7 +979,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 // NULL block after removing dead code, how is that possible?
                 dynarec_log(LOG_INFO, "Warning, null-sized dynarec block after trimming dead code (%p)\n", (void*)addr);
                 CancelBlock64(0);
-                return CreateEmptyBlock(old_addr, is32bits, is_new);
+                return CreateEmptyBlock(old_addr, is32bits);
             }
             UPDATE_SPECIFICS(&helper);
             // check for still valid close loop
@@ -1043,11 +1042,11 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 --imax;
                 if(dyn->need_dump || BOX64ENV(dynarec_log)) dynarec_log(LOG_NONE, "Dynablock oversized, with %zu (max=%zd), recomputing cutting at %d from %d\n", native_size, (size_t)MAXBLOCK_SIZE, imax, helper.size);
                 CancelBlock64(0);
-                return fill_block64(workspace, old_addr, is32bits, imax, is_new, noalt);
+                return fill_block64(workspace, old_addr, is32bits, imax, noalt);
             }
 
             block_layout_t layout = get_dynablock_layout(&helper, native_size);
-            block = alloc_block(&helper, &layout, old_addr, is_new);
+            block = alloc_block(&helper, &layout, old_addr);
             if(!block) {
                 state = BUILD_ABORT_NULL;
                 continue;
@@ -1154,7 +1153,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     return block;
 }
 
-dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int is_new, int noalt)
+dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int noalt)
 {
-    return fill_block64(&runtime_workspace, addr, is32bits, inst_max, is_new, noalt);
+    return fill_block64(&runtime_workspace, addr, is32bits, inst_max, noalt);
 }

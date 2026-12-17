@@ -110,7 +110,7 @@ void* create_native_call(la64_native_call_t call)
     size_t native_size = (helper.native_size + 7) & ~7;
     size_t sz = sizeof(void*) + native_size + helper.table64size * sizeof(uint64_t) + 4 * sizeof(void*) + 0 + 0 + 0 + sizeof(dynablock_t) + 0;
     //           dynablock_t*     block (native insts)        table64               jmpnext code instsize arch callrets     dynablock      relocs
-    void* actual_p = (void*)AllocDynarecMap((uintptr_t)&dummy_code, sz, 1);
+    void* actual_p = (void*)AllocDynarecMap((uintptr_t)&dummy_code, sz);
     if (actual_p == NULL) {
         dynarec_log(LOG_INFO, "AllocDynarecMap(%zu) failed, canceling NativeCall block\n", sz);
         return NULL;

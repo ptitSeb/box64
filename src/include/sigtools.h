@@ -41,8 +41,6 @@ int is_addr_unaligned(uintptr_t addr);
 void add_autosmc_address(uintptr_t addr);
 int is_addr_autosmc(uintptr_t addr);
 #ifdef DYNAREC
-int nUnalignedRange(uintptr_t start, size_t size);
-void getUnalignedRange(uintptr_t start, size_t size, uintptr_t addrs[]);
 int mark_db_unaligned(dynablock_t* db, uintptr_t x64pc);
 int mark_db_autosmc(dynablock_t* db, uintptr_t x64pc);
 #endif

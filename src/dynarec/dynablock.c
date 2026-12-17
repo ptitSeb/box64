@@ -395,7 +395,7 @@ dynablock_t* CreateDBnoAlt(x64emu_t* emu, uintptr_t addr, int is32bits)
     }
 
     dynarec_log(LOG_DEBUG, "Will call Fillblock64 for Alt %p\n", (void*)addr);
-    dynablock_t* block = FillBlock64(addr, is32bits, MAX_INSTS, 0, 1);
+    dynablock_t* block = FillBlock64(addr, is32bits, MAX_INSTS, 1);
     if(block && block->block) block->done = 1;  // validate the alt block
 
     mutex_unlock(&my_context->mutex_dyndump);
@@ -409,15 +409,15 @@ dynablock_t* CreateDBnoAlt(x64emu_t* emu, uintptr_t addr, int is32bits)
     return NULL if block is not found / cannot be created. 
     Don't create if create==0
 */
-static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block);
-dynablock_t* internalDBGetBlock(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block)
+static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block);
+dynablock_t* internalDBGetBlock(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block)
 {
     int olderr = errno;
-    dynablock_t* ret = internalDBGetBlock_impl(emu, addr, create, need_lock, is32bits, is_new, block);
+    dynablock_t* ret = internalDBGetBlock_impl(emu, addr, create, need_lock, is32bits, block);
     errno = olderr;
     return ret;
 }
-static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block)
+static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block)
 {
     const uint32_t req_prot = (box64_pagesize==4096)?(PROT_EXEC|PROT_READ):PROT_READ;
     #ifdef BOX64EC
@@ -484,9 +484,9 @@ static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int c
     }
     #ifdef BOX64EC
     // a fault while filling the block would leave mutex_dyndump locked, the interpreter raises it instead
-    block = Box64EC_IsExecutable(addr) ? FillBlock64(addr, is32bits, MAX_INSTS, is_new, 0) : NULL;
+    block = Box64EC_IsExecutable(addr) ? FillBlock64(addr, is32bits, MAX_INSTS, 0) : NULL;
     #else
-    block = FillBlock64(addr, is32bits, MAX_INSTS, is_new, 0);
+    block = FillBlock64(addr, is32bits, MAX_INSTS, 0);
     #endif
     if(!block) {
         dynarec_log(LOG_DEBUG, "Fillblock of block %p for %p returned an error\n", block, (void*)addr);
@@ -576,7 +576,7 @@ static dynablock_t* DBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, i
     }
     if(is_inhotpage && !BOX64ENV(dynarec_dirty))
         return NULL;
-    db = internalDBGetBlock(emu, addr, create, 1, is32bits, 1, db);
+    db = internalDBGetBlock(emu, addr, create, 1, is32bits, db);
     if(db && db->done && db->block && getNeedTest(addr)) {
         //if (db->always_test) SchedYield(); // just calm down...
         #ifdef BOX64EC
@@ -597,7 +597,7 @@ static dynablock_t* DBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, i
             dynarec_log(LOG_DEBUG, "Invalidating block %p from %p:%p (hash:%X, gone:%d, autocrc:%d, to_delete:%d) for %p\n", db, db->x64_addr, db->x64_addr + db->x64_size, db->hash, db->gone, db->autocrc, db->to_delete, (void*)addr);
             dynablock_t* old = InvalidDynablock(db, 0);
             FreeInvalidDynablock(old, 0);
-            db = internalDBGetBlock(emu, addr, 1, 0, is32bits, 0, SEARCHED_NO_DYNABLOCK);
+            db = internalDBGetBlock(emu, addr, 1, 0, is32bits, SEARCHED_NO_DYNABLOCK);
         } else {
             if(is_inhotpage) {
                 db->always_test = 2;
