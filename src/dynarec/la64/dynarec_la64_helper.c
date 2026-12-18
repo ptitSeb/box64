@@ -1652,6 +1652,9 @@ static void sse_reflectcache(dynarec_la64_t* dyn, int ninst, int s1)
 // get lasx register for a SSE reg, create the entry if needed
 int avx_get_reg(dynarec_la64_t* dyn, int ninst, int s1, int a, int forwrite, int width)
 {
+    if (width == LSX_AVX_WIDTH_128 && !forwrite && dyn->lsx.avxcache[a].v == -1)
+        return sse_get_reg(dyn, ninst, s1, a, 0);
+
     dyn->lsx.ymm_used |= 1 << a;
     sse_save_entry_cache(dyn, a);
     if (width == LSX_AVX_WIDTH_256) {
