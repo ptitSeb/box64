@@ -9,7 +9,11 @@
 #include "debug.h"
 #include "env.h"
 #include "wine/compiler.h"
+#ifdef WOA
+NTSYSAPI ULONG __cdecl DbgPrint(const char*, ...);
+#else
 #include "wine/debug.h"
+#endif
 
 #ifdef BOX64EC
 extern void Box64EC_InternalMapEnter(void);
@@ -406,7 +410,11 @@ void PrintfFtrace(int prefix, const char* fmt, ...)
         buf[sizeof(buf) - 1] = '\0';
     else
         buf[off + (size_t)n] = '\0';
+#ifdef WOA
+    DbgPrint("%s", buf);
+#else
     __wine_dbg_output(buf);
+#endif
 }
 
 void* GetEnv(const char* name)

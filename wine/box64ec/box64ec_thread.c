@@ -66,6 +66,23 @@ NTSTATUS WINAPI ThreadInit(void)
         return STATUS_NO_MEMORY;
     }
 
+#ifdef WOA
+    void* stack = NULL;
+    SIZE_T stack_size = 0x40000;
+    NTSTATUS status = NtAllocateVirtualMemory(NtCurrentProcess(), &stack, 0, &stack_size,
+                                             MEM_RESERVE | MEM_COMMIT | MEM_TOP_DOWN, PAGE_READWRITE);
+    if (status) {
+        Box64EC_FreeCallretStack(emu);
+        area->SuspendDoorbell = NULL;
+        area->EmulatorData[EC_DATA_THR] = NULL;
+        WinFree(thr);
+        WinFree(emu);
+        return status;
+    }
+    area->EmulatorStackLimit = (uintptr_t)stack;
+    area->EmulatorStackBase = (uintptr_t)stack + stack_size;
+#endif
+
     emu->context = &Box64EC_Context;
     for (int i = 0; i < 16; ++i)
         emu->sbiidx[i] = &emu->regs[i];
@@ -126,8 +143,16 @@ static void free_thread_state(CHPE_V2_CPU_AREA_INFO* area)
         Box64EC_FreeCallretStack(emu);
         FreeX64Emu(&emu);
     }
-    if (thr)
+    if (thr) {
+#ifdef WOA
+        void* stack = (void*)(uintptr_t)area->EmulatorStackLimit;
+        SIZE_T stack_size = 0;
+        area->EmulatorStackLimit = 0;
+        area->EmulatorStackBase = 0;
+        NtFreeVirtualMemory(NtCurrentProcess(), &stack, &stack_size, MEM_RELEASE);
+#endif
         WinFree(thr);
+    }
 }
 
 void WINAPI ThreadTerm(HANDLE handle, LONG exit_code)

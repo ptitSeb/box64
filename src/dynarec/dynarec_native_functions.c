@@ -303,8 +303,8 @@ void native_wineint(x64emu_t* emu, int num)
 #endif
 void native_int3(x64emu_t* emu)
 {
-    #ifdef BOX64EC
-    EmuInt3(emu, &R_RIP);   // RIP is after the INT3, as for the interpreter
+    #if defined(BOX64EC) || defined(WOA)
+    EmuInt3(emu, &R_RIP);
     #else
     EmitSignal(emu, X64_SIGTRAP, NULL, 3);
     #endif

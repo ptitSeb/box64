@@ -22,6 +22,7 @@
 #include "box64cpu.h"
 #include "box64cpu_util.h"
 #include "build_info.h"
+#include "freq.h"
 #include "rbtree.h"
 #include "wine/compiler.h"
 #include "wine/debug.h"
@@ -51,11 +52,18 @@ static uint32_t x86emu_parity_tab[8] = {
     0x69969669,
 };
 
+#ifdef WOA
+static UINT16* bopcode;
+static NTSTATUS (WINAPI* wow64_system_service)(UINT, UINT*);
+static void (WINAPI* wow64_process_pending_work)(void);
+static NTSTATUS (WINAPI* wow64_raise_exception)(int, EXCEPTION_RECORD*);
+#else
 static UINT16 DECLSPEC_ALIGN(4096) bopcode[4096 / sizeof(UINT16)];
 static UINT16 DECLSPEC_ALIGN(4096) unxcode[4096 / sizeof(UINT16)];
 
 typedef UINT64 unixlib_handle_t;
 NTSTATUS(WINAPI* __wine_unix_call_dispatcher)(unixlib_handle_t, unsigned int, void*);
+#endif
 
 #define ROUND_ADDR(addr, mask) ((void*)((UINT_PTR)(addr) & ~(UINT_PTR)(mask)))
 #define ROUND_SIZE(addr, size) (((SIZE_T)(size) + ((UINT_PTR)(addr) & page_mask) + page_mask) & ~page_mask)
@@ -189,14 +197,16 @@ void WINAPI BTCpuFlushInstructionCacheHeavy(LPCVOID addr, SIZE_T size)
 void* WINAPI BTCpuGetBopCode(void)
 {
     printf_log(LOG_DEBUG, "BTCpuGetBopCode()\n");
-    return (UINT32*)&bopcode;
+    return bopcode;
 }
 
+#ifndef WOA
 void* WINAPI __wine_get_unix_opcode(void)
 {
     printf_log(LOG_DEBUG, "__wine_get_unix_opcode()\n");
     return (UINT32*)&unxcode;
 }
+#endif
 
 NTSTATUS WINAPI BTCpuGetContext(HANDLE thread, HANDLE process, void* unknown, WOW64_CONTEXT* ctx)
 {
@@ -220,8 +230,16 @@ void WINAPI BTCpuNotifyMemoryDirty(PVOID addr, SIZE_T size)
     unprotectDB((uintptr_t)addr, (size_t)size, 1);
 }
 
-void WINAPI BTCpuNotifyMemoryFree(PVOID addr, SIZE_T size, ULONG free_type)
+void WINAPI BTCpuNotifyMemoryFree(PVOID addr, SIZE_T size, ULONG free_type
+#ifdef WOA
+    , BOOL is_post, NTSTATUS status
+#endif
+)
 {
+#ifdef WOA
+    if (is_post || !addr)
+        return;
+#endif
     printf_log(LOG_DEBUG, "BTCpuNotifyMemoryFree(%p, %zu, %u)\n", addr, size, free_type);
     if (!size)
         invalidate_mapped_section(addr);
@@ -229,26 +247,78 @@ void WINAPI BTCpuNotifyMemoryFree(PVOID addr, SIZE_T size, ULONG free_type)
         unprotectDB((uintptr_t)ROUND_ADDR(addr, page_mask), (DWORD64)ROUND_SIZE(addr, size), 1);
 }
 
-void WINAPI BTCpuNotifyMemoryProtect(PVOID addr, SIZE_T size, DWORD new_protect)
+void WINAPI BTCpuNotifyMemoryProtect(PVOID addr, SIZE_T size, DWORD new_protect
+#ifdef WOA
+    , BOOL is_post, NTSTATUS status
+#endif
+)
 {
+#ifdef WOA
+    if (is_post || !addr || !size)
+        return;
+    unprotectDB((uintptr_t)addr, size, 1);
+#else
     printf_log(LOG_DEBUG, "BTCpuNotifyMemoryProtect(%p, %zu, %08x)\n", addr, size, new_protect);
     if (!(new_protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)))
         return;
     unprotectDB((uintptr_t)addr, size, 1);
+#endif
 }
 
+#ifdef WOA
+void WINAPI BTCpuNotifyUnmapViewOfSection(PVOID addr, BOOL is_post, NTSTATUS status)
+{
+    if (!is_post && addr)
+        invalidate_mapped_section(addr);
+}
+
+void WINAPI BTCpuNotifyReadFile(HANDLE file, PVOID addr, SIZE_T size, BOOL is_post, NTSTATUS status)
+{
+    if (!is_post && addr && size)
+        unprotectDB((uintptr_t)addr, size, 1);
+}
+
+static NTSTATUS init_native_wow64(void)
+{
+    HMODULE module;
+    UNICODE_STRING name;
+    RtlInitUnicodeString(&name, L"wow64.dll");
+    NTSTATUS status = LdrGetDllHandle(NULL, 0, &name, &module);
+    if (status)
+        return status;
+
+    wow64_system_service = RtlFindExportedRoutineByName(module, "Wow64SystemServiceEx");
+    wow64_process_pending_work = RtlFindExportedRoutineByName(module, "Wow64ProcessPendingCrossProcessItems");
+    wow64_raise_exception = RtlFindExportedRoutineByName(module, "Wow64RaiseException");
+    if (!wow64_system_service || !wow64_raise_exception)
+        return STATUS_PROCEDURE_NOT_FOUND;
+
+    void* bridge = NULL;
+    SIZE_T size = sizeof(*bopcode);
+    status = NtAllocateVirtualMemory(NtCurrentProcess(), &bridge, 0x7fffffff, &size,
+                                     MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    if (status)
+        return status;
+    bopcode = bridge;
+    *bopcode = 0x2ecd;
+    return STATUS_SUCCESS;
+}
+#else
 void WINAPI BTCpuNotifyUnmapViewOfSection(PVOID addr, ULONG flags)
 {
     printf_log(LOG_DEBUG, "BTCpuNotifyUnmapViewOfSection(%p, %u)\n", addr, flags);
     invalidate_mapped_section(addr);
 }
+#endif
 
 NTSTATUS WINAPI BTCpuProcessInit(void)
 {
     printf_log(LOG_DEBUG, "BTCpuProcessInit()\n");
+#ifndef WOA
     HMODULE module;
     UNICODE_STRING str;
     void** p__wine_unix_call_dispatcher;
+#endif
 
 #define STATIC_ASSERT(COND, MSG) typedef char static_assertion_##MSG[(!!(COND)) * 2 - 1]
     /* otherwise adjust arm64_epilog.S and arm64_next.S */
@@ -280,13 +350,15 @@ NTSTATUS WINAPI BTCpuProcessInit(void)
 
     PrintEnvVariables(&box64env, LOG_INFO);
 
+#ifdef WOA
+    NTSTATUS status = init_native_wow64();
+    if (status)
+        return status;
+#else
     memset(bopcode, 0xc3, sizeof(bopcode));
     memset(unxcode, 0xc3, sizeof(unxcode));
     bopcode[0] = 0x2ecd;
     unxcode[0] = 0x2ecd;
-
-    init_custommem_helper(&box64_context);
-    box64_context.db_sizes = rbtree_init("db_sizes");
 
     if ((ULONG_PTR)bopcode >> 32 || (ULONG_PTR)unxcode >> 32) {
         printf_log(LOG_NONE, "box64cpu loaded above 4G, disabling\n");
@@ -294,10 +366,17 @@ NTSTATUS WINAPI BTCpuProcessInit(void)
     }
 
     RtlInitUnicodeString(&str, L"ntdll.dll");
-    LdrGetDllHandle(NULL, 0, &str, &module);
+    NTSTATUS status = LdrGetDllHandle(NULL, 0, &str, &module);
+    if (status)
+        return status;
     p__wine_unix_call_dispatcher = RtlFindExportedRoutineByName(module, "__wine_unix_call_dispatcher");
+    if (!p__wine_unix_call_dispatcher || !*p__wine_unix_call_dispatcher)
+        return STATUS_PROCEDURE_NOT_FOUND;
     __wine_unix_call_dispatcher = *p__wine_unix_call_dispatcher;
+#endif
 
+    init_custommem_helper(&box64_context);
+    box64_context.db_sizes = rbtree_init("db_sizes");
     RtlInitializeCriticalSection(&box64_context.mutex_dyndump);
     RtlInitializeCriticalSection(&box64_context.mutex_trace);
     RtlInitializeCriticalSection(&box64_context.mutex_tls);
@@ -310,6 +389,37 @@ NTSTATUS WINAPI BTCpuProcessInit(void)
     return STATUS_SUCCESS;
 }
 
+static void save_guest_context(WOW64_CONTEXT* ctx, x64emu_t* emu)
+{
+    CHECK_FLAGS(emu);
+    ctx->Eax = R_EAX;
+    ctx->Ecx = R_ECX;
+    ctx->Edx = R_EDX;
+    ctx->Ebx = R_EBX;
+    ctx->Esp = R_ESP;
+    ctx->Ebp = R_EBP;
+    ctx->Esi = R_ESI;
+    ctx->Edi = R_EDI;
+    ctx->Eip = R_RIP;
+    ctx->EFlags = emu->eflags.x64;
+    box_to_fpu(ctx, emu);
+}
+
+#ifdef WOA
+void WowBox64_RaiseGuestException(x64emu_t* emu, EXCEPTION_RECORD* rec)
+{
+    WOW64_CPURESERVED* cpu = NtCurrentTeb()->TlsSlots[WOW64_TLS_CPURESERVED];
+    CONTEXT* entry_context = NtCurrentTeb()->TlsSlots[WOW64_TLS_ENTRY_CONTEXT];
+    save_guest_context((WOW64_CONTEXT*)(cpu + 1), emu);
+    printf_log(LOG_DEBUG, "WOWBox64 guest exception 0x%08lx at %p\n", rec->ExceptionCode, rec->ExceptionAddress);
+
+    NTSTATUS status = wow64_raise_exception(-1, rec);
+    if (NT_SUCCESS(status))
+        status = NtContinue(entry_context, FALSE);
+    RtlRaiseStatus(status);
+}
+#endif
+
 NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
 {
     printf_log(LOG_DEBUG, "BTCpuResetToConsistentState(%p)\n", ptrs);
@@ -318,14 +428,12 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
     CONTEXT* ctx = ptrs->ContextRecord;
 
     if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
-        dynablock_t* db = NULL;
         void* addr = NULL;
-        uint32_t prot;
 
         if (rec->NumberParameters == 2 && rec->ExceptionInformation[0] == 1)
             addr = ULongToPtr(rec->ExceptionInformation[1]);
 
-        if (addr) {
+        if (addr && (getProtection((uintptr_t)addr) & PROT_DYNAREC)) {
             unprotectDB((uintptr_t)addr, 1, 1); // unprotect 1 byte... But then, the whole page will be unprotected
             NtContinue(ctx, FALSE);
         }
@@ -343,20 +451,8 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
         for (int i = 0; i < 8; i++) // x10-x17 hold RAX-RDI
             emu->regs[i].q[0] = (uint32_t)ctx->X[10 + i];
         emu->eflags.x64 = (uint32_t)ctx->X[26];
-        CHECK_FLAGS(emu);
         R_RIP = x64pc ? x64pc : (uint32_t)ctx->X[27];
-
-        wctx->Eax = R_EAX;
-        wctx->Ecx = R_ECX;
-        wctx->Edx = R_EDX;
-        wctx->Ebx = R_EBX;
-        wctx->Esp = R_ESP;
-        wctx->Ebp = R_EBP;
-        wctx->Esi = R_ESI;
-        wctx->Edi = R_EDI;
-        wctx->Eip = R_RIP;
-        wctx->EFlags = emu->eflags.x64;
-        box_to_fpu(wctx, emu);
+        save_guest_context(wctx, emu);
     }
 
     /* Replace the host context with one captured before JIT entry so host code can unwind */
@@ -391,6 +487,10 @@ void WINAPI BTCpuSimulate(void)
     R_RIP = ctx->Eip;
     R_ESP = ctx->Esp;
     R_CS = ctx->SegCs & 0xffff;
+#ifdef WOA
+    if (R_CS == 0x1b)
+        R_CS = 0x23;
+#endif
     R_DS = ctx->SegDs & 0xffff;
     R_ES = ctx->SegEs & 0xffff;
     R_FS = ctx->SegFs & 0xffff;
@@ -414,6 +514,8 @@ NTSTATUS WINAPI BTCpuThreadInit(void)
     WOW64_CONTEXT* ctx;
     x64emu_t* emu = RtlAllocateHeap(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*emu));
 
+    if (!emu)
+        return STATUS_NO_MEMORY;
     RtlWow64GetCurrentCpuArea(NULL, (void**)&ctx, NULL);
     emu->context = &box64_context;
 
@@ -429,18 +531,46 @@ NTSTATUS WINAPI BTCpuThreadInit(void)
     return STATUS_SUCCESS;
 }
 
+#ifdef WOA
+NTSYSAPI BOOLEAN WINAPI RtlIsCurrentThread(HANDLE thread);
+
+void WINAPI BTCpuThreadTerm(HANDLE thread, LONG exit_code)
+{
+    if (RtlIsCurrentThread(thread)) {
+        x64emu_t* emu = NtCurrentTeb()->TlsSlots[WOW64_TLS_EMU];
+        NtCurrentTeb()->TlsSlots[WOW64_TLS_EMU] = NULL;
+        if (emu)
+            WinFree(emu);
+    }
+}
+#endif
+
 void EmitInterruptionImpl(x64emu_t* emu, int code)
 {
+#ifdef WOA
+    if (code == 0x81) {
+        uint64_t counter = ReadTSC(emu);
+        R_EAX = (uint32_t)counter;
+        R_EDX = (uint32_t)(counter >> 32);
+        R_RIP += 2;
+        return;
+    }
+#endif
     if (code == 0x2e /* NT syscall */) {
         WOW64_CPURESERVED* cpu = NtCurrentTeb()->TlsSlots[WOW64_TLS_CPURESERVED];
         WOW64_CONTEXT* ctx = (WOW64_CONTEXT*)(cpu + 1);
         int id = R_EAX;
+#ifdef WOA
+        if (ULongToPtr(R_RIP) != bopcode)
+            return;
+#else
         BOOL is_unix_call = FALSE;
 
         if (ULongToPtr(R_RIP) == &unxcode)
             is_unix_call = TRUE;
         else if (ULongToPtr(R_RIP) != &bopcode)
             return;
+#endif
 
         R_RIP = Pop32(emu);
         ctx->Eip = R_RIP;
@@ -454,6 +584,11 @@ void EmitInterruptionImpl(x64emu_t* emu, int code)
 
         box_to_fpu(ctx, emu);
 
+#ifdef WOA
+        if (wow64_process_pending_work)
+            wow64_process_pending_work();
+        R_EAX = wow64_system_service(id, ULongToPtr(ctx->Esp + 4));
+#else
         if (is_unix_call) {
             uintptr_t handle_low = Pop32(emu);
             uintptr_t handle_high = Pop32(emu);
@@ -465,6 +600,7 @@ void EmitInterruptionImpl(x64emu_t* emu, int code)
         } else {
             R_EAX = Wow64SystemServiceEx(id, ULongToPtr(ctx->Esp + 4));
         }
+#endif
 
         fpu_to_box(ctx, emu);
 
@@ -484,6 +620,7 @@ void EmitInterruptionImpl(x64emu_t* emu, int code)
             emu->eflags.x64 = ctx->EFlags;
         }
     } else {
+        printf_log(LOG_DEBUG, "Unhandled x86 interrupt 0x%02x at %p\n", code, (void*)(uintptr_t)R_RIP);
         RtlRaiseStatus(STATUS_ACCESS_VIOLATION);
     }
 }

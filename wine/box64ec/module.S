@@ -559,27 +559,26 @@ ExitToX64:
     /* __os_arm64x_x64_jump - RIP in x9; check EcCodeBitMap */
     .globl DispatchJump
 DispatchJump:
-    mov     w6, #2                       /* trace route: DispatchJump */
-    str     x30, [sp, #-8]!
-    mov     x11, sp                      /* physical SP after native push */
-    mov     x10, sp
-    ldr     x10, [x10]
     adrp    x16, Box64EC_EcCodeBitmapLimit
     ldr     x16, [x16, :lo12:Box64EC_EcCodeBitmapLimit]
     cmp     x9, x16
-    b.hs    enter_jit                     /* outside the EC bitmap */
+    b.hs    .Ldispatch_x64               /* outside the EC bitmap */
     ldr     x16, [x18, #0x60]            /* TEB->PEB */
     ldr     x16, [x16, #0x368]           /* PEB->EcCodeBitMap */
-    cbz     x16, enter_jit               /* no bitmap → treat as x64 */
+    cbz     x16, .Ldispatch_x64           /* no bitmap → treat as x64 */
     lsr     x17, x9, #18
     ldr     x16, [x16, x17, lsl #3]
     lsr     x17, x9, #12
     lsr     x16, x16, x17
     tbnz    x16, #0, .Ldispatch_ec
+.Ldispatch_x64:
+    mov     w6, #2                       /* trace route: DispatchJump */
+    str     x30, [sp, #-8]!
+    mov     x11, sp                      /* physical SP after native push */
+    mov     x10, x30
     b       enter_jit
 
 .Ldispatch_ec:
-    ldr     x30, [sp], #8
     /* Direct DispatchJump-to-EC bypasses ExitFunctionEC.  An exit-thunk
      * continuation (the instruction after `blr x16`) requires native ARM64
      * stack alignment, so stop at the boundary before USER32 faults later. */
@@ -829,16 +828,17 @@ Box64EC_JumpSetStack:
     .globl "#Box64EC_NtContinueNative"
 "#Box64EC_NtContinueNative":
 Box64EC_NtContinueNative:
+    adrp    x8, Box64EC_NtContinueSyscallId
+    ldr     x8, [x8, :lo12:Box64EC_NtContinueSyscallId]
+#ifndef WOA
     adrp    x16, Box64EC_WineSyscallDispatcher
     ldr     x16, [x16, :lo12:Box64EC_WineSyscallDispatcher]
     cbz     x16, 1f
     mov     x9, x30
-    adrp    x8, Box64EC_WineNtContinueSyscallId
-    ldr     x8, [x8, :lo12:Box64EC_WineNtContinueSyscallId]
     blr     x16                          /* Wine dispatcher; retaddr in x9 */
     ret
 1:
-    mov     x8, #0x43                    /* Windows NtContinue */
+#endif
     svc     #0
     ret
 

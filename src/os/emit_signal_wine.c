@@ -21,6 +21,28 @@
 #include "emu/x64run_private.h"
 
 #endif
+#if defined(WOA) && defined(WOW64)
+void WowBox64_RaiseGuestException(x64emu_t* emu, EXCEPTION_RECORD* rec);
+
+static int is_port_io(const uint8_t* instruction)
+{
+    for (unsigned length = 0; length < 15; ++length) {
+        switch (instruction[length]) {
+        case 0x26: case 0x2e: case 0x36: case 0x3e:
+        case 0x64: case 0x65: case 0x66: case 0x67:
+        case 0xf2: case 0xf3:
+            continue;
+        case 0x6c ... 0x6f:
+        case 0xe4 ... 0xe7:
+        case 0xec ... 0xef:
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    return 0;
+}
+#endif
 
 void EmitSignal(x64emu_t* emu, int sig, void* addr, int code)
 {
@@ -64,6 +86,16 @@ void EmitSignal(x64emu_t* emu, int sig, void* addr, int code)
     }
     Box64EC_RaiseGuestException(&rec);
 #else
+#ifdef WOA
+    if (sig == X64_SIGILL || (sig == X64_SIGSEGV && code == 0xbad0 && addr && is_port_io(addr))) {
+        EXCEPTION_RECORD rec = {
+            .ExceptionCode = sig == X64_SIGILL ? STATUS_ILLEGAL_INSTRUCTION : STATUS_PRIVILEGED_INSTRUCTION,
+            .ExceptionAddress = addr,
+        };
+        WowBox64_RaiseGuestException(emu, &rec);
+        return;
+    }
+#endif
     EXCEPTION_RECORD rec;
 
     switch (sig) {
@@ -139,6 +171,14 @@ void EmuInt3(void* opaque, void* addr)
     rec.ExceptionAddress = (void*)(uintptr_t)R_RIP;
     rec.NumberParameters = 1;
     Box64EC_RaiseGuestException(&rec);
+#elif defined(WOA)
+    x64emu_t* emu = opaque;
+    EXCEPTION_RECORD rec = {
+        .ExceptionCode = STATUS_BREAKPOINT,
+        .ExceptionAddress = (void*)(*(uintptr_t*)addr - 1),
+        .NumberParameters = 1,
+    };
+    WowBox64_RaiseGuestException(emu, &rec);
 #else
     EXCEPTION_RECORD rec;
 

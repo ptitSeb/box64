@@ -26,6 +26,9 @@
 #include "dynarec_next.h"
 #include "gdbjit.h"
 #include "khash.h"
+#ifdef WOA
+NTSYSAPI NTSTATUS NTAPI NtFlushInstructionCache(HANDLE process, const void* base, SIZE_T size);
+#endif
 #ifndef WIN32
 #include "hbreak.h"
 #endif
@@ -374,7 +377,9 @@ void* redundant_helper = NULL;
 
 void ClearCache(void* start, size_t len)
 {
-#if defined(ARM64)
+#ifdef WOA
+    NtFlushInstructionCache((HANDLE)(intptr_t)-1, start, len);
+#elif defined(ARM64)
     // manually clear cache, I have issue with regular function on Ampere with kernel 6.12.4
     uintptr_t xstart = (uintptr_t)start;
     uintptr_t xend = (uintptr_t)start + len + 1;

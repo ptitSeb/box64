@@ -106,13 +106,19 @@ set(WOW64_BOX64CPU_SRC
     "${BOX64_ROOT}/src/tools/cpumask.c"
 )
 
+if(WOA)
+    set(WOW64_EXPORTS wowbox64_windows.def)
+else()
+    set(WOW64_EXPORTS wowbox64.def)
+endif()
+
 add_library(wowbox64 SHARED ${WOW64_MAIN_SRC} ${MUSL_SRC} ${WOW64_BOX64CPU_SRC} ${INTERPRETER} ${DYNAREC_ASM}
     $<TARGET_OBJECTS:wow64_dynarec_pass0>
     $<TARGET_OBJECTS:wow64_dynarec_pass1>
     $<TARGET_OBJECTS:wow64_dynarec_pass2>
     $<TARGET_OBJECTS:wow64_dynarec_pass3>
     $<TARGET_OBJECTS:wow64_test_interpreter>
-    "${BOX64_ROOT}/wine/wow64/wowbox64.def")
+    ${WOW64_EXPORTS})
 
 include_directories(
     "${BOX64_ROOT}/src/include"
@@ -152,26 +158,34 @@ endfunction()
 
 
 import_dll(ntdll)
-import_dll(wow64)
+if(WOA)
+    add_compile_definitions(WOA)
+else()
+    import_dll(wow64)
+endif()
 
 # always enable DynaRec, only supports ARM64 for now.
-add_compile_definitions(DYNAREC ARM64)
+add_compile_definitions(DYNAREC ARM64 WOW64)
 
 target_compile_options(wowbox64 PRIVATE -Wno-inconsistent-dllimport)
 target_link_options(wowbox64 PRIVATE -nostdlib -nodefaultlibs 
     -lclang_rt.builtins-aarch64
-    -Wl,--image-base,0x004c0000
     -Wl,/ignore:4217 # LNK4217: locally defined symbol imported
 )
+if(NOT WOA)
+    target_link_options(wowbox64 PRIVATE -Wl,--image-base,0x004c0000)
+endif()
 set_target_properties(wowbox64 PROPERTIES
     PREFIX ""
     SUFFIX ".dll"
     OUTPUT_NAME "wowbox64"
 )
 
-add_custom_command(
-    TARGET wowbox64 POST_BUILD
-    COMMAND "${PYTHON_EXECUTABLE}" ${CMAKE_SOURCE_DIR}/../override_wine_builtin.py $<TARGET_FILE:wowbox64>
-)
+if(NOT WOA)
+    add_custom_command(
+        TARGET wowbox64 POST_BUILD
+        COMMAND "${PYTHON_EXECUTABLE}" ${CMAKE_SOURCE_DIR}/../override_wine_builtin.py $<TARGET_FILE:wowbox64>
+    )
+endif()
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

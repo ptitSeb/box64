@@ -20,8 +20,10 @@
 
 NTSYSAPI void* WINAPI RtlImageDirectoryEntryToData(HMODULE, BOOLEAN, USHORT, ULONG*);
 
+#ifndef WOA
 void* Box64EC_WineSyscallDispatcher;
-uint64_t Box64EC_WineNtContinueSyscallId = 0x43; /* Windows default; overwritten under Wine */
+#endif
+uint64_t Box64EC_NtContinueSyscallId = 0x43;
 uintptr_t Box64EC_KiUserExceptionDispatcher;
 
 extern NTSTATUS Box64EC_NtContinueNative(ARM64_NT_CONTEXT* ctx, BOOLEAN alert);
@@ -79,6 +81,26 @@ static uintptr_t resolve_ki_user_exception_dispatcher(HMODULE ntdll)
     return ffs ? ntdll_native_entry(ntdll, ffs) : 0;
 }
 
+#ifdef WOA
+static NTSTATUS resolve_native_continue(HMODULE ntdll)
+{
+    uintptr_t entry = (uintptr_t)RtlFindExportedRoutineByName(ntdll, "NtContinue");
+    const uintptr_t* entries = RtlFindExportedRoutineByName(ntdll, "__arm64ec_syscall_ffs");
+    const uint32_t* count = RtlFindExportedRoutineByName(ntdll, "__arm64ec_syscall_ffs_size");
+
+    if (!entry || !entries || !count)
+        return STATUS_NOT_SUPPORTED;
+
+    uintptr_t implementation = ntdll_native_entry(ntdll, entry);
+    for (uint32_t index = 0; index < *count; ++index) {
+        if (entries[index] == implementation) {
+            Box64EC_NtContinueSyscallId = index;
+            return STATUS_SUCCESS;
+        }
+    }
+    return STATUS_NOT_SUPPORTED;
+}
+#else
 extern IMAGE_DOS_HEADER __ImageBase;
 
 /* Wine does not fill the auxiliary IAT, so Box64EC's own calls into ntdll go through the x64 syscall stubs.
@@ -164,18 +186,18 @@ static void parse_wine_syscall_numbers(HMODULE ntdll, uintptr_t ntdll_base)
 
     for (i = 0; i < n; ++i) {
         if (strcmp(table[i].name, "NtContinue") == 0) {
-            Box64EC_WineNtContinueSyscallId = i;
+            Box64EC_NtContinueSyscallId = i;
             printf_log(LOG_DEBUG, "box64ec: NtContinue syscall id=%u\n", i);
             break;
         }
     }
 }
+#endif
 
 NTSTATUS Box64EC_InitSyscalls(void)
 {
     UNICODE_STRING name;
     HMODULE ntdll = NULL;
-    void** disp;
     NTSTATUS status;
 
     RtlInitUnicodeString(&name, L"ntdll.dll");
@@ -185,7 +207,12 @@ NTSTATUS Box64EC_InitSyscalls(void)
         return status ? status : STATUS_NOT_FOUND;
     }
 
-    disp = (void**)RtlFindExportedRoutineByName(ntdll, "__wine_syscall_dispatcher");
+#ifdef WOA
+    status = resolve_native_continue(ntdll);
+    if (status)
+        return status;
+#else
+    void** disp = (void**)RtlFindExportedRoutineByName(ntdll, "__wine_syscall_dispatcher");
     if (disp && *disp) {
         Box64EC_WineSyscallDispatcher = *disp;
         printf_log(LOG_DEBUG, "box64ec: WineSyscallDispatcher=%p\n", *disp);
@@ -196,11 +223,12 @@ NTSTATUS Box64EC_InitSyscalls(void)
     }
 
     bind_ntdll_imports(ntdll);
+#endif
     Box64EC_KiUserExceptionDispatcher = resolve_ki_user_exception_dispatcher(ntdll);
     printf_log(LOG_DEBUG, "box64ec: KiUserExceptionDispatcher=%p\n",
                (void*)Box64EC_KiUserExceptionDispatcher);
 
-    return STATUS_SUCCESS;
+    return Box64EC_KiUserExceptionDispatcher ? STATUS_SUCCESS : STATUS_NOT_SUPPORTED;
 }
 
 NTSTATUS Box64EC_ContinueNative(ARM64_NT_CONTEXT* ctx, BOOLEAN alert)

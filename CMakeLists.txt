@@ -51,7 +51,8 @@ option(BOX32_BINFMT "Also setup binfmt integration for box32" ${BOX32})
 option(LARCH64_ABI_1 "Set to ON if building for Loongarch64 ABI 1.0 system" ${LARCH64_ABI_1})
 option(GDBJIT "Set to ON to enable GDB JIT support" ${GDBJIT})
 option(WOW64 "Set to ON if you want a WOW64 PE build in addition")
-option(ARM64EC "Set to ON to build Box64EC PE DLL module (no emulation yet)" OFF)
+option(ARM64EC "Set to ON to build the Box64EC PE DLL" OFF)
+option(WOA "Build the DLLs for native Windows on Arm" OFF)
 option(BOX64_KDE_PROFILE_PLUGIN "Build the Dolphin/KIO Box64 profile properties plugin when KF5 or KF6 is available" OFF)
 option(BUNDLE_X86_LIBS "Set to ON to download and install the x86 and x86_64 libraries bundle from the latest GitHub release during the install" OFF)
 
@@ -1747,6 +1748,15 @@ string(REPLACE ";" "," DYNAREC_ASM_STR "${DYNAREC_ASM}")
 string(REPLACE ";" "," DYNAREC_PASS_STR "${DYNAREC_PASS}")
 string(REPLACE ";" "," INTERPRETER_STR "${INTERPRETER}")
 
+if(WOA)
+    if(NOT WOW64 AND NOT ARM64EC)
+        message(FATAL_ERROR "WOA requires ARM64EC or WOW64")
+    endif()
+    if(WOW64 AND NOT ARM_DYNAREC)
+        message(FATAL_ERROR "Building native WOWBox64 requires ARM_DYNAREC")
+    endif()
+endif()
+
 if(WOW64 AND ARM_DYNAREC)
     include(ExternalProject)
     ExternalProject_Add(
@@ -1758,6 +1768,7 @@ if(WOW64 AND ARM_DYNAREC)
             -DDYNAREC_ASM_STR=${DYNAREC_ASM_STR}
             -DINTERPRETER_STR=${INTERPRETER_STR}
             -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+            -DWOA=${WOA}
         INSTALL_COMMAND ""
         TEST_COMMAND ""
         BUILD_ALWAYS ON
@@ -1775,6 +1786,7 @@ if(ARM64EC)
             -DDYNAREC_PASS_STR=${DYNAREC_PASS_STR}
             -DINTERPRETER_STR=${INTERPRETER_STR}
             -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+            -DWOA=${WOA}
         INSTALL_COMMAND ""
         TEST_COMMAND ""
         BUILD_ALWAYS ON
