@@ -34,6 +34,15 @@ uint64_t Box64EC_EcCodeBitmapLimit = 1ull << 39;
 box64context_t Box64EC_Context;
 box64context_t* my_context = &Box64EC_Context;
 
+#ifdef WOA
+void WINAPI ProcessTerm(HANDLE process, BOOL is_post, NTSTATUS status)
+{
+    (void)process;
+    (void)is_post;
+    (void)status;
+}
+#endif
+
 NTSTATUS WINAPI ProcessInit(void)
 {
     char filename[MAX_PATH];

@@ -1,0 +1,23 @@
+LIBRARY box64ec.dll
+
+EXPORTS
+  ExitToX64 DATA
+  DispatchJump DATA
+  RetToEntryThunk DATA
+  BeginSimulation DATA
+  ResetToConsistentState
+  BTCpu64FlushInstructionCache
+  BTCpu64IsProcessorFeaturePresent
+  BTCpu64NotifyMemoryDirty
+  BTCpu64NotifyReadFile
+  FlushInstructionCacheHeavy=BTCpu64FlushInstructionCache
+  NotifyMapViewOfSection
+  NotifyMemoryAlloc
+  NotifyMemoryFree
+  NotifyMemoryProtect
+  NotifyUnmapViewOfSection
+  ProcessInit
+  ProcessTerm
+  ThreadInit
+  ThreadTerm
+  UpdateProcessorInformation

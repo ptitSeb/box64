@@ -9,8 +9,6 @@
 #include <winternl.h>
 #include <stdint.h>
 
-extern void* Box64EC_WineSyscallDispatcher;
-extern uint64_t Box64EC_WineNtContinueSyscallId;
 /* Native ARM64EC #KiUserExceptionDispatcher (via ntdll CHPE redirection). */
 extern uintptr_t Box64EC_KiUserExceptionDispatcher;
 

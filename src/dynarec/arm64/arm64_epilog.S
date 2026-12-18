@@ -16,14 +16,14 @@ arm64_epilog:
     stp     x12, x13, [x0, (8 *  2)]
     stp     x14, x15, [x0, (8 *  4)]
     stp     x16, x17, [x0, (8 *  6)]
-    stp     x18, x19, [x0, (8 *  8)]
+    stp     ARM64_GUEST_R8, x19, [x0, (8 *  8)]
     stp     x20, x21, [x0, (8 * 10)]
     stp     x22, x23, [x0, (8 * 12)]
     stp     x24, x25, [x0, (8 * 14)]
     stp     x26, x27, [x0, (8 * 16)] // put back reg value in emu, including EIP (so x27 must be EIP now)
     arm64_restore_rounding 2, 3
     //restore all used register
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(WOA)
     ldr     x18, [x0, 3104]
 #endif
     add     sp, x28, 0

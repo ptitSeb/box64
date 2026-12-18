@@ -6,7 +6,17 @@
 #define ARM64_FRAME_FPCR_OFFSET (8 * 18)
 #define ARM64_FPCR_RMODE_MASK (3 << 22)
 
+#if defined(WOA) && defined(WOW64)
+#define ARM64_GUEST_R8_REGNO 9
+#else
+#define ARM64_GUEST_R8_REGNO 18
+#endif
+
 #ifdef __ASSEMBLER__
+#define ARM64_XREG_IMPL(regno) x##regno
+#define ARM64_XREG(regno) ARM64_XREG_IMPL(regno)
+#define ARM64_GUEST_R8 ARM64_XREG(ARM64_GUEST_R8_REGNO)
+
 .macro arm64_sync_rounding scratch, fpcr, mxcsr_offset=ARM64_EMU_MXCSR_OFFSET
     ldr     w\scratch, [x0, \mxcsr_offset]
     rbit    w\scratch, w\scratch
@@ -103,7 +113,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 #define xRBP    15
 #define xRSI    16
 #define xRDI    17
-#define xR8     18
+#define xR8     ARM64_GUEST_R8_REGNO
 #define xR9     19
 #define xR10    20
 #define xR11    21
@@ -117,8 +127,13 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 #define xCallRetSP xSP
 
 // convert a x86 register to native according to the register mapping
+#ifdef WOA
+#define TO_NAT(A) ((A) == 8 ? xR8 : xRAX + (A))
+#define IS_GPR(A) ((A) == xR8 || ((A) >= xRAX && (A) <= xRIP && (A) != 18))
+#else
 #define TO_NAT(A) (xRAX + (A))
 #define IS_GPR(A) ((A)>=xRAX && (A)<=xRIP)
+#endif
 #endif
 // the Windows platform register, reloaded with the TEB after C calls
 #define xTEB    18

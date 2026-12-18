@@ -1,0 +1,20 @@
+LIBRARY wowbox64.dll
+
+EXPORTS
+  BTCpuFlushInstructionCache2
+  BTCpuFlushInstructionCacheHeavy
+  BTCpuGetBopCode
+  BTCpuGetContext
+  BTCpuIsProcessorFeaturePresent
+  BTCpuNotifyMemoryDirty
+  BTCpuNotifyMemoryFree
+  BTCpuNotifyMemoryProtect
+  BTCpuNotifyReadFile
+  BTCpuNotifyUnmapViewOfSection
+  BTCpuProcessInit
+  BTCpuResetToConsistentState
+  BTCpuSetContext
+  BTCpuSimulate
+  BTCpuThreadInit
+  BTCpuThreadTerm
+  BTCpuUpdateProcessorInformation

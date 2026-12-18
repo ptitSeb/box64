@@ -32,7 +32,7 @@ arm64_prolog:
     ldp     x12, x13, [x0, (8 *  2)]
     ldp     x14, x15, [x0, (8 *  4)]
     ldp     x16, x17, [x0, (8 *  6)]
-    ldp     x18, x19, [x0, (8 *  8)]
+    ldp     ARM64_GUEST_R8, x19, [x0, (8 *  8)]
     ldp     x20, x21, [x0, (8 * 10)]
     ldp     x22, x23, [x0, (8 * 12)]
     ldp     x24, x25, [x0, (8 * 14)]

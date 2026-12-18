@@ -13,11 +13,17 @@ endif()
 
 add_library(box64ec_interpreter STATIC ${INTERPRETER})
 
+if(WOA)
+    set(BOX64EC_EXPORTS box64ec_windows.def)
+else()
+    set(BOX64EC_EXPORTS box64ec.def)
+endif()
+
 add_library(box64ec SHARED
     box64ec.c box64ec_init.c box64ec_cpu.c box64ec_thread.c
     box64ec_context.c box64ec_runtime.c box64ec_transition.c
     box64ec_dispatch.c box64ec_syscalls.c box64ec_memory.c
-    box64ec_exception.c box64ec_callret.c box64ec_fastpath.c module.S box64ec.def
+    box64ec_exception.c box64ec_callret.c box64ec_fastpath.c module.S ${BOX64EC_EXPORTS}
     "${BOX64_ROOT}/wine/common/crt.c"
     "${BOX64_ROOT}/wine/common/wrt.c"
     "${BOX64_ROOT}/src/custommem.c"
@@ -104,6 +110,9 @@ foreach(target ${BOX64EC_TARGETS})
         "${BOX64_ROOT}/external/musl"
         "${BOX64_ROOT}/external/musl/internal")
     target_compile_definitions(${target} PRIVATE ARM64 BOX64EC ${BOX64EC_DYNAREC_DEFINITION})
+    if(WOA)
+        target_compile_definitions(${target} PRIVATE WOA)
+    endif()
 
     # ARM64EC contexts cannot preserve scalable vector state.
     target_compile_options(${target} PRIVATE
@@ -136,8 +145,10 @@ set_target_properties(box64ec PROPERTIES
     OUTPUT_NAME "box64ec"
 )
 
-add_custom_command(TARGET box64ec POST_BUILD
-    COMMAND "${Python3_EXECUTABLE}" "${BOX64_ROOT}/wine/override_wine_builtin.py"
-        $<TARGET_FILE:box64ec>
-    VERBATIM
-)
+if(NOT WOA)
+    add_custom_command(TARGET box64ec POST_BUILD
+        COMMAND "${Python3_EXECUTABLE}" "${BOX64_ROOT}/wine/override_wine_builtin.py"
+            $<TARGET_FILE:box64ec>
+        VERBATIM
+    )
+endif()
