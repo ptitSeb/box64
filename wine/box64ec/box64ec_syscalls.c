@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /*
- * Wine direct syscalls for box64ec.
+ * Native context continuation for Box64EC.
  *
  * Exported NtContinue converts through ARM64EC_NT_CONTEXT and drops EC-disallowed
  * host regs. Resume from the emulator stack needs a native ARM64_NT_CONTEXT
- * continue via __wine_syscall_dispatcher.
+ * continue via the Windows syscall stub or __wine_syscall_dispatcher.
  */
 #include <string.h>
 #include <stddef.h>
@@ -20,10 +20,13 @@
 
 NTSYSAPI void* WINAPI RtlImageDirectoryEntryToData(HMODULE, BOOLEAN, USHORT, ULONG*);
 
-#ifndef WOA
+#ifdef WOA
+NTSYSAPI NTSTATUS WINAPI NtFlushInstructionCache(HANDLE process, const void* address, SIZE_T size);
+void* Box64EC_NtContinueStub;
+#else
 void* Box64EC_WineSyscallDispatcher;
-#endif
 uint64_t Box64EC_NtContinueSyscallId = 0x43;
+#endif
 uintptr_t Box64EC_KiUserExceptionDispatcher;
 
 extern NTSTATUS Box64EC_NtContinueNative(ARM64_NT_CONTEXT* ctx, BOOLEAN alert);
@@ -82,6 +85,30 @@ static uintptr_t resolve_ki_user_exception_dispatcher(HMODULE ntdll)
 }
 
 #ifdef WOA
+static NTSTATUS create_native_continue_stub(uint32_t index)
+{
+    void* code = NULL;
+    SIZE_T size = 2 * sizeof(uint32_t);
+    ULONG old;
+    NTSTATUS status = NtAllocateVirtualMemory(NtCurrentProcess(), &code, 0,
+                                              &size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (status)
+        return status;
+
+    uint32_t instructions[] = {0xd4000001u | (index << 5), 0xd65f03c0u};
+    memcpy(code, instructions, sizeof(instructions));
+    status = NtProtectVirtualMemory(NtCurrentProcess(), &code, &size, PAGE_EXECUTE_READ, &old);
+    if (!status)
+        status = NtFlushInstructionCache(NtCurrentProcess(), code, sizeof(instructions));
+    if (status) {
+        size = 0;
+        NtFreeVirtualMemory(NtCurrentProcess(), &code, &size, MEM_RELEASE);
+        return status;
+    }
+    Box64EC_NtContinueStub = code;
+    return STATUS_SUCCESS;
+}
+
 static NTSTATUS resolve_native_continue(HMODULE ntdll)
 {
     uintptr_t entry = (uintptr_t)RtlFindExportedRoutineByName(ntdll, "NtContinue");
@@ -92,12 +119,9 @@ static NTSTATUS resolve_native_continue(HMODULE ntdll)
         return STATUS_NOT_SUPPORTED;
 
     uintptr_t implementation = ntdll_native_entry(ntdll, entry);
-    for (uint32_t index = 0; index < *count; ++index) {
-        if (entries[index] == implementation) {
-            Box64EC_NtContinueSyscallId = index;
-            return STATUS_SUCCESS;
-        }
-    }
+    for (uint32_t index = 0; index < *count && index <= UINT16_MAX; ++index)
+        if (entries[index] == implementation)
+            return create_native_continue_stub(index);
     return STATUS_NOT_SUPPORTED;
 }
 #else
