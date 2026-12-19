@@ -3535,7 +3535,7 @@ EXPORT int my32_shmdt(x64emu_t* emu, void* addr)
 
 EXPORT int my32_sched_getaffinity(x64emu_t* emu, pid_t pid, size_t sz, cpu_set_t* mask)
 {
-    if(!BOX64ENV(skipcpu))
+    if(!BOX64ENV(skipcpu) && !BOX64ENV(maxcpu))
         return sched_getaffinity(pid, sz, mask);
     uint8_t mask_[sz];
     int ret = sched_getaffinity(pid, sz, (cpu_set_t*)mask_);
@@ -3549,15 +3549,19 @@ EXPORT int my32_sched_getaffinity(x64emu_t* emu, pid_t pid, size_t sz, cpu_set_t
 EXPORT int my32_sched_getcpu(x64emu_t* emu)
 {
     int ret = sched_getcpu();
-    if(ret>=0 && BOX64ENV(skipcpu)) {
-        ret -= BOX64ENV(skipcpu);
-        if(ret<0) ret = 0;
+    if(ret>=0) {
+        if(BOX64ENV(skipcpu)) {
+            ret -= BOX64ENV(skipcpu);
+            if(ret<0) ret = 0;
+        }
+        if(BOX64ENV(maxcpu) && ret>=(int)BOX64ENV(maxcpu))
+            ret %= (int)BOX64ENV(maxcpu);
     }
     return ret;
 }
 EXPORT int my32_sched_setaffinity(x64emu_t* emu, pid_t pid, size_t sz, cpu_set_t* mask)
 {
-    if(!BOX64ENV(skipcpu))
+    if(!BOX64ENV(skipcpu) && !BOX64ENV(maxcpu))
         return sched_setaffinity(pid, sz, mask);
     uint8_t mask_[sz];
     memcpy(mask_, mask, sz);
