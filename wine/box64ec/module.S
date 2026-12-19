@@ -828,9 +828,13 @@ Box64EC_JumpSetStack:
     .globl "#Box64EC_NtContinueNative"
 "#Box64EC_NtContinueNative":
 Box64EC_NtContinueNative:
+#ifdef WOA
+    adrp    x16, Box64EC_NtContinueStub
+    ldr     x16, [x16, :lo12:Box64EC_NtContinueStub]
+    br      x16
+#else
     adrp    x8, Box64EC_NtContinueSyscallId
     ldr     x8, [x8, :lo12:Box64EC_NtContinueSyscallId]
-#ifndef WOA
     adrp    x16, Box64EC_WineSyscallDispatcher
     ldr     x16, [x16, :lo12:Box64EC_WineSyscallDispatcher]
     cbz     x16, 1f
@@ -838,9 +842,9 @@ Box64EC_NtContinueNative:
     blr     x16                          /* Wine dispatcher; retaddr in x9 */
     ret
 1:
-#endif
     svc     #0
     ret
+#endif
 
     /* ------------------------------------------------------------------ */
     /* setjmp/longjmp for FillBlock64 (os.h). x0 = buffer of 18 slots.     */
