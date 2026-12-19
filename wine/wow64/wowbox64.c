@@ -326,6 +326,7 @@ NTSTATUS WINAPI BTCpuProcessInit(void)
 #undef STATIC_ASSERT
 
     LoadEnvVariables();
+    init_custommem_helper(&box64_context);
     InitializeEnvFiles();
     InitializeSystemInfo();
 
@@ -375,7 +376,6 @@ NTSTATUS WINAPI BTCpuProcessInit(void)
     __wine_unix_call_dispatcher = *p__wine_unix_call_dispatcher;
 #endif
 
-    init_custommem_helper(&box64_context);
     box64_context.db_sizes = rbtree_init("db_sizes");
     RtlInitializeCriticalSection(&box64_context.mutex_dyndump);
     RtlInitializeCriticalSection(&box64_context.mutex_trace);
@@ -424,6 +424,8 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
 {
     printf_log(LOG_DEBUG, "BTCpuResetToConsistentState(%p)\n", ptrs);
     x64emu_t* emu = NtCurrentTeb()->TlsSlots[WOW64_TLS_EMU];
+    if (!emu) return STATUS_SUCCESS;
+
     EXCEPTION_RECORD* rec = ptrs->ExceptionRecord;
     CONTEXT* ctx = ptrs->ContextRecord;
 
