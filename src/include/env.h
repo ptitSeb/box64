@@ -41,6 +41,12 @@ extern char* ftrace_name;
 #define BOX64_NOBANNER_DEFAULT (isatty(fileno(stdout)) ? 0 : 1)
 #endif
 
+#ifdef WOA
+#define DYNAREC_WAIT_DEFAULT 0
+#else
+#define DYNAREC_WAIT_DEFAULT 1
+#endif
+
 #define ENVSUPER1()                                                          \
     STRING(BOX64_ADDLIBS, addlibs, 0, 0)                                     \
     BOOLEAN(BOX64_AES, aes, 1, 1, 1)                                         \
@@ -80,7 +86,7 @@ extern char* ftrace_name;
     BOOLEAN(BOX64_DYNAREC_TEST_NODUP, dynarec_test_nodup, 0, 1, 0)           \
     BOOLEAN(BOX64_DYNAREC_TEST_NODUMP, dynarec_test_nodump, 1, 1, 0)         \
     BOOLEAN(BOX64_DYNAREC_TRACE, dynarec_trace, 0, 0, 0)                     \
-    BOOLEAN(BOX64_DYNAREC_WAIT, dynarec_wait, 1, 1, 0)                       \
+    BOOLEAN(BOX64_DYNAREC_WAIT, dynarec_wait, DYNAREC_WAIT_DEFAULT, 1, 0)    \
     INTEGER(BOX64_DYNAREC_X87DOUBLE, dynarec_x87double, 0, 0, 2, 1, 2)       \
     BOOLEAN(BOX64_DYNAREC_INTERP_SIGNAL, dynarec_interp_signal, 0, 0, 0)     \
     BOOLEAN(BOX64_NODYNAREC_DELAY, nodynarec_delay, 0, 1, 0)                 \

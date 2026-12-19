@@ -1725,10 +1725,9 @@ uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size, int is_new)
     size = roundSize(size);
 
     mmaplist_t* list = GetMmaplistByAddr(x64_addr);
-    if(!list)
-        list = mmaplist;
-    if(!list)
-        list = mmaplist = NewMmaplist();
+    if(!list) list = mmaplist;
+    if(!list) list = mmaplist = NewMmaplist();
+    if(!list) return 0;
     if(is_new) list->has_new = 1;
     list->dirty = 1;
     // check if there is space in current open ones
@@ -1749,10 +1748,13 @@ uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size, int is_new)
     }
     // need to add a new
     if(list->size == list->cap) {
-        list->cap+=4;
-        list->chunks = box_realloc(list->chunks, list->cap*sizeof(blocklist_t**));
+        int cap = list->cap + 4;
+        blocklist_t** chunks = box_realloc(list->chunks, cap * sizeof(*chunks));
+        if(!chunks) return 0;
+        list->chunks = chunks;
+        list->cap = cap;
     }
-    int i = list->size++;
+    int i = list->size;
     size_t need_sz = sz + sizeof(blocklist_t);
     // alloc a new block, aversized or not, we are at the end of the list
     size_t allocsize = (need_sz>(i?DYNMMAPSZ:DYNMMAPSZ0))?need_sz:(i?DYNMMAPSZ:DYNMMAPSZ0);
@@ -1796,6 +1798,7 @@ uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size, int is_new)
 #endif
     setProtection_box((uintptr_t)p, allocsize, PROT_READ | PROT_WRITE | PROT_EXEC);
     list->chunks[i] = p;
+    ++list->size;
     rb_set_64(rbt_dynmem, (uintptr_t)p, (uintptr_t)p+allocsize, (uintptr_t)list->chunks[i]);
     p = p + sizeof(blocklist_t);    // adjust pointer and size, to exclude blocklist_t itself
     allocsize-=sizeof(blocklist_t);

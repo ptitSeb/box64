@@ -273,7 +273,11 @@ void EmuRun(x64emu_t* emu, int use_dynarec, int no_alt)
             skip = 1;
         } else
             R_RIP = (uintptr_t)getAlternate((void*)R_RIP);
-        if(!BOX64ENV(dynarec) || !use_dynarec)
+        if(!BOX64ENV(dynarec) || !use_dynarec
+        #ifdef BOX64EC
+            || Box64EC_IsDynamicCodeBlocked()
+        #endif
+        )
             Run(emu, 0);
         else {
             int newis32bits = (emu->segs[_CS]==0x23);

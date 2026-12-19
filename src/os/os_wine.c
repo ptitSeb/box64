@@ -16,6 +16,11 @@ NTSYSAPI ULONG __cdecl DbgPrint(const char*, ...);
 #endif
 
 #ifdef BOX64EC
+#include "box64ec.h"
+#ifndef STATUS_DYNAMIC_CODE_BLOCKED
+#define STATUS_DYNAMIC_CODE_BLOCKED ((NTSTATUS)0xc0000604)
+#endif
+LONG Box64EC_DynamicCodeBlocked;
 extern void Box64EC_InternalMapEnter(void);
 extern void Box64EC_InternalMapLeave(void);
 NTSTATUS WINAPI NtAllocateVirtualMemoryEx(HANDLE, PVOID*, SIZE_T*, ULONG, ULONG, MEM_EXTENDED_PARAMETER*, ULONG);
@@ -280,11 +285,15 @@ void* InternalMmapDynarec(size_t length)
     NTSTATUS ntstatus;
     MEM_EXTENDED_PARAMETER param = { 0 };
 
+    if (Box64EC_IsDynamicCodeBlocked())
+        return MAP_FAILED;
     param.Type = MemExtendedParameterAttributeFlags;
     param.ULong64 = MEM_EXTENDED_PARAMETER_EC_CODE;
     Box64EC_InternalMapEnter();
     ntstatus = NtAllocateVirtualMemoryEx(NtCurrentProcess(), &ret, &sz, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE, &param, 1);
     Box64EC_InternalMapLeave();
+    if (ntstatus == STATUS_DYNAMIC_CODE_BLOCKED)
+        __atomic_store_n(&Box64EC_DynamicCodeBlocked, 1, __ATOMIC_RELAXED);
     if (ntstatus != STATUS_SUCCESS)
         return MAP_FAILED;
     return ret;
