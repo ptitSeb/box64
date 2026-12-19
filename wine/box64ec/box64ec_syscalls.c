@@ -21,6 +21,7 @@
 NTSYSAPI void* WINAPI RtlImageDirectoryEntryToData(HMODULE, BOOLEAN, USHORT, ULONG*);
 
 #ifdef WOA
+NTSTATUS WINAPI NtAllocateVirtualMemoryEx(HANDLE, PVOID*, SIZE_T*, ULONG, ULONG, MEM_EXTENDED_PARAMETER*, ULONG);
 NTSYSAPI NTSTATUS WINAPI NtFlushInstructionCache(HANDLE process, const void* address, SIZE_T size);
 void* Box64EC_NtContinueStub;
 #else
@@ -90,8 +91,12 @@ static NTSTATUS create_native_continue_stub(uint32_t index)
     void* code = NULL;
     SIZE_T size = 2 * sizeof(uint32_t);
     ULONG old;
-    NTSTATUS status = NtAllocateVirtualMemory(NtCurrentProcess(), &code, 0,
-                                              &size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    // A suspension can interrupt the stub before the SVC.
+    // Windows must resume it as native code even after InSimulation has been cleared.
+    MEM_EXTENDED_PARAMETER param = { 0 };
+    param.Type = MemExtendedParameterAttributeFlags;
+    param.ULong64 = MEM_EXTENDED_PARAMETER_EC_CODE;
+    NTSTATUS status = NtAllocateVirtualMemoryEx(NtCurrentProcess(), &code, &size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE, &param, 1);
     if (status)
         return status;
 
