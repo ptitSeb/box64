@@ -110,12 +110,6 @@ uint64_t RunFunctionHandler(x64emu_t* emu, int* exit, int dynarec, x64_ucontext_
         }
         return 0;
     }
-#ifdef HAVE_TRACE
-    uintptr_t old_start = trace_start, old_end = trace_end;
-#if 0
-    trace_start = 0; trace_end = 1; // disabling trace, globably for now...
-#endif
-#endif
     if(!emu)
         emu = thread_get_emu();
     #ifdef DYNAREC
@@ -203,10 +197,6 @@ uint64_t RunFunctionHandler(x64emu_t* emu, int* exit, int dynarec, x64_ucontext_
         *exit = emu->exit;
 
     uint64_t ret = R_RAX;
-
-#ifdef HAVE_TRACE
-    trace_start = old_start; trace_end = old_end;
-#endif
 
     return ret;
 }

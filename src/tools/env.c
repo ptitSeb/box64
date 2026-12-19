@@ -26,6 +26,7 @@
 #include "cpumask.h"
 
 box64env_t box64env = { 0 };
+rbtree_t* nodynarec_tree = NULL;
 
 KHASH_MAP_INIT_STR(box64env_entry, box64env_t)
 static kh_box64env_entry_t* box64env_entries = NULL;
@@ -201,8 +202,12 @@ static void applyCustomRules()
         }
     }
 
-    if (box64env.is_nodynarec_overridden)
-        parseRange(box64env.nodynarec, &box64env.nodynarec_start, &box64env.nodynarec_end);
+    if (box64env.is_nodynarec_overridden) {
+        ranges_reset(&nodynarec_tree);
+        if (!nodynarec_tree)
+            nodynarec_tree = rbtree_init("nodynarec");
+        ranges_parse(nodynarec_tree, box64env.nodynarec, ':');
+    }
 
     if (box64env.is_dynarec_dump_range_overridden)
         parseRange(box64env.dynarec_dump_range, &box64env.dynarec_dump_range_start, &box64env.dynarec_dump_range_end);
@@ -788,6 +793,10 @@ void LoadEnvVariables()
     applyCustomRules();
 }
 
+static void print_nodynarec_range(uintptr_t start, uintptr_t end, uint64_t data, void* userdata) {
+    printf_log(*(int*)userdata, "\tBOX64_NODYNAREC on range %p-%p\n", (void*)start, (void*)end);
+}
+
 void PrintEnvVariables(box64env_t* env, int level)
 {
     if (env->is_any_overridden) printf_log(level, "BOX64ENV: Variables overridden:\n");
@@ -818,8 +827,10 @@ void PrintEnvVariables(box64env_t* env, int level)
         else
             printf_log(level, "\tBOX64_DYNAREC_TEST activated\n");
     }
-    if(env->is_nodynarec_overridden && env->nodynarec_end)
-        printf_log(level, "\tBOX64_NODYNAREC on range %p-%p\n", (void*)box64env.nodynarec_start, (void*)box64env.nodynarec_end);
+    if(env->is_nodynarec_overridden && nodynarec_tree) {
+        int lv = level;
+        rbtree_walk(nodynarec_tree, print_nodynarec_range, &lv);
+    }
 
 }
 
@@ -1062,9 +1073,7 @@ int IsAddrNeedReloc(uintptr_t addr)
     int test = env->is_dynacache_overridden?env->dynacache:box64env.dynacache;
     if(test!=1)
         return 0;
-    uintptr_t end = env->nodynarec_end?env->nodynarec_end:box64env.nodynarec_end;
-    uintptr_t start = env->nodynarec_start?env->nodynarec_start:box64env.nodynarec_start;
-    if(end && addr>=start && addr<end)
+    if(nodynarec_tree && rb_get(nodynarec_tree, addr))
         return 0;
      // don't do serialize for program that needs dirty=1 or 2 (maybe 1 is ok?)
     if(env && env->is_dynarec_dirty_overridden && env->dynarec_dirty)
@@ -1072,12 +1081,12 @@ int IsAddrNeedReloc(uintptr_t addr)
     if((!env || !env->is_dynarec_dirty_overridden) && box64env.dynarec_dirty)
         return 0;
    #ifdef HAVE_TRACE
-    end = env->dynarec_test_end?env->dynarec_test_end:box64env.dynarec_test_end;
-    start = env->dynarec_test_start?env->dynarec_test_start:box64env.dynarec_test_start;
+    uintptr_t end = env->dynarec_test_end?env->dynarec_test_end:box64env.dynarec_test_end;
+    uintptr_t start = env->dynarec_test_start?env->dynarec_test_start:box64env.dynarec_test_start;
     if(end && addr>=start && addr<end)
         return 0;
     test = env->is_dynarec_trace_overridden?env->dynarec_trace:box64env.dynarec_trace;
-    if(test && trace_end && addr>=trace_start && addr<trace_end)
+    if(test && !trace_all && trace_tree && rb_get(trace_tree, addr))
         return 0;
     #endif
     return 1;

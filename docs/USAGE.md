@@ -680,9 +680,10 @@ Disable the Box64 banner. Available in WowBox64 and Box64EC.
 
 ### BOX64_NODYNAREC
 
-Forbid DynaBlock creation in the address range specified, helpful for debugging behaviour difference between DynaRec and Interpreter. Available in WowBox64 and Box64EC.
+Forbid DynaBlock creation in the address ranges specified, helpful for debugging behaviour difference between DynaRec and Interpreter. Available in WowBox64 and Box64EC.
 
  * 0xXXXXXXXX-0xYYYYYYYY: Define the range where DynaBlock creation is forbidden (inclusive-exclusive).
+ * 0xXXXXXXXX-0xYYYYYYYY:0xAAAAAAAA-0xBBBBBBBB: Multiple ':'-separated ranges where DynaBlock creation is forbidden (inclusive-exclusive).
 
 ### BOX64_NODYNAREC_DELAY
 
@@ -783,7 +784,7 @@ Only available on box64 build with trace. Adds trace of all instructions execute
  * 1: Enable trace output.
  * symbolname: Enable trace output for `symbolname` only.
  * 0xXXXXXXX-0xYYYYYYY: Enable trace output for the range of address (inclusive-exclusive).
- * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: Enable trace output only for the specified address list.
+ * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: Enable trace output only for the specified list, with ':'-separated entries that are either an address or a start-end range.
 
 ## Environment
 

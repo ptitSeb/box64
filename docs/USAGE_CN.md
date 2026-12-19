@@ -798,6 +798,7 @@ GDBJIT 调试支持，仅在使用 `-DGDBJIT=ON` 构建时可用，通过 gdb �
 在指定的地址范围内禁止创建代码块，有助于调试 DynaRec 和解释器之间的行为差异。 在 WowBox64 中可用。
 
  * 0xXXXXXXXX-0xYYYYYYYY: 定义禁止创建代码块 的范围（左闭右开）。
+ * 0xXXXXXXXX-0xYYYYYYYY:0xAAAAAAAA-0xBBBBBBBB: 定义多个以':'分隔的禁止创建代码块的范围（左闭右开）。
 
 ### BOX64_NODYNAREC_DELAY
 
@@ -898,5 +899,5 @@ GDBJIT 调试支持，仅在使用 `-DGDBJIT=ON` 构建时可用，通过 gdb �
  * 1: 启用追踪输出。
  * symbolname: 仅对 `symbolname` 启用追踪输出。
  * 0xXXXXXXX-0xYYYYYYY: 对指定地址范围（左闭右开）启用追踪输出。
- * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: 对指定地址列表启用追踪输出。
+ * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: 对指定列表启用追踪输出，各项以':'分隔，可为单个地址或 start-end 范围。
 

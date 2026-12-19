@@ -425,7 +425,7 @@ static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int c
     if(Box64EC_IsEcCode(addr))
         return NULL;
     #endif
-    if(BOX64ENV(nodynarec_delay) && (addr>=BOX64ENV(nodynarec_start)) && (addr<BOX64ENV(nodynarec_end)))
+    if(BOX64ENV(nodynarec_delay) && nodynarec_tree && rb_get(nodynarec_tree, addr))
         return NULL;
     if(!block)
         block = getDB(addr);

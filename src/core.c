@@ -98,9 +98,8 @@ const char* box64_guest_name = NULL;
 const char* box64_wine_guest_name = NULL;
 
 #ifdef HAVE_TRACE
-uintptr_t trace_start = 0, trace_end = 0;
-uintptr_t* trace_addrs = NULL;
-int trace_addrs_count = 0;
+rbtree_t* trace_tree = NULL;
+int trace_all = 1;  // trace everything until a range or address list is set
 char* trace_func = NULL;
 #endif
 
@@ -572,33 +571,17 @@ void LoadLDPath(box64context_t *context)
 #ifdef HAVE_TRACE
 static void setupTraceAddrList(char *p)
 {
-    int cap = 16;
-    int count = 0;
-    char *saveptr = NULL;
-
-    uintptr_t* addrs = (uintptr_t*)box_malloc(cap * sizeof(uintptr_t));
-    char* tmp = box_strdup(p);
-    char* tok = strtok_r(tmp, ":", &saveptr);
-
-    while (tok) {
-        if (count >= cap) {
-            cap *= 2;
-            addrs = (uintptr_t*)box_realloc(addrs, cap * sizeof(uintptr_t));
-        }
-
-        char* endptr;
-        uintptr_t addr = (uintptr_t)strtoul(tok, &endptr, 0);
-        if (endptr != tok)
-            addrs[count++] = addr;
-
-        tok = strtok_r(NULL, ":", &saveptr);
+    rbtree_t* tree = rbtree_init("trace");
+    int count = ranges_parse(tree, p, ':');
+    if(count == 0) {
+        rbtree_delete(tree);
+        return;
     }
-
-    if (count > 0)
-        SetTraceAddrs(addrs, count);
-
-    box_free(tmp);
-    box_free(addrs);
+    ranges_reset(&trace_tree);
+    trace_tree = tree;
+    trace_all = 0;
+    if(my_context->zydis)
+        printf_log(LOG_INFO, "Setting trace on %d range(s)\n", count);
 }
 #endif
 
@@ -614,16 +597,12 @@ void setupTraceInit()
             SetTraceEmu(0, 0);
         else if (strcmp(p, "0")==0)
             ;
-        else if (strchr(p,'-')) {
-            if(sscanf(p, "%ld-%ld", &s_trace_start, &s_trace_end)!=2) {
-                if(sscanf(p, "0x%lX-0x%lX", &s_trace_start, &s_trace_end)!=2)
-                    sscanf(p, "%lx-%lx", &s_trace_start, &s_trace_end);
-            }
-            if(s_trace_start || s_trace_end)
-                SetTraceEmu(s_trace_start, s_trace_end);
-        } else if (strchr(p,':')) {
-            // Parse BOX64_TRACE=0x1000:0x2000:0x3000 format.
+        else if (strchr(p,':')) {
+            // Parse BOX64_TRACE_INIT=0x1000:0x2000-0x3000 format.
             setupTraceAddrList(p);
+        } else if (strchr(p,'-')) {
+            if (ranges_parse_one(p, &s_trace_start, &s_trace_end) && (s_trace_start || s_trace_end))
+                SetTraceEmu(s_trace_start, s_trace_end);
         } else {
             int veropt = 1;
             int ver = 0;
@@ -688,12 +667,11 @@ void setupTrace()
             SetTraceEmu(0, 0);
         else if (strcmp(p, "0")==0)
             ;
-        else if (strchr(p,'-')) {
-            if(sscanf(p, "%ld-%ld", &s_trace_start, &s_trace_end)!=2) {
-                if(sscanf(p, "0x%lX-0x%lX", &s_trace_start, &s_trace_end)!=2)
-                    sscanf(p, "%lx-%lx", &s_trace_start, &s_trace_end);
-            }
-            if(s_trace_start || s_trace_end) {
+        else if (strchr(p,':')) {
+            // Parse BOX64_TRACE=0x1000:0x2000-0x3000 format.
+            setupTraceAddrList(p);
+        } else if (strchr(p,'-')) {
+            if (ranges_parse_one(p, &s_trace_start, &s_trace_end) && (s_trace_start || s_trace_end)) {
                 SetTraceEmu(s_trace_start, s_trace_end);
                 if(!s_trace_start && s_trace_end==1) {
                     printf_log(LOG_INFO, "TRACE enabled but inactive\n");
@@ -701,9 +679,6 @@ void setupTrace()
                     printf_log(LOG_INFO, "TRACE on %s only (%p-%p)\n", p, (void*)s_trace_start, (void*)s_trace_end);
                 }
             }
-        } else if (strchr(p,':')) {
-            // Parse BOX64_TRACE=0x1000:0x2000:0x3000 format.
-            setupTraceAddrList(p);
         } else {
             int search = 0;
             if (my_context->elfs) {

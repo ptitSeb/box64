@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <unistd.h>
 
+#include "rbtree.h"
+
 #define BOX64ENV(name)   (box64env.name)
 #define BOX64DRENV(name) ((dyn->env && dyn->env->is_##name##_overridden) ? dyn->env->name : box64env.name)
 #define SET_BOX64ENV(name, value)            \
@@ -238,8 +240,6 @@ typedef struct box64env_s {
     int dynarec_gdbjit;
     uintptr_t dynarec_test_start;
     uintptr_t dynarec_test_end;
-    uintptr_t nodynarec_start;
-    uintptr_t nodynarec_end;
     uintptr_t dynarec_gdbjit_start;
     uintptr_t dynarec_gdbjit_end;
     uintptr_t dynarec_dump_range_start;
@@ -248,6 +248,9 @@ typedef struct box64env_s {
     uint64_t is_any_overridden : 1;
     uint64_t is_dynarec_perf_map_fd_overridden : 1;
 } box64env_t;
+
+// Address ranges where DynaBlock creation is forbidden (BOX64_NODYNAREC).
+extern rbtree_t* nodynarec_tree;
 
 typedef struct mmaplist_s mmaplist_t;
 

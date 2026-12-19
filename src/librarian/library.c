@@ -616,14 +616,15 @@ int FinalizeLibrary(library_t* lib, lib_t* local_maplib, int bindnow, int deepbi
             int weak;
             int ver = -1, veropt = 0;
             const char* vername = NULL;
-            if (GetGlobalSymbolStartEnd(local_maplib, trace_func, &trace_start, &trace_end, elf_header, ver, vername, veropt, NULL)) {
-                SetTraceEmu(trace_start, trace_end);
-                printf_dump(LOG_INFO, "TRACE on %s only (%p-%p)\n", trace_func, (void*)trace_start, (void*)trace_end);
+            uintptr_t s_trace_start=0, s_trace_end=0;
+            if (GetGlobalSymbolStartEnd(local_maplib, trace_func, &s_trace_start, &s_trace_end, elf_header, ver, vername, veropt, NULL)) {
+                SetTraceEmu(s_trace_start, s_trace_end);
+                printf_dump(LOG_INFO, "TRACE on %s only (%p-%p)\n", trace_func, (void*)s_trace_start, (void*)s_trace_end);
                 box_free(trace_func);
                 trace_func = NULL;
-            } else if(GetLibLocalSymbolStartEnd(lib, trace_func, &trace_start, &trace_end, 0, &weak, &ver, &vername, 0, &veropt, NULL)) {
-                SetTraceEmu(trace_start, trace_end);
-                printf_dump(LOG_INFO, "TRACE on %s only (%p-%p)\n", trace_func, (void*)trace_start, (void*)trace_end);
+            } else if(GetLibLocalSymbolStartEnd(lib, trace_func, &s_trace_start, &s_trace_end, 0, &weak, &ver, &vername, 0, &veropt, NULL)) {
+                SetTraceEmu(s_trace_start, s_trace_end);
+                printf_dump(LOG_INFO, "TRACE on %s only (%p-%p)\n", trace_func, (void*)s_trace_start, (void*)s_trace_end);
                 box_free(trace_func);
                 trace_func = NULL;
             }

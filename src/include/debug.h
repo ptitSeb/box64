@@ -7,6 +7,7 @@
 #include "os.h"
 #include "hostext.h"
 #include "sysinfo.h"
+#include "ranges.h"
 
 typedef struct box64context_s box64context_t;
 extern box64env_t box64env;
@@ -31,21 +32,15 @@ extern int box64_hasinterp;
 extern cpu_ext_t cpuext;
 #endif
 #ifdef HAVE_TRACE
-extern uintptr_t trace_start, trace_end;
-extern uintptr_t* trace_addrs;
-extern int trace_addrs_count;
+#include "rbtree.h"
+extern rbtree_t* trace_tree;
+extern int trace_all;
 extern char* trace_func;
 
 static inline int IsTraceAddr(uintptr_t addr) {
-    if (trace_end == 0)
+    if (trace_all)
         return 1;
-    if (trace_addrs_count > 0) {
-        for (int i = 0; i < trace_addrs_count; i++)
-            if (addr == trace_addrs[i])
-                return 1;
-        return 0;
-    }
-    return (addr >= trace_start) && (addr < trace_end);
+    return (trace_tree && rb_get(trace_tree, addr))?1:0;
 }
 #endif
 extern int box64_mapclean;

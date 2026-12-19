@@ -351,12 +351,6 @@ uint32_t RunFunctionHandler32(int* exit, int dynarec, i386_ucontext_t* sigcontex
         }
         return 0;
     }
-#ifdef HAVE_TRACE
-    uintptr_t old_start = trace_start, old_end = trace_end;
-#if 0
-    trace_start = 0; trace_end = 1; // disabling trace, globably for now...
-#endif
-#endif
     x64emu_t *emu = thread_get_emu();
     #ifdef DYNAREC
     if (BOX64ENV(dynarec_test))
@@ -435,10 +429,6 @@ uint32_t RunFunctionHandler32(int* exit, int dynarec, i386_ucontext_t* sigcontex
         *exit = emu->exit;
 
     uint32_t ret = R_EAX;
-
-#ifdef HAVE_TRACE
-    trace_start = old_start; trace_end = old_end;
-#endif
 
     return ret;
 }

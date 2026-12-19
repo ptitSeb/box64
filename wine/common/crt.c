@@ -219,6 +219,76 @@ long long strtoll(const char* restrict str, char** restrict str_end, int base)
     return neg ? (long long)(0ULL - acc) : (long long)acc;
 }
 
+unsigned long long strtoull(const char* restrict str, char** restrict str_end, int base)
+{
+    if (!str) {
+        if (str_end) *str_end = NULL;
+        return 0;
+    }
+    const char* p = str;
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '\f' || *p == '\v')
+        p++;
+
+    int neg = 0;
+    if (*p == '-') {
+        neg = 1;
+        p++;
+    } else if (*p == '+') {
+        p++;
+    }
+
+    if ((base == 0 || base == 16) && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        const char* h = p + 2;
+        int c = (unsigned char)*h;
+        int d = (c >= '0' && c <= '9') ? (c - '0')
+              : (c >= 'a' && c <= 'f') ? (c - 'a' + 10)
+              : (c >= 'A' && c <= 'F') ? (c - 'A' + 10) : -1;
+        if (d >= 0) {
+            base = 16;
+            p = h;
+        } else if (base == 0) {
+            base = 10;
+        }
+    } else if (base == 0) {
+        base = (*p == '0') ? 8 : 10;
+    }
+
+    if (base < 2 || base > 36) {
+        if (str_end) *str_end = (char*)str;
+        return 0;
+    }
+
+    uint64_t cutoff = ULLONG_MAX;
+    uint64_t cutlim = cutoff % (uint64_t)base;
+    cutoff /= (uint64_t)base;
+
+    uint64_t acc = 0;
+    int any = 0;
+    int ovf = 0;
+    for (; *p; ++p) {
+        int c = (unsigned char)*p;
+        int d = (c >= '0' && c <= '9') ? (c - '0')
+              : (c >= 'a' && c <= 'z') ? (c - 'a' + 10)
+              : (c >= 'A' && c <= 'Z') ? (c - 'A' + 10) : -1;
+        if (d < 0 || d >= base)
+            break;
+        any = 1;
+        if (ovf || acc > cutoff || (acc == cutoff && (uint64_t)d > cutlim)) {
+            ovf = 1;
+        } else {
+            acc = acc * (uint64_t)base + (uint64_t)d;
+        }
+    }
+
+    if (str_end)
+        *str_end = (char*)(any ? p : str);
+    if (!any)
+        return 0;
+    if (ovf)
+        return ULLONG_MAX;
+    return neg ? (0ULL - acc) : acc;
+}
+
 long long atoll(const char* str)
 {
     return strtoll(str, NULL, 10);
