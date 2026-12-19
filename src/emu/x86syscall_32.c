@@ -402,8 +402,8 @@ void EXPORT x86Syscall(x64emu_t *emu)
         case 120: // sys_clone
             // x86 raw syscall is long clone(unsigned long flags, void *stack, int *parent_tid, unsigned long tls, int *child_tid);
             // so flags=R_EBX, stack=R_ECX, parent_tid=R_EDX, child_tid=R_ESI, tls=R_EDI
-            if((R_EBX&~0xff)==0x4100) {
-                // this is a case of vfork...
+            if((R_EBX&~0xff)==0x4100 && !R_ECX) {
+                // this is a case of vfork... with a stack, it is posix_spawn's, which runs a function there
                 S_RAX = my_vfork(emu);
                 if(S_RAX==-1)
                     S_RAX = -errno;
