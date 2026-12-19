@@ -4,13 +4,21 @@
 
 Box64 有许多环境变量可用于控制其行为，下面将按类别列出。
 
-Box64 有两种构建类型：Wine WOW64 构建（WowBox64）和常规 Linux 构建。请注意，只有部分环境变量在 WowBox64 中可用。
+Box64 有三种构建类型：常规 Linux 构建，以及两种 Wine 构建——用于运行 32 位 x86 程序的 WowBox64（WOW64）和用于运行 x86_64 程序的 Box64EC（ARM64EC）。请注意，Wine 构建仅支持部分环境变量。
 
 ### 配置文件
 
-除了环境变量之外，如果你使用的是常规 Linux 构建，Box64 默认还会在两个位置查找 rcfile：系统范围的 `/etc/box64.box64rc` 和用户目录下的 `~/.box64rc`。
-而在 WowBox64 中，配置文件仅在 `%USERPROFILE%/.box64rc` 处检查。
-设置的优先级如下（从高到低）：`~/.box64rc` > `/etc/box64.box64rc` > 环境变量。
+除环境变量外，常规 Linux 构建默认还会查找两个配置文件：系统配置 `/etc/box64.box64rc` 和用户配置 `~/.box64rc`。
+在 Linux 上，设置的优先级从高到低为：`~/.box64rc` > `/etc/box64.box64rc` > 环境变量。
+
+WowBox64 和 Box64EC（包括原生 Windows on Arm 构建）启动时只读取 `%USERPROFILE%\.box64rc`。配置段以可执行文件名命名，包含 `.exe` 扩展名（例如 `[myapp.exe]`）。匹配的配置段中的设置优先于环境变量。这些构建不支持通过 `BOX64_RCFILE` 更改配置文件路径。
+
+在 Windows 上，可在启动程序前通过 PowerShell 设置相应的环境变量：
+
+```powershell
+$env:BOX64_DYNAREC_SAFEFLAGS = '0'
+Start-Process '.\myapp.exe'
+```
 
 配置示例：
 

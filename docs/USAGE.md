@@ -9,8 +9,16 @@ There are 3 types of Box64 builds: the regular Linux build and two Wine builds, 
 ### Configuration files
 
 In addition to environment variables, if you're using the regular Linux build, Box64 also looks for 2 places for rcfile by default: the system-wide `/etc/box64.box64rc` and user-specific `~/.box64rc`.
-While in WowBox64 or Box64EC, the configuration file is checked at `%USERPROFILE%/.box64rc` only.
-Settings priority follows this order (from highest to lowest): `~/.box64rc` > `/etc/box64.box64rc` > environment variables.
+On Linux, settings priority follows this order (from highest to lowest): `~/.box64rc` > `/etc/box64.box64rc` > environment variables.
+
+WowBox64 and Box64EC, including the native Windows on Arm builds, read only `%USERPROFILE%\.box64rc` at startup. Name a section after the executable, including `.exe` (for example, `[myapp.exe]`). Settings in a matching section override environment variables. `BOX64_RCFILE` does not change the path for these builds.
+
+To pass a Box64 option to a program on Windows, set the environment variable in PowerShell before launching it:
+
+```powershell
+$env:BOX64_DYNAREC_SAFEFLAGS = '0'
+Start-Process '.\myapp.exe'
+```
 
 Example configuration:
 
