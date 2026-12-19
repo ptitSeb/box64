@@ -29,6 +29,12 @@ typedef struct _CHPE_V2_CPU_AREA_INFO {
 extern unsigned int va_bits;
 #define BOX64EC_VA_BITS va_bits
 extern uint64_t Box64EC_EcCodeBitmapLimit;
+extern LONG Box64EC_DynamicCodeBlocked;
+
+static inline int Box64EC_IsDynamicCodeBlocked(void)
+{
+    return __atomic_load_n(&Box64EC_DynamicCodeBlocked, __ATOMIC_RELAXED) != 0;
+}
 
 typedef struct {
     uint64_t sp;
