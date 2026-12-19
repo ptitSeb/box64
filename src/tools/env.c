@@ -565,6 +565,33 @@ static void initializeEnvFile(const char* filename, int priority)
 }
 
 
+#ifdef _WIN32
+// Chromium filters USERPROFILE out of renderer environments but keeps LOCALAPPDATA.
+static const char* profileFromLocalAppData(void)
+{
+    const char* local = GetEnv("LOCALAPPDATA");
+    if (!local || !local[0] || local[1] != ':' || (local[2] != '\\' && local[2] != '/'))
+        return NULL;
+
+    static char path[4096];
+    size_t len = strlen(local);
+    if (len >= sizeof(path))
+        return NULL;
+    for (size_t i = 0; i < len; ++i)
+        path[i] = local[i] == '/' ? '\\' : local[i];
+    while (len && path[len - 1] == '\\')
+        --len;
+    path[len] = '\0';
+
+    static const char suffix[] = "\\AppData\\Local";
+    const size_t suffix_len = sizeof(suffix) - 1;
+    if (len <= 3 + suffix_len || strcasecmp(path + len - suffix_len, suffix))
+        return NULL;
+    path[len - suffix_len] = '\0';
+    return path;
+}
+#endif
+
 void InitializeEnvFiles()
 {
     int priority = 0;
@@ -584,7 +611,11 @@ void InitializeEnvFiles()
         initializeEnvFile(NULL, priority++); // load default rcfile
 #endif
 
-    char* p = GetEnv(HOME);
+    const char* p = GetEnv(HOME);
+#ifdef _WIN32
+    if (!p)
+        p = profileFromLocalAppData();
+#endif
     if (p) {
         static char tmp[4096];
         int len = snprintf(tmp, sizeof(tmp), "%s" PATHSEP ".box64rc", p);
