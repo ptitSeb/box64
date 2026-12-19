@@ -57,7 +57,11 @@ NTSTATUS WINAPI ProcessInit(void)
     DWORD length = GetModuleFileNameA(NULL, filename, sizeof(filename));
     if (length && length < sizeof(filename)) {
         const char* profile = strrchr(filename, '\\');
-        ApplyEnvFileEntry(profile ? profile + 1 : filename);
+        profile = profile ? profile + 1 : filename;
+        ApplyEnvFileEntry(profile);
+#ifdef WOA
+        Box64EC_ApplyServiceProfile(profile);
+#endif
     }
 
 #ifdef DYNAREC

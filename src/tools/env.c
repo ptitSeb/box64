@@ -324,14 +324,14 @@ static void trimStringInplace(char* s)
     if (!s) return;
     // trim right space/tab
     size_t len = strlen(s);
-    while (len && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n'))
+    while (len && (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\r' || s[len - 1] == '\n'))
         s[--len] = '\0';
     // trim left space/tab
     while (s[0] == ' ' || s[0] == '\t')
         memmove(s, s + 1, strlen(s));
 }
 
-static void freeEnv(box64env_t* env)
+void FreeEnvSection(box64env_t* env)
 {
 #define INTEGER(NAME, name, default, min, max, wine, dynacache)
 #define INTEGER64(NAME, name, default, wine, dynacache)
@@ -367,7 +367,7 @@ static void pushNewEntry(const char* name, box64env_t* env, int wildcard)
 
     // Arch specific but not match, ignore
     if (env->is_arch_overridden && strcasecmp(env->arch, ENV_ARCH)) {
-        freeEnv(env);
+        FreeEnvSection(env);
         return;
     }
     khint_t k;
@@ -384,7 +384,7 @@ static void pushNewEntry(const char* name, box64env_t* env, int wildcard)
 
     // Entry exists, replace it if the new one is arch specific or has higher priority
     if (env->is_arch_overridden && !strcasecmp(env->arch, ENV_ARCH) || env->priority > kh_value(khp, k).priority) {
-        freeEnv(&kh_value(khp, k));
+        FreeEnvSection(&kh_value(khp, k));
         box64env_t* p = &kh_value(khp, k);
         memcpy(p, env, sizeof(box64env_t));
         return;
@@ -393,11 +393,11 @@ static void pushNewEntry(const char* name, box64env_t* env, int wildcard)
     // Entry exists, the new one is generic, replace it only if existing one is also generic
     box64env_t* p = &kh_value(khp, k);
     if (!p->is_arch_overridden) {
-        freeEnv(p);
+        FreeEnvSection(p);
         box64env_t* p = &kh_value(khp, k);
         memcpy(p, env, sizeof(box64env_t));
     } else {
-        freeEnv(env);
+        FreeEnvSection(env);
     }
 }
 
@@ -411,6 +411,16 @@ static int shm_unlink(const char *name) {
     return -1;
 }
 #endif
+
+static void registerEnvSection(const char* name, env_section_kind_t kind, box64env_t* env, void* data)
+{
+    (void)data;
+    if (kind == ENV_SECTION_SHARED) {
+        internalApplyEnvFileEntry("*", env);
+    } else {
+        pushNewEntry(name, env, kind == ENV_SECTION_WILDCARD);
+    }
+}
 
 static void initializeEnvFile(const char* filename, int priority)
 {
@@ -439,36 +449,44 @@ static void initializeEnvFile(const char* filename, int priority)
     if (!box64env_entries_wildcard)
         box64env_entries_wildcard = kh_init(box64env_entry);
 
+    ReadEnvSections(f, filename, priority, registerEnvSection, NULL);
+    box_fclose(f);
+}
+
+void ReadEnvSections(BOXFILE* f, const char* filename, int priority, env_section_callback_t section, void* data)
+{
     box64env_t current_env = { 0 };
     current_env.priority = priority;
-    size_t linesize = 0, len = 0;
     char* current_name = NULL;
-    int current_is_wildcard = 0;
-    int current_is_shared = 0;
-    char line[1024];
-    while ((box_fgets(line, 1024, f)) != NULL) {
+    env_section_kind_t kind = ENV_SECTION_EXACT;
+    char buffer[1024];
+    bool first_line = true;
+    while (box_fgets(buffer, sizeof(buffer), f)) {
+        char* line = buffer;
+        // Skip a UTF-8 BOM before the first section header.
+        if (first_line && !strncmp(line, "\xef\xbb\xbf", 3))
+            line += 3;
+        first_line = false;
         // remove comments
         char* p = strchr(line, '#');
         if (p) *p = '\0';
         trimStringInplace(line);
-        len = strlen(line);
-        if (line[0] == '[' && strchr(line, ']')) {
-            // new entry, push the previous one
-            if (current_name) {
-                if (current_is_shared) {
-                    internalApplyEnvFileEntry("*", &current_env);
-                } else {
-                    pushNewEntry(current_name, &current_env, current_is_wildcard);
-                }
-            }
-            char* end = strchr(line, ']');
+        char* end = line[0] == '[' ? strchr(line, ']') : NULL;
+        if (end) {
+            if (current_name)
+                section(current_name, kind, &current_env, data);
+            else
+                FreeEnvSection(&current_env);
             memset(&current_env, 0, sizeof(current_env));
             current_env.priority = priority;
             box_free(current_name);
-            current_is_shared = (line[1] == '*' && end == line + 2);
-            current_is_wildcard = (!current_is_shared && line[1] == '*' && end > line + 2 && end[-1] == '*');
-            size_t start = current_is_wildcard ? 2 : 1;
-            size_t skip_end = current_is_wildcard ? 1 : 0;
+            kind = ENV_SECTION_EXACT;
+            if (line[1] == '*' && end == line + 2)
+                kind = ENV_SECTION_SHARED;
+            else if (line[1] == '*' && end > line + 2 && end[-1] == '*')
+                kind = ENV_SECTION_WILDCARD;
+            size_t start = kind == ENV_SECTION_WILDCARD ? 2 : 1;
+            size_t skip_end = kind == ENV_SECTION_WILDCARD ? 1 : 0;
             size_t name_len = (uintptr_t)end - (uintptr_t)line - start - skip_end;
             current_name = box_calloc(1, name_len + 1);
             memcpy(current_name, line + start, name_len);
@@ -545,7 +563,7 @@ static void initializeEnvFile(const char* filename, int priority)
             if (0)
                 ;
             ENVSUPER()
-            else if (len && current_name)
+            else if (filename && current_name)
             {
                 printf_log(LOG_INFO, "BOX64ENV: Warning, unsupported %s=%s for [%s] in %s\n", key, val, current_name, filename);
             }
@@ -557,16 +575,12 @@ static void initializeEnvFile(const char* filename, int priority)
 #undef VALID
         }
     }
-    // push the last entry
     if (current_name) {
-        if (current_is_shared) {
-            internalApplyEnvFileEntry("*", &current_env);
-        } else {
-            pushNewEntry(current_name, &current_env, current_is_wildcard);
-        }
+        section(current_name, kind, &current_env, data);
         box_free(current_name);
+    } else {
+        FreeEnvSection(&current_env);
     }
-    box_fclose(f);
 }
 
 
@@ -672,6 +686,52 @@ static void internalApplyEnvFileEntry(const char* entryname, const box64env_t* e
 #undef ADDRESS
 #undef STRING
 }
+
+#if defined(BOX64EC) && defined(WOA)
+void MergeEnvSection(box64env_t* dest, box64env_t* source, bool overwrite)
+{
+#define COPY_SETTING(name)            \
+    dest->name = source->name;        \
+    dest->is_##name##_overridden = 1; \
+    dest->is_any_overridden = 1;
+#define COPY_NUMERIC(name)                                                                \
+    if (source->is_##name##_overridden && (overwrite || !dest->is_##name##_overridden)) { \
+        COPY_SETTING(name)                                                                \
+    }
+#define INTEGER(NAME, name, default, min, max, wine, dynacache) COPY_NUMERIC(name)
+#define INTEGER64(NAME, name, default, wine, dynacache)         COPY_NUMERIC(name)
+#define BOOLEAN(NAME, name, default, wine, dynacache)           COPY_NUMERIC(name)
+#define ADDRESS(NAME, name, wine, dynacache)                    COPY_NUMERIC(name)
+#define STRING(NAME, name, wine, dynacache)                                               \
+    if (source->is_##name##_overridden && (overwrite || !dest->is_##name##_overridden)) { \
+        box_free(dest->name);                                                             \
+        COPY_SETTING(name)                                                                \
+        source->name = NULL;                                                              \
+    }
+    ENVSUPER()
+#undef INTEGER
+#undef INTEGER64
+#undef BOOLEAN
+#undef ADDRESS
+#undef STRING
+#undef COPY_NUMERIC
+#undef COPY_SETTING
+}
+
+void ApplyEnvDefaults(box64env_t* defaults, int count)
+{
+    bool applied = false;
+    for (int index = count - 1; index >= 0; --index) {
+        if (defaults[index].is_any_overridden) {
+            MergeEnvSection(&box64env, &defaults[index], false);
+            applied = true;
+        }
+        FreeEnvSection(&defaults[index]);
+    }
+    if (applied)
+        applyCustomRules();
+}
+#endif
 
 static char old_entryname[256] = "";
 int ApplyEnvFileEntry(const char* entryname)

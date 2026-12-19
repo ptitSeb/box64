@@ -146,7 +146,9 @@ set_target_properties(box64ec PROPERTIES
     OUTPUT_NAME "box64ec"
 )
 
-if(NOT WOA)
+if(WOA)
+    target_sources(box64ec PRIVATE box64ec_profile.c)
+else()
     add_custom_command(TARGET box64ec POST_BUILD
         COMMAND "${Python3_EXECUTABLE}" "${BOX64_ROOT}/wine/override_wine_builtin.py"
             $<TARGET_FILE:box64ec>
