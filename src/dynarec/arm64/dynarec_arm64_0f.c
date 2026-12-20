@@ -2028,7 +2028,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     case 7:
                         INST_NAME("CLFLUSH Ed");
                         addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        DC_CIVAC(ed);
+                        CLFLUSH(ed);
                         SMDMB();
                         break;
                     default:

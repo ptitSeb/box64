@@ -2035,11 +2035,9 @@ uintptr_t Run660F(x64emu_t *emu, rex_t rex, uintptr_t addr)
         else
         switch((nextop>>3)&7) {
             case 6:                 /* CLWB Ed */
-                _GETED(0);
-                __sync_synchronize();
-                break;
             case 7:                 /* CLFLUSHOPT Ed */
                 _GETED(0);
+                (void)*(volatile uint8_t*)ED;
                 __sync_synchronize();
                 break;
             default:

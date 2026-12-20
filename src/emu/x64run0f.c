@@ -1481,6 +1481,7 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
                     break;
                 case 7:                 /* CLFLUSH Ed */
                     _GETED(0);
+                    (void)*(volatile uint8_t*)ED;
                     __sync_synchronize();
                     break;
                 default:
