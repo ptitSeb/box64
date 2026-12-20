@@ -113,6 +113,7 @@ static void readCpuinfo(sysinfo_t* info)
 
 lscpu:
     if (!info->read_cpuname || !info->read_ncpu || !info->read_frequency) {
+        setenv("BOX64_SYSINFO_CACHED", "1", 1);
         FILE* f = popen("lscpu", "r");
         if (!f) goto fallback;
         while (fgets(line, sizeof(line), f)) {
