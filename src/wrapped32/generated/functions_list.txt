@@ -418,6 +418,7 @@
 #() pFpbp_ -> pFpB
 #() pErl_p -> pEBp
 #() vFibpp_ -> vFiB
+#() vFpBll_ -> vFpB
 #() vFpbpu_ -> vFpB
 #() vFBll_l -> vFBl
 #() vFnbpi_ -> vFnB
@@ -1643,6 +1644,7 @@
 #() pFpipibp_ -> pFpipiB
 #() pFppupbl_ -> pFppupB
 #() pFppLbp_p -> pFppLBp
+#() iFEpurll_C -> iFEpuBC
 #() iEEppirLL_ -> iEEppiB
 #() iEippprLL_ -> iEipppB
 #() iFpuibpu_p -> iFpuiBp
@@ -2425,6 +2427,8 @@ wrappedfreetype:
 - iFpplp:
   - FT_New_Face
   - FT_Open_Face
+- iFpurll_C:
+  - FT_Glyph_To_Bitmap
 - iFpuuip:
   - FT_Get_Advances
 - iFpuuup:
@@ -2460,6 +2464,9 @@ wrappedldlinux:
 wrappedlibasound:
 - vFp:
   - snd_pcm_free_chmaps
+- iFv:
+  - snd_config_update
+  - snd_config_update_free_global
 - iFp:
   - snd_device_name_free_hint
 - pFp:

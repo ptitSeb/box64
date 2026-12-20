@@ -1649,18 +1649,13 @@ void inplace_FT_Glyph_enlarge(void* a)
     FT_GlyphRec_32_t* src = a;
     FT_GlyphRec_t* dst = a;
 
-    dst->advance.y = from_long(src->advance.y);
-    dst->advance.x = from_long(src->advance.x);
-    dst->format = src->format;
-    dst->clazz = from_ptrv(src->clazz);
-    dst->library = from_ptrv(src->library);
-
-    if(dst->format == FT_GLYPH_FORMAT_OUTLINE) {
+    // convert the data that follows the header first, as the 64bits header overlaps it
+    if(src->format == FT_GLYPH_FORMAT_OUTLINE) {
         FT_Outline_t* dst_o = (FT_Outline_t*)(dst+1);
         FT_Outline_32_t* src_o = (FT_Outline_32_t*)(src+1);
 
         convert_FT_Outline_to_64(dst_o, src_o);
-    } else if(dst->format == FT_GLYPH_FORMAT_BITMAP) {
+    } else if(src->format == FT_GLYPH_FORMAT_BITMAP) {
         FT_BitmapGlyphRec_32_t* src_b = a;
         FT_BitmapGlyphRec_t* dst_b = a;
 
@@ -1668,6 +1663,12 @@ void inplace_FT_Glyph_enlarge(void* a)
         dst_b->top = src_b->top;
         dst_b->left = src_b->left;
     }
+
+    dst->advance.y = from_long(src->advance.y);
+    dst->advance.x = from_long(src->advance.x);
+    dst->format = src->format;
+    dst->clazz = from_ptrv(src->clazz);
+    dst->library = from_ptrv(src->library);
 }
 
 void convert_TT_Header_to_32(void* d, void* s)
@@ -2924,6 +2925,23 @@ EXPORT int my32_FT_Glyph_Transform(x64emu_t* emu, void* glyph, void* mat, void* 
     inplace_FT_Glyph_enlarge(glyph);
     int ret = my->FT_Glyph_Transform(glyph, mat, vec);
     inplace_FT_Glyph_shrink(glyph);
+    return ret;
+}
+
+EXPORT int my32_FT_Glyph_To_Bitmap(x64emu_t* emu, ptr_t* the_glyph, uint32_t render_mode, void* origin, uint8_t destroy)
+{
+    void* glyph = from_ptrv(*the_glyph);
+    void* glyph_l = glyph;
+    inplace_FT_Glyph_enlarge(glyph);
+    int ret = my->FT_Glyph_To_Bitmap(&glyph_l, render_mode, origin, destroy);
+    if(glyph_l != glyph) {
+        // a new bitmap glyph was created, the old one has been freed if destroy was set
+        if(!destroy)
+            inplace_FT_Glyph_shrink(glyph);
+        inplace_FT_Glyph_shrink(glyph_l);
+        *the_glyph = to_ptrv(glyph_l);
+    } else
+        inplace_FT_Glyph_shrink(glyph);
     return ret;
 }
 
