@@ -121,7 +121,10 @@ uintptr_t dynarec64_66(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 addr = dynarec64_66F30F(dyn, addr, ip, ninst, rex, ok, need_epilog);
                 break;
             default:
-                addr = dynarec64_660F(dyn, addr, ip, ninst, rex, ok, need_epilog);
+                if (PK(0) == 0x01 && (PK(1) & 0x38) == 0x20) // SMSW
+                    addr = dynarec64_0F(dyn, addr, ip, ninst, rex, ok, need_epilog);
+                else
+                    addr = dynarec64_660F(dyn, addr, ip, ninst, rex, ok, need_epilog);
             }
             break;
 

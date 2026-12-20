@@ -85,7 +85,12 @@ uintptr_t dynarec64_0F_0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     case 0xE7:
                         INST_NAME("SMSW Ed");
                         ed = TO_NAT((nextop & 7) + (rex.b << 3));
-                        MOV32w(ed, (1 << 0) | (1 << 4)); // only PE and ET set...
+                        if (rex.is66 && !rex.w) {
+                            MOV32w(x1, (uint16_t)X86_SMSW_CR0);
+                            INSHz(ed, x1, x2, x3, 1, 0);
+                        } else {
+                            MOV32w(ed, X86_SMSW_CR0);
+                        }
                         break;
                     case 0xF9:
                         INST_NAME("RDTSCP");
@@ -104,6 +109,13 @@ uintptr_t dynarec64_0F_0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 }
             } else {
                 switch ((nextop >> 3) & 7) {
+                    case 4:
+                        INST_NAME("SMSW Ew");
+                        addr = geted(dyn, addr, ninst, nextop, &wback, x3, x2, &fixedaddress, rex, NULL, 1, 0);
+                        MOV32w(x1, (uint16_t)X86_SMSW_CR0);
+                        SH(x1, wback, fixedaddress);
+                        SMWRITE();
+                        break;
                     default: DEFAULT;
                 }
             }
