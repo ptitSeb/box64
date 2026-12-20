@@ -121,3 +121,12 @@ if(BOX32)
     box64_add_test(arpl_32bits 27 32BIT)
     box64_add_test(mmx_32bits 28 32BIT)
 endif()
+
+# Optional guest binary built by the x87 regression CI job.
+set(BOX64_FISTTP_TEST_BINARY "" CACHE FILEPATH "Path to x86-64 FISTTP regression executable")
+if(BOX64_FISTTP_TEST_BINARY AND NOT ANDROID)
+    add_test(NAME fisttp_m64_boundary_interpreter
+        COMMAND ${CMAKE_BINARY_DIR}/${BOX64} "${BOX64_FISTTP_TEST_BINARY}")
+    set_tests_properties(fisttp_m64_boundary_interpreter PROPERTIES
+        ENVIRONMENT "BOX64_DYNAREC=0" TIMEOUT 30)
+endif()
