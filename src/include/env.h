@@ -157,6 +157,7 @@ extern char* ftrace_name;
     BOOLEAN(BOX64_X11GLX, x11glx, 1, 0, 0)                                   \
     BOOLEAN(BOX64_X11SYNC, x11sync, 0, 0, 0)                                 \
     BOOLEAN(BOX64_X11THREADS, x11threads, 0, 0, 0)                           \
+    BOOLEAN(BOX64_X87FIP, x87fip, 0, 1, 1)                                   \
     BOOLEAN(BOX64_X87_NO80BITS, x87_no80bits, 0, 1, 1)                       \
     BOOLEAN(BOX64_NOPERSONA32BITS, nopersona32bits, 0, 0, 0)                 \
     BOOLEAN(BOX64_NOVULKANOVERLAY, novulkanoverlay, 0, 0, 0)                 \

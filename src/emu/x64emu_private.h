@@ -93,8 +93,8 @@ typedef struct x64emu_s {
     uint64_t    fpu_tags;   // tags for the x87 regs, stacked, only on a 16bits anyway
     // old ip
     uintptr_t   old_ip;
+    uint32_t    fpu_ip;     // last non-control x87 instruction in a 32-bit guest
     // deferred flags
-    int         dummy1;     // to align on 64bits with df
     deferred_flags_t df;
     multiuint_t op1;
     multiuint_t op2;

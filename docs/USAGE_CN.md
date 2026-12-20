@@ -503,6 +503,13 @@ SSE Flush to 0 FLAGS的行为，同时追踪 SSE 异常 FLAGS。 在 WowBox64 �
  * 0: 不调用 XInitThreads。 [默认值]
  * 1: 一旦加载 libX11 就调用 XInitThreads。
 
+### BOX64_X87FIP
+
+模拟 x87 指令指针（FIP），供 32 位程序从保存的 FPU 状态中读取。 在 WowBox64 中可用。
+
+ * 0: 禁用 FIP 模拟。 [默认值]
+ * 1: 记录上一条非控制类 x87 指令的地址。
+
 ### BOX64_X87_NO80BITS
 
 x87 80 位 long double 的行为。 在 WowBox64 中可用。
