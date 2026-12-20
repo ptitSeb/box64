@@ -13,6 +13,7 @@
 #include "os.h"
 #include "custommem.h"
 #include "dynablock.h"
+#include "dynarec/arm64/dynarec_arm64_arch.h"
 #include "env.h"
 #include "emu/x64emu_private.h"
 #include "emu/x87emu_private.h"
@@ -29,6 +30,8 @@
 #include "wine/debug.h"
 #include "hostext.h"
 #include "sysinfo.h"
+
+void adjustregs(x64emu_t* emu, void* pc);
 
 uintptr_t box64_pagesize = 4096;
 
@@ -450,15 +453,21 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
     EXCEPTION_RECORD* rec = ptrs->ExceptionRecord;
     CONTEXT* ctx = ptrs->ContextRecord;
 
-    if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
-        void* addr = NULL;
-
-        if (rec->NumberParameters == 2 && rec->ExceptionInformation[0] == 1)
-            addr = ULongToPtr(rec->ExceptionInformation[1]);
-
-        if (addr && (getProtection((uintptr_t)addr) & PROT_DYNAREC)) {
-            unprotectDB((uintptr_t)addr, 1, 1); // unprotect 1 byte... But then, the whole page will be unprotected
+    int write_fault = rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && rec->NumberParameters == 2 && rec->ExceptionInformation[0] == 1;
+    if (write_fault) {
+        uintptr_t addr = rec->ExceptionInformation[1];
+        uint32_t prot = getProtection(addr);
+        if (prot & PROT_DYNAREC) {
+            unprotectDB(addr, 1, 1);
             NtContinue(ctx, FALSE);
+        } else if (prot & PROT_WRITE) {
+            // Another writer may have lifted our protection before we got here.
+            // The guest can also have made the page read-only since then.
+            MEMORY_BASIC_INFORMATION info;
+            if (NT_SUCCESS(NtQueryVirtualMemory(NtCurrentProcess(), (void*)addr, MemoryBasicInformation, &info, sizeof(info), NULL)) &&
+                info.State == MEM_COMMIT && !(info.Protect & PAGE_GUARD) &&
+                (info.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
+                NtContinue(ctx, FALSE);
         }
     }
 
@@ -475,6 +484,14 @@ NTSTATUS WINAPI BTCpuResetToConsistentState(EXCEPTION_POINTERS* ptrs)
             emu->regs[i].q[0] = (uint32_t)ctx->X[10 + i];
         emu->eflags.x64 = (uint32_t)ctx->X[26];
         R_RIP = x64pc ? x64pc : (uint32_t)ctx->X[27];
+        if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
+            if (x64pc) {
+                if (write_fault) adjustregs(emu, (void*)ctx->Pc);
+                adjust_arch(db, emu, ctx, x64pc);
+            }
+            rec->ExceptionAddress = ULongToPtr(R_EIP);
+            WowBox64_RaiseGuestException(emu, rec);
+        }
         save_guest_context(wctx, emu);
     }
 
