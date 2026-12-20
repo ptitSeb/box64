@@ -2645,12 +2645,12 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     case 6:
                         INST_NAME("CLWB Ed");
                         addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        DC_CIVAC(ed);
+                        CLFLUSH(ed);
                         break;
                     case 7:
                         INST_NAME("CLFLUSHOPT Ed");
                         addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        DC_CIVAC(ed);
+                        CLFLUSH(ed);
                         break;
                     default:
                         DEFAULT;

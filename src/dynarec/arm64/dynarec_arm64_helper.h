@@ -47,6 +47,17 @@
 #define ENDPREFIX
 #endif
 
+#ifdef WOA
+// Windows on Arm traps DC CIVAC in user mode.
+#define CLFLUSH(addr)           \
+    do {                        \
+        LDRB_U12(xZR, addr, 0); \
+        DMB_ISH();              \
+    } while (0)
+#else
+#define CLFLUSH(addr) DC_CIVAC(addr)
+#endif
+
 //LOCK_* define
 #define LOCK_LOCK   (int*)1
 
