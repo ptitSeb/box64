@@ -85,6 +85,23 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         MOV32w(xRAX, 0b111);
                         MOV32w(xRDX, 0);
                         break;
+                    case 0xE0:
+                    case 0xE1:
+                    case 0xE2:
+                    case 0xE3:
+                    case 0xE4:
+                    case 0xE5:
+                    case 0xE6:
+                    case 0xE7:
+                        INST_NAME("SMSW Ed");
+                        ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                        if (rex.is66 && !rex.w) {
+                            MOV32w(x1, (uint16_t)X86_SMSW_CR0);
+                            BSTRINSz(ed, x1, 15, 0);
+                        } else {
+                            MOV32w(ed, X86_SMSW_CR0);
+                        }
+                        break;
                     default:
                         DEFAULT;
                 }
@@ -114,6 +131,13 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                             MOV64x(x1, 0xfffffe0000000000LL);
                             ST_D(x1, wback, 2);
                         }
+                        break;
+                    case 4:
+                        INST_NAME("SMSW Ew");
+                        addr = geted(dyn, addr, ninst, nextop, &wback, x3, x2, &fixedaddress, rex, NULL, 1, 0);
+                        MOV32w(x1, (uint16_t)X86_SMSW_CR0);
+                        ST_H(x1, wback, fixedaddress);
+                        SMWRITE();
                         break;
                     default:
                         DEFAULT;

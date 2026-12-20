@@ -138,8 +138,11 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
                 case 0xE4:
                 case 0xE5:
                 case 0xE6:
-                case 0xE7:  /* SMSW Ew */
-                    ED->word[0] = (1<<0) | (1<<4); // only PE and ET set...
+                case 0xE7: /* SMSW */
+                    if (rex.is66 && !rex.w)
+                        ED->word[0] = (uint16_t)X86_SMSW_CR0;
+                    else
+                        ED->q[0] = X86_SMSW_CR0;
                     break;
                 case 0xF9:  /* RDTSCP */
                     tmp64u = ReadTSC(emu);
@@ -170,8 +173,7 @@ uintptr_t Run0F(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
                         }
                         break;
                     case 4:                 /* SMSW Ew */
-                        // dummy for now... Do I need to track CR0 state?
-                        ED->word[0] = (1<<0) | (1<<4); // only PE and ET set...
+                        ED->word[0] = (uint16_t)X86_SMSW_CR0;
                         break;
                     default:
                         return 0;

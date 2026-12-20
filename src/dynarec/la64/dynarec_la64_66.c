@@ -109,6 +109,10 @@ uintptr_t dynarec64_66(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
             BSTRINSz(xRAX, x1, 15, 0);
             break;
         case 0x0F:
+            if (!rex.rep && PK(0) == 0x01 && (PK(1) & 0x38) == 0x20) { // SMSW
+                addr = dynarec64_0F(dyn, addr, ip, ninst, rex, ok, need_epilog);
+                break;
+            }
             switch (rex.rep) {
                 case 1: addr = dynarec64_66F20F(dyn, addr, ip, ninst, rex, ok, need_epilog); break;
                 case 2: addr = dynarec64_66F30F(dyn, addr, ip, ninst, rex, ok, need_epilog); break;

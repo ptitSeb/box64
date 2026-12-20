@@ -99,7 +99,12 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 case 0xE7:
                     INST_NAME("SMSW Ed");
                     ed = TO_NAT((nextop & 7) + (rex.b << 3));
-                    MOV32w(ed, (1<<0) | (1<<4)); // only PE and ET set...
+                    if (rex.is66 && !rex.w) {
+                        MOV32w(x1, (uint16_t)X86_SMSW_CR0);
+                        BFIx(ed, x1, 0, 16);
+                    } else {
+                        MOV32w(ed, X86_SMSW_CR0);
+                    }
                     break;
                 case 0xF9:
                     INST_NAME("RDTSCP");
@@ -149,9 +154,9 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     case 4:
                         INST_NAME("SMSW Ew");
                         addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                        // dummy for now... Do I need to track CR0 state?
-                        MOV32w(x1, (1<<0) | (1<<4)); // only PE and ET set...
+                        MOV32w(x1, (uint16_t)X86_SMSW_CR0);
                         STURH_I9(x1, wback, 0);
+                        SMWRITE();
                         break;
                     default:
                         DEFAULT;

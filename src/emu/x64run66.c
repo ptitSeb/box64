@@ -104,12 +104,12 @@ uintptr_t Run66(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
         break;
 
     case 0x0F:                              /* more opcdes */
-        if(!rex.rep && (PK(0) == 0x00 || PK(0) == 0x02 || PK(0) == 0x03)) {
-            #ifdef TEST_INTERPRETER
+        if (!rex.rep && (PK(0) == 0x00 || PK(0) == 0x02 || PK(0) == 0x03 || (PK(0) == 0x01 && (PK(1) & 0x38) == 0x20))) {
+#ifdef TEST_INTERPRETER
             return Test0F(test, rex, addr, step);
-            #else
+#else
             return Run0F(emu, rex, addr, step);
-            #endif
+#endif
         }
         switch(rex.rep) {
             case 0:
@@ -605,11 +605,11 @@ uintptr_t Run66(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
         nextop = F8;
         GETEW(1);
         tmp8u = F8 /*& 0x1f*/;
-        if (!BOX64ENV(cputype) && MODREG && ((nextop>>3)&7) <= 1 && ((tmp8u&0x1f)>1)) {
+        if (!BOX64ENV(cputype) && MODREG && ((nextop >> 3) & 7) <= 1 && ((tmp8u & 0x1f) > 1)) {
             CHECK_FLAGS(emu);
-            tmp8u2=ACCESS_FLAG(F_OF);
+            tmp8u2 = ACCESS_FLAG(F_OF);
         }
-        switch((nextop>>3)&7) {
+        switch ((nextop >> 3) & 7) {
             case 0: EW->word[0] = rol16(emu, EW->word[0], tmp8u); break;
             case 1: EW->word[0] = ror16(emu, EW->word[0], tmp8u); break;
             case 2: EW->word[0] = rcl16(emu, EW->word[0], tmp8u); break;
@@ -619,7 +619,7 @@ uintptr_t Run66(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
             case 5: EW->word[0] = shr16(emu, EW->word[0], tmp8u); break;
             case 7: EW->word[0] = sar16(emu, EW->word[0], tmp8u); break;
         }
-        if (!BOX64ENV(cputype) && MODREG && ((nextop>>3)&7) <= 1 && ((tmp8u&0x1f)>1)) CONDITIONAL_SET_FLAG(tmp8u2, F_OF);
+        if (!BOX64ENV(cputype) && MODREG && ((nextop >> 3) & 7) <= 1 && ((tmp8u & 0x1f) > 1)) CONDITIONAL_SET_FLAG(tmp8u2, F_OF);
         break;
 
     case 0xC7:                              /* MOV Ew,Iw */
