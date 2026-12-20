@@ -13,16 +13,14 @@
 size_t get_size_arch(dynarec_arm_t* dyn);
 //populate the array
 void* populate_arch(dynarec_arm_t* dyn, void* p, size_t sz);
-#ifdef BOX64EC
+#ifdef _WIN32
 #include <winnt.h>
-//adjust flags and cached SIMD/x87 state after an ARM64EC JIT fault
+//adjust flags and cached SIMD/x87 state after a Windows JIT fault
 void adjust_arch(dynablock_t* db, x64emu_t* emu, ARM64_NT_CONTEXT* p, uintptr_t x64pc);
-#elif !defined(_WIN32)
+#else
 #include <ucontext.h>
 //adjust flags and more
 void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc);
-#else
-#define adjust_arch(db, emu, p, x64pc)
 #endif
 // get if instruction can be regenerated for unaligned access
 int arch_unaligned(dynablock_t* db, uintptr_t x64pc);
