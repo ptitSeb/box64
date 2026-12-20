@@ -46,6 +46,10 @@ BOX64_DYNAREC_STRONGMEM=0
 BOX64_DYNAREC_BIGBLOCK=3
 BOX64_DYNAREC_SAFEFLAGS=0
 
+# Gepard Shield anti-cheat
+[/gepard.dll]
+BOX64_DYNAREC_SAFEFLAGS=2
+
 #
 # Linux process
 #
