@@ -104,6 +104,7 @@ PROFILE_SETTINGS = {
         ("BOX64_DYNAREC_SAFEFLAGS", "2"),
         ("BOX64_DYNAREC_STRONGMEM", "2"),
         ("BOX64_DYNAREC_CALLRET", "3"),
+        ("BOX64_X87FIP", "1"),
     ),
     "safe": (
         ("BOX64_DYNAREC_BIGBLOCK", "0"),
