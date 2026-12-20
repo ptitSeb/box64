@@ -9,6 +9,7 @@
 #include "env.h"
 #include "sysinfo.h"
 #include "box64context.h"
+#include "build_info.h"
 #include "custommem.h"
 #include "hostext.h"
 #include "rbtree.h"
@@ -77,6 +78,7 @@ NTSTATUS WINAPI ProcessInit(void)
 #endif
 
     InitializeSystemInfo();
+    if (!BOX64ENV(nobanner)) PrintBox64Version(1);
     // as computeRDTSC on Linux: RDTSC reports the slow hardware counter at 2 GHz or more, and CPUID with it
     while ((box64_sysinfo.frequency << box64_rdtsc_shift) < 2000000000 && box64_rdtsc_shift < 31)
         ++box64_rdtsc_shift;

@@ -26,6 +26,7 @@ add_library(box64ec SHARED
     box64ec_exception.c box64ec_callret.c box64ec_fastpath.c module.S ${BOX64EC_EXPORTS}
     "${BOX64_ROOT}/wine/common/crt.c"
     "${BOX64_ROOT}/wine/common/wrt.c"
+    "${BOX64_ROOT}/src/build_info.c"
     "${BOX64_ROOT}/src/custommem.c"
     "${BOX64_ROOT}/src/libtools/hbreak.c"
     "${BOX64_ROOT}/src/emu/x64emu.c"
