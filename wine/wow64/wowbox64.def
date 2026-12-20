@@ -15,5 +15,6 @@ EXPORTS
   BTCpuSetContext
   BTCpuSimulate
   BTCpuThreadInit
+  BTCpuThreadTerm
   BTCpuUpdateProcessorInformation
   __wine_get_unix_opcode

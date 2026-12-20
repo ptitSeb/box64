@@ -44,9 +44,6 @@ cmake --build build-wine --target box64ec wowbox64
 
 ### Box64EC and WOWBox64 on Windows on Arm
 
-> [!WARNING]
-> Windows on Arm support is experimental. Many applications and features may fail or behave incorrectly. Use at your own risk.
-
 Use ARM64 Debian under WSL 2 to build the native Windows DLLs. From PowerShell in the Box64 Git checkout, open Debian with `wsl.exe -d Debian`. Run the remaining commands in Debian from the checkout root. `uname -m` should print `aarch64`.
 
 #### Build tools

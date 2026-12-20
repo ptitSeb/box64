@@ -27,6 +27,7 @@ add_library(box64ec SHARED
     "${BOX64_ROOT}/wine/common/crt.c"
     "${BOX64_ROOT}/wine/common/wrt.c"
     "${BOX64_ROOT}/src/custommem.c"
+    "${BOX64_ROOT}/src/libtools/hbreak.c"
     "${BOX64_ROOT}/src/emu/x64emu.c"
     "${BOX64_ROOT}/src/emu/x64compstrings.c"
     "${BOX64_ROOT}/src/emu/x64primop.c"

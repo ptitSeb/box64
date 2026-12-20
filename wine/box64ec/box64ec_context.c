@@ -7,6 +7,7 @@
 #include "box64ec_private.h"
 #include "env.h"
 #include "emu/x64emu_private.h"
+#include "hbreak.h"
 #include "emu/x87emu_private.h"
 
 NTSYSAPI PVOID WINAPI RtlLocateExtendedFeature(PVOID context_ex, ULONG feature,
@@ -125,6 +126,31 @@ static void x87_emu_to_context(x64emu_t* emu,
     memcpy(&context->Lr, slots, sizeof(slots));
 }
 
+static void debug_from_context(x64emu_t* emu, const ARM64EC_NT_CONTEXT* context)
+{
+    const uint64_t dr[8] = {
+        context->AMD64_Dr0, context->AMD64_Dr1, context->AMD64_Dr2, context->AMD64_Dr3,
+        0, 0, context->AMD64_Dr6, context->AMD64_Dr7,
+    };
+    setDebugRegisters(emu, dr);
+}
+
+#ifdef WOA
+NTSYSAPI NTSTATUS WINAPI NtGetContextThread(HANDLE thread, CONTEXT* context);
+
+void Box64EC_LoadResumeDebugRegisters(x64emu_t* emu, const ARM64EC_NT_CONTEXT* context)
+{
+    if ((context->ContextFlags & CONTEXT_DEBUG_REGISTERS) == CONTEXT_DEBUG_REGISTERS)
+        return;
+
+    // Windows may leave the debug registers out of the context passed to BeginSimulation.
+    CONTEXT debug = {.ContextFlags = CONTEXT_DEBUG_REGISTERS};
+    if (!NtGetContextThread((HANDLE)-2, &debug) &&
+        (debug.ContextFlags & CONTEXT_DEBUG_REGISTERS) == CONTEXT_DEBUG_REGISTERS)
+        debug_from_context(emu, (const ARM64EC_NT_CONTEXT*)&debug);
+}
+#endif
+
 void context_to_emu(ARM64EC_NT_CONTEXT* context, x64emu_t* emu)
 {
     const void* ymm;
@@ -151,8 +177,11 @@ void context_to_emu(ARM64EC_NT_CONTEXT* context, x64emu_t* emu)
         R_RBP = context->Fp;
         R_RIP = context->Pc;
         emu->eflags.x64 = context->AMD64_EFlags;
+        emu->flags.no_tf = ACCESS_FLAG(F_TF);
         emu->df = d_none;
     }
+    if ((context->ContextFlags & CONTEXT_DEBUG_REGISTERS) == CONTEXT_DEBUG_REGISTERS)
+        debug_from_context(emu, context);
     if ((context->ContextFlags & CONTEXT_SEGMENTS) == CONTEXT_SEGMENTS) {
         R_CS = context->AMD64_SegCs;
         R_DS = context->AMD64_SegDs;
@@ -222,6 +251,17 @@ void emu_to_jit_arm_context(x64emu_t* emu, ARM64_NT_CONTEXT* context)
     context->X27 = R_RIP;
 }
 
+void Box64EC_DebugToContext(x64emu_t* emu, ARM64EC_NT_CONTEXT* context)
+{
+    context->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+    context->AMD64_Dr0 = emu->dr[0];
+    context->AMD64_Dr1 = emu->dr[1];
+    context->AMD64_Dr2 = emu->dr[2];
+    context->AMD64_Dr3 = emu->dr[3];
+    context->AMD64_Dr6 = emu->dr[6];
+    context->AMD64_Dr7 = emu->dr[7];
+}
+
 void emu_to_context(x64emu_t* emu, ARM64EC_NT_CONTEXT* context)
 {
     void* ymm;
@@ -245,6 +285,8 @@ void emu_to_context(x64emu_t* emu, ARM64EC_NT_CONTEXT* context)
     context->X22 = R_R15;
     context->Pc  = R_RIP;
     context->AMD64_EFlags = flags;
+    if ((context->ContextFlags & CONTEXT_DEBUG_REGISTERS) == CONTEXT_DEBUG_REGISTERS)
+        Box64EC_DebugToContext(emu, context);
     context->AMD64_SegCs = R_CS;
     context->AMD64_SegDs = R_DS;
     context->AMD64_SegEs = R_ES;

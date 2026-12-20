@@ -52,6 +52,8 @@ void Box64EC_RaiseGuestException(EXCEPTION_RECORD* rec)
 
     context_flags = area->ContextAmd64->ContextFlags;
     area->ContextAmd64->ContextFlags = CONTEXT_FULL;
+    if (rec->ExceptionCode == STATUS_SINGLE_STEP || (emu->dr[7] & 0xff))
+        area->ContextAmd64->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
     if ((context_flags & CONTEXT_XSTATE) == CONTEXT_XSTATE)
         area->ContextAmd64->ContextFlags |= CONTEXT_XSTATE;
     emu_to_context(emu, area->ContextAmd64);
@@ -59,6 +61,10 @@ void Box64EC_RaiseGuestException(EXCEPTION_RECORD* rec)
     t->guest_exception_address = (uintptr_t)rec->ExceptionAddress;
     t->guest_exception_rip = (uintptr_t)R_RIP;
     t->guest_exception_rsp = (uintptr_t)R_RSP;
+    if (rec->ExceptionCode == STATUS_SINGLE_STEP && ACCESS_FLAG(F_RF)) {
+        t->breakpoint_resume_rip = R_RIP;
+        t->breakpoint_resume_rsp = R_RSP;
+    }
     InterlockedExchange(&t->guest_exception_pending, 1);
 
     was_in_simulation = area->InSimulation;

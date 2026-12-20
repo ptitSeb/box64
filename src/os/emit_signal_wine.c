@@ -21,9 +21,11 @@
 #include "emu/x64run_private.h"
 
 #endif
-#if defined(WOA) && defined(WOW64)
+#ifdef WOW64
 void WowBox64_RaiseGuestException(x64emu_t* emu, EXCEPTION_RECORD* rec);
+#endif
 
+#if defined(WOA) && defined(WOW64)
 static int is_port_io(const uint8_t* instruction)
 {
     for (unsigned length = 0; length < 15; ++length) {
@@ -86,10 +88,27 @@ void EmitSignal(x64emu_t* emu, int sig, void* addr, int code)
     }
     Box64EC_RaiseGuestException(&rec);
 #else
-#ifdef WOA
-    if (sig == X64_SIGILL || (sig == X64_SIGSEGV && code == 0xbad0 && addr && is_port_io(addr))) {
+    if (sig == X64_SIGTRAP && code == 1) {
         EXCEPTION_RECORD rec = {
-            .ExceptionCode = sig == X64_SIGILL ? STATUS_ILLEGAL_INSTRUCTION : STATUS_PRIVILEGED_INSTRUCTION,
+            .ExceptionCode = STATUS_SINGLE_STEP,
+            .ExceptionAddress = addr,
+        };
+        CLEAR_FLAG(F_TF);
+        WowBox64_RaiseGuestException(emu, &rec);
+        return;
+    }
+    if (sig == X64_SIGILL) {
+        EXCEPTION_RECORD rec = {
+            .ExceptionCode = STATUS_ILLEGAL_INSTRUCTION,
+            .ExceptionAddress = addr,
+        };
+        WowBox64_RaiseGuestException(emu, &rec);
+        return;
+    }
+#ifdef WOA
+    if (sig == X64_SIGSEGV && code == 0xbad0 && addr && is_port_io(addr)) {
+        EXCEPTION_RECORD rec = {
+            .ExceptionCode = STATUS_PRIVILEGED_INSTRUCTION,
             .ExceptionAddress = addr,
         };
         WowBox64_RaiseGuestException(emu, &rec);
@@ -99,10 +118,6 @@ void EmitSignal(x64emu_t* emu, int sig, void* addr, int code)
     EXCEPTION_RECORD rec;
 
     switch (sig) {
-        case X64_SIGILL:
-            printf_log(LOG_DEBUG, "SIGILL at %p with code %d\n", addr, code);
-            rec.ExceptionCode = STATUS_ILLEGAL_INSTRUCTION;
-            break;
         case X64_SIGSEGV:
             printf_log(LOG_DEBUG, "SIGSEGV at %p with code %d\n", addr, code);
             rec.ExceptionCode = STATUS_ACCESS_VIOLATION;

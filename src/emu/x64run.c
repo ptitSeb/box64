@@ -22,9 +22,7 @@
 #include "alternate.h"
 #include "emit_signals.h"
 #include "mysignal.h"
-#ifndef WIN32
 #include "hbreak.h"
-#endif
 #if defined(BOX64EC) && !defined(TEST_INTERPRETER)
 #include "box64ec.h"
 #endif
@@ -111,23 +109,26 @@ x64emurun:
                 emu->flags.no_tf = 0;
             else {
                 R_RIP = addr;
-                #ifndef WIN32
-                markSingleStep();
-                #endif
+                markSingleStep(emu);
                 EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
                 if(emu->quit) goto fini;
                 addr = R_RIP;
             }
         } 
-        #ifndef WIN32
-        if(isAddressHB_EXE(addr)) {
+        #ifdef _WIN32
+        if (ACCESS_FLAG(F_RF)) CLEAR_FLAG(F_RF);
+        else if (emu->dr[7] & 0xff)
+        #endif
+        if(isAddressHB_EXE(emu, addr)) {
             R_RIP = addr;
+            #ifdef _WIN32
+            SET_FLAG(F_RF);
+            #endif
             EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
             if(emu->quit) goto fini;
             addr = R_RIP;
         }
         #endif
-#endif
 
         opcode = F8;
         
@@ -1735,6 +1736,7 @@ x64emurun:
             EmitInterruption(emu, tmp8u, (void*)R_RIP);
             STEP;
             addr = R_RIP;
+            tf = ACCESS_FLAG(F_TF);
             #endif
             #else
             // this is a privilege opcode...
@@ -2520,9 +2522,7 @@ fini:
     // check the TRACE flag before going to out, in case it's a step by step scenario
     if(!emu->quit && !emu->fork && ACCESS_FLAG(F_TF)) {
         R_RIP = addr;
-        #ifndef WIN32
-        markSingleStep();
-        #endif
+        markSingleStep(emu);
         EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
         if(emu->quit) goto fini;
     }

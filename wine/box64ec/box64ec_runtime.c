@@ -249,7 +249,16 @@ void Box64EC_BeginSimulation(void)
     /* Wine filled ContextAmd64 from an ARM64 context, which cannot carry the
      * x87 control/status/tag words nor all EFlags: keep them from the emu. */
     merge_unmapped_context_from_emu(emu, area->ContextAmd64);
+#ifdef WOA
+    Box64EC_LoadResumeDebugRegisters(emu, area->ContextAmd64);
+#endif
     context_to_emu(area->ContextAmd64, emu);
+    if (t && t->breakpoint_resume_rsp && R_RSP >= t->breakpoint_resume_rsp) {
+        // The ARM64 continuation can lose RF. Preserve it at the faulting instruction.
+        if (R_RSP == t->breakpoint_resume_rsp && R_RIP == t->breakpoint_resume_rip)
+            SET_FLAG(F_RF);
+        t->breakpoint_resume_rsp = 0;
+    }
     emu->quit = 0;
     run_emu(emu);
     /* Keep InSimulation until the assembly restore tail clears it. */
