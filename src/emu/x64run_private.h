@@ -30,6 +30,21 @@ typedef struct rex_s {
     uint64_t    offset;
 } rex_t;
 
+static inline int x87_updates_ip(uint8_t opcode, uintptr_t addr)
+{
+    if (opcode < 0xD8 || opcode > 0xDF || !BOX64ENV(x87fip))
+        return 0;
+
+    uint8_t modrm = *(const uint8_t*)addr;
+    if (modrm < 0xC0) {
+        // FLDENV, FLDCW, FNSTENV, FNSTCW, FRSTOR, FNSAVE and FNSTSW
+        return !((opcode == 0xD9 || opcode == 0xDD) && (modrm & 0x20));
+    }
+    if (opcode == 0xDB && (modrm & 0xF8) == 0xE0) // FNCLEX, FNINIT and 8087 controls
+        return 0;
+    return opcode != 0xDF || modrm != 0xE0; // FNSTSW AX
+}
+
 #define VEX_P_NONE  0
 #define VEX_P_66    1
 #define VEX_P_F3    2

@@ -2330,6 +2330,25 @@
     ]
   },
   {
+    "name": "BOX64_X87FIP",
+    "description": "Emulate the x87 instruction pointer (FIP) for 32-bit programs that read it from the saved FPU state.",
+    "category": "Compatibility",
+    "wine": true,
+    "configurator": false,
+    "options": [
+      {
+        "key": "0",
+        "description": "Disable FIP emulation.",
+        "default": true
+      },
+      {
+        "key": "1",
+        "description": "Track the address of the last non-control x87 instruction.",
+        "default": false
+      }
+    ]
+  },
+  {
     "name": "BOX64_X87_NO80BITS",
     "description": "Behaviour of x87 80bits long double.",
     "category": "Compatibility",

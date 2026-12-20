@@ -52,6 +52,7 @@ uintptr_t dynarec64_00_3(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
     int cacheupd = 0;
 
     opcode = F8;
+    int update_fip = rex.is32bits && x87_updates_ip(opcode, addr);
     MAYUSE(eb1);
     MAYUSE(eb2);
     MAYUSE(j64);
@@ -2260,5 +2261,9 @@ uintptr_t dynarec64_00_3(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             DEFAULT;
     }
 
+    if (update_fip && *ok > 0) {
+        GETIP(ip, x7);
+        ST_W(xRIP, xEmu, offsetof(x64emu_t, fpu_ip));
+    }
     return addr;
 }

@@ -226,6 +226,7 @@ void CloneEmu(x64emu_t *newemu, const x64emu_t* emu)
     memcpy(newemu->fpu_ld, emu->fpu_ld, sizeof(emu->fpu_ld));
     memcpy(newemu->fpu_ll, emu->fpu_ll, sizeof(emu->fpu_ll));
     newemu->fpu_tags = emu->fpu_tags;
+    newemu->fpu_ip = emu->fpu_ip;
     newemu->cw = emu->cw;
     newemu->sw = emu->sw;
     newemu->top = emu->top;
@@ -256,6 +257,7 @@ void CopyEmu(x64emu_t *newemu, const x64emu_t* emu)
     memcpy(newemu->fpu_ld, emu->fpu_ld, sizeof(emu->fpu_ld));
     memcpy(newemu->fpu_ll, emu->fpu_ll, sizeof(emu->fpu_ll));
     newemu->fpu_tags = emu->fpu_tags;
+    newemu->fpu_ip = emu->fpu_ip;
     newemu->cw = emu->cw;
     newemu->sw = emu->sw;
     newemu->top = emu->top;

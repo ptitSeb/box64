@@ -168,6 +168,7 @@ x64emurun:
             rex.offset = GetSegmentBaseEmu(emu, rex.seg);
             #endif
         
+        int update_fip = is32bits && x87_updates_ip(opcode, addr);
         if(rex.isf0) {
             /* LOCK prefix */
             if(rex.is66 && !rex.w) {
@@ -2508,6 +2509,8 @@ x64emurun:
             unimp = 1;
             goto fini;
         }
+        if (update_fip && !unimp)
+            emu->fpu_ip = emu->old_ip;
         R_RIP = addr;
     }
 

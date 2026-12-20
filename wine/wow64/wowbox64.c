@@ -129,6 +129,8 @@ void fpu_to_box(WOW64_CONTEXT* ctx, x64emu_t* emu)
     emu->mxcsr.x32 = fpu->MxCsr;
     emu->cw.x16 = fpu->ControlWord;
     emu->sw.x16 = fpu->StatusWord;
+    if (BOX64ENV(x87fip))
+    emu->fpu_ip = fpu->ErrorOffset;
 
     LD2D(&ctx->FloatSave.RegisterArea[0], &emu->x87[0]);
     LD2D(&ctx->FloatSave.RegisterArea[10], &emu->x87[1]);
@@ -148,6 +150,10 @@ void box_to_fpu(WOW64_CONTEXT* ctx, x64emu_t* emu)
     fpu->MxCsr = emu->mxcsr.x32;
     fpu->ControlWord = emu->cw.x16;
     fpu->StatusWord = emu->sw.x16;
+    if (BOX64ENV(x87fip)) {
+    fpu->ErrorOffset = emu->fpu_ip;
+    ctx->FloatSave.ErrorOffset = emu->fpu_ip;
+    }
 
     D2LD(&emu->x87[0], &ctx->FloatSave.RegisterArea[0]);
     D2LD(&emu->x87[1], &ctx->FloatSave.RegisterArea[10]);
