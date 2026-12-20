@@ -33,7 +33,7 @@
 #if defined(BOX64EC)
 // like Box64 under Wine on Linux, where stdout is not a terminal: quiet unless BOX64_LOG asks
 #define DEFAULT_LOG_LEVEL      (LOG_NONE)
-#define BOX64_NOBANNER_DEFAULT (1)
+#define BOX64_NOBANNER_DEFAULT (0)
 #elif defined(_WIN32)
 #define DEFAULT_LOG_LEVEL      (LOG_INFO)
 #define BOX64_NOBANNER_DEFAULT (0)
