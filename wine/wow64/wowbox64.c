@@ -279,6 +279,18 @@ void WINAPI BTCpuNotifyMemoryProtect(PVOID addr, SIZE_T size, DWORD new_protect
 #endif
 }
 
+void WINAPI BTCpuNotifyMemoryAlloc(PVOID addr, SIZE_T size, ULONG type, DWORD protect, BOOL is_post, NTSTATUS status)
+{
+    const DWORD exec = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+
+    // V8 can recommit or reset code pages without calling BTCpuNotifyMemoryProtect.
+    if (!addr || !size || !((type & MEM_RESET) || ((type & MEM_COMMIT) && (protect & exec))))
+        return;
+    // A block validated before the reset took effect needs another check.
+    if (!is_post || ((type & MEM_RESET) && NT_SUCCESS(status)))
+        unprotectDB((uintptr_t)addr, size, 1);
+}
+
 #ifdef WOA
 void WINAPI BTCpuNotifyUnmapViewOfSection(PVOID addr, BOOL is_post, NTSTATUS status)
 {
