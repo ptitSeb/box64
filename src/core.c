@@ -1536,7 +1536,7 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
         dynarec_wine_prereserve();
         #endif
     }
-    if(!box64_nolibs) PatchLoadedDynamicSection(elf_header);
+    if(!box64_nolibs && box64_hasinterp) PatchLoadedDynamicSection(elf_header);
 #ifdef BOX32
     if(box64_is32bits) AddMainElfToLinkmap32(elf_header);
     else
@@ -1566,14 +1566,16 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
         return -1;
     }
     // reloc...
-    printf_log(LOG_DEBUG, "And now export symbols / relocation for %s...\n", ElfName(elf_header));
-    if(RelocateElf(my_context->maplib, NULL, 0, 0, elf_header)) {
-        printf_log(LOG_NONE, "Error: Relocating symbols in elf %s\n", my_context->argv[0]);
-        FreeBox64Context(&my_context);
-        return -1;
+    if(box64_hasinterp) {
+        printf_log(LOG_DEBUG, "And now export symbols / relocation for %s...\n", ElfName(elf_header));
+        if(RelocateElf(my_context->maplib, NULL, 0, 0, elf_header)) {
+            printf_log(LOG_NONE, "Error: Relocating symbols in elf %s\n", my_context->argv[0]);
+            FreeBox64Context(&my_context);
+            return -1;
+        }
+        // and handle PLT
+        RelocateElfPlt(my_context->maplib, NULL, 0, 0, elf_header);
     }
-    // and handle PLT
-    RelocateElfPlt(my_context->maplib, NULL, 0, 0, elf_header);
     // deferred init
     setupTraceInit();
     RunDeferredElfInit(emu);

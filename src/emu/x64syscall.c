@@ -809,8 +809,8 @@ void EXPORT x64Syscall_linux(x64emu_t *emu)
                 S_RAX = -EPERM;
                 break;
             }
-            if((R_EDI&~0xff)==0x4100) {
-                // this is a case of vfork...
+            if((R_EDI&~0xff)==0x4100 && !R_RSI) {
+                // this is a case of vfork... with a stack, it is posix_spawn's, which runs a function there
                 S_RAX = my_vfork(emu);
                 if(S_RAX==-1)
                     S_RAX = -errno;
