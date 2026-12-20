@@ -2435,7 +2435,6 @@ typedef void* (*pFpLpup_t)(void*, uintptr_t, void*, uint32_t, void*);
 typedef void* (*pFpLppp_t)(void*, uintptr_t, void*, void*, void*);
 typedef void* (*pFppiii_t)(void*, void*, int32_t, int32_t, int32_t);
 typedef void* (*pFppiiu_t)(void*, void*, int32_t, int32_t, uint32_t);
-typedef void* (*pFppiip_t)(void*, void*, int32_t, int32_t, void*);
 typedef void* (*pFppiup_t)(void*, void*, int32_t, uint32_t, void*);
 typedef void* (*pFppiLp_t)(void*, void*, int32_t, uintptr_t, void*);
 typedef void* (*pFppipi_t)(void*, void*, int32_t, void*, int32_t);
@@ -6813,7 +6812,6 @@ void pFpLpup(x64emu_t *emu, uintptr_t fcn) { pFpLpup_t fn = (pFpLpup_t)fcn; R_RA
 void pFpLppp(x64emu_t *emu, uintptr_t fcn) { pFpLppp_t fn = (pFpLppp_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (uintptr_t)R_RSI, (void*)R_RDX, (void*)R_RCX, (void*)R_R8); }
 void pFppiii(x64emu_t *emu, uintptr_t fcn) { pFppiii_t fn = (pFppiii_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (int32_t)R_RCX, (int32_t)R_R8); }
 void pFppiiu(x64emu_t *emu, uintptr_t fcn) { pFppiiu_t fn = (pFppiiu_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (int32_t)R_RCX, (uint32_t)R_R8); }
-void pFppiip(x64emu_t *emu, uintptr_t fcn) { pFppiip_t fn = (pFppiip_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (int32_t)R_RCX, (void*)R_R8); }
 void pFppiup(x64emu_t *emu, uintptr_t fcn) { pFppiup_t fn = (pFppiup_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (uint32_t)R_RCX, (void*)R_R8); }
 void pFppiLp(x64emu_t *emu, uintptr_t fcn) { pFppiLp_t fn = (pFppiLp_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (uintptr_t)R_RCX, (void*)R_R8); }
 void pFppipi(x64emu_t *emu, uintptr_t fcn) { pFppipi_t fn = (pFppipi_t)fcn; R_RAX=(uintptr_t)fn((void*)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (void*)R_RCX, (int32_t)R_R8); }
@@ -10758,7 +10756,6 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &pFpLppp) return 1;
 	if (fun == &pFppiii) return 1;
 	if (fun == &pFppiiu) return 1;
-	if (fun == &pFppiip) return 1;
 	if (fun == &pFppiup) return 1;
 	if (fun == &pFppiLp) return 1;
 	if (fun == &pFppipi) return 1;
@@ -13252,7 +13249,6 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &pFpLppp) return 1;
 	if (fun == &pFppiii) return 449;
 	if (fun == &pFppiiu) return 449;
-	if (fun == &pFppiip) return 193;
 	if (fun == &pFppiup) return 193;
 	if (fun == &pFppiLp) return 65;
 	if (fun == &pFppipi) return 321;
@@ -15746,7 +15742,6 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &pFpLppp) return 1;
 	if (fun == &pFppiii) return 449;
 	if (fun == &pFppiiu) return 449;
-	if (fun == &pFppiip) return 193;
 	if (fun == &pFppiup) return 193;
 	if (fun == &pFppiLp) return 65;
 	if (fun == &pFppipi) return 321;

@@ -1539,6 +1539,51 @@ EXPORT void* my_xmlCreateIOParserCtxt(x64emu_t* emu, my_xmlSAXHandler_t* p, void
     return ret;
 }
 
+#define SAX_WRAP(T, NAME, ...)                      \
+    my_xmlSAXHandler_t sax_handler = {0};           \
+    wrapSaxHandler(&sax_handler, sax);              \
+    T ret = my->NAME(sax, __VA_ARGS__);             \
+    restoreSaxHandler(&sax_handler, sax);           \
+    return ret
+
+EXPORT int my_xmlSAXUserParseFile(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* user_data, void* filename)
+{
+    SAX_WRAP(int, xmlSAXUserParseFile, user_data, filename);
+}
+EXPORT int my_xmlSAXUserParseMemory(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* user_data, void* buffer, int size)
+{
+    SAX_WRAP(int, xmlSAXUserParseMemory, user_data, buffer, size);
+}
+EXPORT void* my_xmlSAXParseDoc(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* cur, int recovery)
+{
+    SAX_WRAP(void*, xmlSAXParseDoc, cur, recovery);
+}
+EXPORT void* my_xmlSAXParseDTD(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* ExternalID, void* SystemID)
+{
+    SAX_WRAP(void*, xmlSAXParseDTD, ExternalID, SystemID);
+}
+EXPORT void* my_xmlSAXParseEntity(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* filename)
+{
+    SAX_WRAP(void*, xmlSAXParseEntity, filename);
+}
+EXPORT void* my_xmlSAXParseFile(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* filename, int recovery)
+{
+    SAX_WRAP(void*, xmlSAXParseFile, filename, recovery);
+}
+EXPORT void* my_xmlSAXParseFileWithData(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* filename, int recovery, void* data)
+{
+    SAX_WRAP(void*, xmlSAXParseFileWithData, filename, recovery, data);
+}
+EXPORT void* my_xmlSAXParseMemory(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* buffer, int size, int recovery)
+{
+    SAX_WRAP(void*, xmlSAXParseMemory, buffer, size, recovery);
+}
+EXPORT void* my_xmlSAXParseMemoryWithData(x64emu_t* emu, my_xmlSAXHandler_t* sax, void* buffer, int size, int recovery, void* data)
+{
+    SAX_WRAP(void*, xmlSAXParseMemoryWithData, buffer, size, recovery, data);
+}
+#undef SAX_WRAP
+
 EXPORT void*  my___xmlGenericError(x64emu_t* emu)
 {
     return reverse_xmlGenericErrorFunc_Fct(my->__xmlGenericError());
