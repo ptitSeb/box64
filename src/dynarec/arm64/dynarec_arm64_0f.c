@@ -229,7 +229,13 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             BARRIER(BARRIER_FLOAT);
             GETIP(ip);
+            #if defined(WOW64)
+            STORE_XEMU_CALL(xRIP);
+            CALL(const_native_ud, -1);
+            LOAD_XEMU_CALL(xRIP);
+            #else
             UDF(0);
+            #endif
             jump_to_epilog(dyn, 0, xRIP, ninst);
             *need_epilog = 0;
             *ok = 0;

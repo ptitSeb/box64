@@ -1684,7 +1684,7 @@ uintptr_t GetSegmentBaseEmu(x64emu_t* emu, int seg)
     if (seg == _FS)
         return emu->segs_offs[_FS];
 #endif
-#if defined(WOA) && defined(WOW64)
+#ifdef WOW64
     return seg == _FS ? emu->segs_offs[_FS] : 0;
 #else
     if(emu->segs[seg]) {

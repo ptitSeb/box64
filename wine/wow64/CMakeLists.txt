@@ -27,6 +27,7 @@ set(WOW64_MAIN_SRC
     "${BOX64_ROOT}/wine/common/crt.c"
     "${BOX64_ROOT}/wine/common/wrt.c"
     "${BOX64_ROOT}/wine/wow64/wowbox64.c"
+    "${BOX64_ROOT}/src/libtools/hbreak.c"
 )
 
 set(MUSL_SRC

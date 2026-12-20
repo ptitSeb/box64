@@ -32,15 +32,19 @@ typedef struct {
     uintptr_t guest_exception_rsp;
     box64ec_callback_activation_t callbacks[BOX64EC_CALLBACK_SLOTS];
     uintptr_t lrcpc_retry_pc;
+    uintptr_t breakpoint_resume_rip;
+    uintptr_t breakpoint_resume_rsp;
 } box64ec_thr_t;
 
 extern box64context_t Box64EC_Context;
 
 #ifdef WOA
 void Box64EC_ApplyServiceProfile(const char* image);
+void Box64EC_LoadResumeDebugRegisters(x64emu_t* emu, const ARM64EC_NT_CONTEXT* context);
 #endif
 
 void context_to_emu(ARM64EC_NT_CONTEXT* context, x64emu_t* emu);
+void Box64EC_DebugToContext(x64emu_t* emu, ARM64EC_NT_CONTEXT* context);
 uint32_t Box64EC_GetEflags(x64emu_t* emu);
 void emu_to_context(x64emu_t* emu, ARM64EC_NT_CONTEXT* context);
 void jit_arm_context_to_emu(ARM64_NT_CONTEXT* context, x64emu_t* emu);

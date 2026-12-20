@@ -29,9 +29,7 @@
 #ifdef WOA
 NTSYSAPI NTSTATUS NTAPI NtFlushInstructionCache(HANDLE process, const void* base, SIZE_T size);
 #endif
-#ifndef WIN32
 #include "hbreak.h"
-#endif
 
 KHASH_MAP_INIT_INT64(table64, uint32_t)
 KHASH_SET_INIT_INT64(nextset)
@@ -831,7 +829,6 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 state = BUILD_ABORT_NULL;
                 continue;
             }
-            #ifndef WIN32
             // If an execution hardware breakpoint falls inside the block being built, cut the
             // block just before it instead of cancelling the whole block.
             uintptr_t hb = isRangeHB_EXE(addr, end);
@@ -865,7 +862,6 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 }
                 // k==helper.size: the breakpoint is past the last translated instruction, nothing to cut
             }
-            #endif
             state = BUILD_PASS1;
             //fallthru
         case BUILD_PASS1:

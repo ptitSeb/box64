@@ -351,6 +351,8 @@ void WINAPI ResetToConsistentState(EXCEPTION_RECORD* record, CONTEXT* context,
         InterlockedCompareExchange(&state->guest_exception_pending, 0, 1) == 1) {
         Box64EC_ResetAbandonedEmuRun(state, emu);
         merge_unmapped_context_from_emu(emu, (ARM64EC_NT_CONTEXT*)context);
+        if (record->ExceptionCode == STATUS_SINGLE_STEP || (emu->dr[7] & 0xff))
+            Box64EC_DebugToContext(emu, (ARM64EC_NT_CONTEXT*)context);
         area->InSimulation = FALSE;
         return;
     }

@@ -285,6 +285,10 @@ void EmuRun(x64emu_t* emu, int use_dynarec, int no_alt)
                 is32bits = newis32bits;
                 running32bits = 1;
             }
+            #ifdef _WIN32
+            // Let the interpreter consume RF on the first resumed instruction.
+            if (ACCESS_FLAG(F_RF)) skip = 1;
+            #endif
             dynablock_t* block = (skip || ACCESS_FLAG(F_TF))?NULL:fastDBGetBlock(emu, R_RIP, 1, is32bits);
             #ifdef HAVE_ALTJUMP
             if(skip && no_alt) {

@@ -189,6 +189,9 @@ typedef struct x64emu_s {
     void*       res_state_32;  //32bits version of res_state
     void*       res_state_64;
     #endif
+    #ifdef _WIN32
+    uint64_t    dr[8];      // guest debug registers, private to this thread
+    #endif
 } x64emu_t;
 
 #define EMUTYPE_NONE    0

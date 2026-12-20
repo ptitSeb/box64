@@ -281,6 +281,7 @@ enter_jit_frame:
     ldr     x3, [x1, #BOX64EC_EMU_EFLAGS_OFFSET]
     cbz     x3, .Lenter_slow             /* emu never loaded from a context */
     tbnz    x3, #8, .Lenter_slow         /* TF */
+    tbnz    x3, #16, .Lenter_slow        /* RF */
     ldr     x3, [x1, #BOX64EC_EMU_CALLRET_STACK_OFFSET]
     ldr     x4, [x1, #BOX64EC_EMU_CALLRET_SP_OFFSET]
     sub     x4, x4, x3
