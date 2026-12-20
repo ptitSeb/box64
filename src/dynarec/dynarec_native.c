@@ -832,10 +832,38 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 continue;
             }
             #ifndef WIN32
-            // check if the range of address contains a hardware breakpoint, and cancel if it's the case
-            if(isRangeHB_EXE(addr, helper.end)) {
-                state = BUILD_ABORT_NULL;
-                continue;
+            // If an execution hardware breakpoint falls inside the block being built, cut the
+            // block just before it instead of cancelling the whole block.
+            uintptr_t hb = isRangeHB_EXE(addr, end);
+            if(hb) {
+                size_t k = 0;
+                while(k < helper.size && helper.insts[k].x64.addr < hb)
+                    ++k;
+                if(!k) {
+                    // the breakpoint sits on the very first instruction: nothing can be translated
+                    if(dyn->need_dump || BOX64ENV(dynarec_log))dynarec_log(LOG_NONE, "Dynablock at %p starts on a hardware breakpoint %p, cancelling\n", (void*)addr, (void*)hb);
+                    state = BUILD_ABORT_NULL;
+                    continue;
+                }
+                if(k < helper.size) {
+                    if(dyn->need_dump || BOX64ENV(dynarec_log))dynarec_log(LOG_NONE, "Dynablock at %p cut before hardware breakpoint %p (%d to %d insts)\n", (void*)addr, (void*)hb, (int)helper.size, (int)k);
+                    for(size_t i=k; i<helper.size; ++i)
+                        helper.isize -= helper.insts[i].x64.size;
+                    helper.size = k;
+                    // drop recorded jumps that pointed at the removed instructions
+                    {
+                        int w = 0;
+                        for(int ii=0; ii<helper.jmp_sz; ++ii)
+                            if(helper.jmps[ii] < (int)k)
+                                helper.jmps[w++] = helper.jmps[ii];
+                        helper.jmp_sz = w;
+                    }
+                    // preserve flags at the new block exit
+                    helper.insts[helper.size-1].x64.need_after |= X_PEND;
+                    // the block now ends right before the breakpoint
+                    end = helper.insts[helper.size-1].x64.addr + helper.insts[helper.size-1].x64.size;
+                }
+                // k==helper.size: the breakpoint is past the last translated instruction, nothing to cut
             }
             #endif
             state = BUILD_PASS1;

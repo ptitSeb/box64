@@ -16,17 +16,19 @@ bit 9          SMM  service-level (not usable from user mode)
 bit 10         OSWB "once only" activation (not usable from user mode)
 */
 
-int isRangeHB_EXE(uintptr_t start, uintptr_t end)
+// Return the lowest Execute hardware breakpoint address in [start, end], or 0 if none.
+uintptr_t isRangeHB_EXE(uintptr_t start, uintptr_t end)
 {
-
     if(!(my_private_x64->u_debugreg[7]&0b11111111))
         return 0;
+    uintptr_t res = 0;
     for(int i=0; i<4; ++i)
         if(my_private_x64->u_debugreg[7]&(1<<(i*2)) && !(my_private_x64->u_debugreg[7]&(0b11<<(16+4*i)))) {
-            if((start<=my_private_x64->u_debugreg[i]) && (end>=my_private_x64->u_debugreg[i]))
-                return 1;
+            uintptr_t a = my_private_x64->u_debugreg[i];
+            if((start<=a) && (end>=a) && (!res || a<res))
+                res = a;
         }
-    return 0;
+    return res;
 }
 
 int isAddressHB_EXE(uintptr_t addr)
