@@ -6,6 +6,7 @@ EXPORTS
   BTCpuGetBopCode
   BTCpuGetContext
   BTCpuIsProcessorFeaturePresent
+  BTCpuNotifyMemoryAlloc
   BTCpuNotifyMemoryDirty
   BTCpuNotifyMemoryFree
   BTCpuNotifyMemoryProtect
