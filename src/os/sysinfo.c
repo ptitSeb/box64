@@ -67,6 +67,7 @@ static void readCpuinfo(sysinfo_t* info)
     }
 
     char line[4096] = { 0 };
+    char vendor[256] = { 0 };
     FILE* f = fopen("/proc/cpuinfo", "r");
     if (!f) goto lscpu;
 
@@ -81,7 +82,7 @@ static void readCpuinfo(sysinfo_t* info)
                     info->read_frequency = 1;
                 }
             }
-        } else if (info->ncpu <= 1 && (strstr(line, "Model Name") != NULL || strstr(line, "model name") != NULL)) {
+        } else if (info->ncpu <= 1 && (strstr(line, "Model Name") != NULL || strstr(line, "model name") != NULL || strstr(line, "cpu model") != NULL)) {
             // TODO: big.LITTLE handling?
             char* colon = strchr(line, ':');
             if (colon != NULL) {
@@ -132,12 +133,25 @@ lscpu:
                     char* start = colon + 1;
                     while (start[0] == ' ' || start[0] == '\t')
                         ++start;
-                    size_t len = strlen(start);
-                    info->cpuname = (char*)calloc(len + 1, 1);
-                    strcpy(info->cpuname, start);
-                    char* newline = strchr(info->cpuname, '\n');
+                    // lscpu prints "-" when it does not know the CPU model name
+                    if (start[0] != '-' || (start[1] != '\n' && start[1] != '\0')) {
+                        size_t len = strlen(start);
+                        info->cpuname = (char*)calloc(len + 1, 1);
+                        strcpy(info->cpuname, start);
+                        char* newline = strchr(info->cpuname, '\n');
+                        if (newline) *newline = '\0';
+                        info->read_cpuname = 1;
+                    }
+                }
+            } else if (!vendor[0] && strstr(line, "Vendor ID:") != NULL) {
+                char* colon = strchr(line, ':');
+                if (colon != NULL) {
+                    char* start = colon + 1;
+                    while (start[0] == ' ' || start[0] == '\t')
+                        ++start;
+                    snprintf(vendor, sizeof(vendor), "%s", start);
+                    char* newline = strchr(vendor, '\n');
                     if (newline) *newline = '\0';
-                    info->read_cpuname = 1;
                 }
             } else if (!info->read_frequency && strstr(line, "CPU max MHz:") != NULL) {
                 char* colon = strchr(line, ':');
@@ -156,6 +170,11 @@ lscpu:
 
 fallback:
     if (!info->read_ncpu) info->ncpu = 1;
+    if (!info->read_cpuname && vendor[0]) {
+        info->cpuname = (char*)calloc(strlen(vendor) + 5, 1);
+        sprintf(info->cpuname, "%s CPU", vendor);
+        info->read_cpuname = 1;
+    }
     if (!info->read_cpuname) {
         info->cpuname = (char*)malloc(20);
         strcpy(info->cpuname, "Unknown CPU");
