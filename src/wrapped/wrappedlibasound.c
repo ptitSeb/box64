@@ -31,11 +31,15 @@ static void default_error_handler(const char *file, int line, const char *functi
     vprintf(fmt, ap);
 }
 
+static void** native_snd_config = NULL;
+
 #define ADDED_INIT() \
-    my_snd_lib_error = AddCheckBridge(my_lib->w.bridge, vFpipipV, default_error_handler, 0, "ASoundCustomErrorHandler");
+    my_snd_lib_error = AddCheckBridge(my_lib->w.bridge, vFpipipV, default_error_handler, 0, "ASoundCustomErrorHandler"); \
+    native_snd_config = dlsym(my_lib->w.lib, "snd_config");
 
 #define ADDED_FINI() \
-    my_snd_lib_error = 0;   // no removing of bridge
+    my_snd_lib_error = 0;   /* no removing of bridge */ \
+    native_snd_config = NULL;
 
 #include "wrappercallback.h"
 
@@ -299,6 +303,29 @@ EXPORT int my_snd_dlclose(x64emu_t* emu, void* handle)
 EXPORT void* my_snd_dlsym(x64emu_t* emu, void* handle, void* name, void* version)
 {
     return my_dlvsym(emu, handle, name, version);
+}
+
+// snd_config is a global that snd_config_update* changes; programs often use a R_X86_64_COPY of it
+static void updateGlobalSndConfig()
+{
+    if(!native_snd_config)
+        return;
+    uintptr_t globoffs, globend;
+    if(GetGlobalNoWeakSymbolStartEnd(my_context->maplib, "snd_config", &globoffs, &globend, -1, NULL, 0, NULL) && (globend-globoffs)==sizeof(void*) && (void**)globoffs!=native_snd_config)
+        *(void**)globoffs = *native_snd_config;
+}
+
+EXPORT int my_snd_config_update(x64emu_t* emu)
+{
+    int ret = my->snd_config_update();
+    updateGlobalSndConfig();
+    return ret;
+}
+EXPORT int my_snd_config_update_free_global(x64emu_t* emu)
+{
+    int ret = my->snd_config_update_free_global();
+    updateGlobalSndConfig();
+    return ret;
 }
 
 #include "wrappedlib_init.h"

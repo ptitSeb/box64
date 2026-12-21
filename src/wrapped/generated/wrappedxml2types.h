@@ -20,15 +20,20 @@ typedef int32_t (*iFpp_t)(void*, void*);
 typedef void* (*pFpp_t)(void*, void*);
 typedef void (*vFppp_t)(void*, void*, void*);
 typedef int32_t (*iFppp_t)(void*, void*, void*);
+typedef void* (*pFppi_t)(void*, void*, int32_t);
 typedef void* (*pFppp_t)(void*, void*, void*);
 typedef void (*vFpppp_t)(void*, void*, void*, void*);
+typedef int32_t (*iFpppi_t)(void*, void*, void*, int32_t);
 typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFpppV_t)(void*, void*, void*, ...);
 typedef int32_t (*iFpppA_t)(void*, void*, void*, va_list);
+typedef void* (*pFppii_t)(void*, void*, int32_t, int32_t);
+typedef void* (*pFppip_t)(void*, void*, int32_t, void*);
 typedef void* (*pFpppi_t)(void*, void*, void*, int32_t);
 typedef void* (*pFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFppipp_t)(void*, void*, int32_t, void*, void*);
 typedef int32_t (*iFppppp_t)(void*, void*, void*, void*, void*);
+typedef void* (*pFppiip_t)(void*, void*, int32_t, int32_t, void*);
 typedef void* (*pFpppip_t)(void*, void*, void*, int32_t, void*);
 typedef void* (*pFppppi_t)(void*, void*, void*, void*, int32_t);
 typedef void (*vFpppppp_t)(void*, void*, void*, void*, void*, void*);
@@ -47,16 +52,22 @@ typedef void* (*pFppppppi_t)(void*, void*, void*, void*, void*, void*, int32_t);
 	GO(xmlSetStructuredErrorFunc, vFpp_t) \
 	GO(valuePush, iFpp_t) \
 	GO(xmlHashCopy, pFpp_t) \
+	GO(xmlSAXParseEntity, pFpp_t) \
 	GO(xmlHashScan, vFppp_t) \
 	GO(xmlHashScanFull, vFppp_t) \
 	GO(xmlSchemaSetParserStructuredErrors, vFppp_t) \
 	GO(xmlSchemaSetValidStructuredErrors, vFppp_t) \
 	GO(xmlTextReaderSetErrorHandler, vFppp_t) \
 	GO(xmlHashRemoveEntry, iFppp_t) \
+	GO(xmlSAXUserParseFile, iFppp_t) \
 	GO(xmlXPathRegisterFunc, iFppp_t) \
+	GO(xmlSAXParseDoc, pFppi_t) \
+	GO(xmlSAXParseFile, pFppi_t) \
 	GO(xmlNewCharEncodingHandler, pFppp_t) \
+	GO(xmlSAXParseDTD, pFppp_t) \
 	GO(xmlSchemaSetParserErrors, vFpppp_t) \
 	GO(xmlSchemaSetValidErrors, vFpppp_t) \
+	GO(xmlSAXUserParseMemory, iFpppi_t) \
 	GO(xmlHashRemoveEntry2, iFpppp_t) \
 	GO(xmlHashUpdateEntry, iFpppp_t) \
 	GO(xmlMemSetup, iFpppp_t) \
@@ -64,11 +75,14 @@ typedef void* (*pFppppppi_t)(void*, void*, void*, void*, void*, void*, int32_t);
 	GO(xmlRegisterOutputCallbacks, iFpppp_t) \
 	GO(xmlTextWriterWriteFormatAttribute, iFpppV_t) \
 	GO(xmlTextWriterWriteVFormatAttribute, iFpppA_t) \
+	GO(xmlSAXParseMemory, pFppii_t) \
+	GO(xmlSAXParseFileWithData, pFppip_t) \
 	GO(xmlParserInputBufferCreateIO, pFpppi_t) \
 	GO(xmlOutputBufferCreateIO, pFpppp_t) \
 	GO(xmlSchemaValidateStream, iFppipp_t) \
 	GO(xmlHashRemoveEntry3, iFppppp_t) \
 	GO(xmlHashUpdateEntry2, iFppppp_t) \
+	GO(xmlSAXParseMemoryWithData, pFppiip_t) \
 	GO(xmlCreatePushParserCtxt, pFpppip_t) \
 	GO(xmlSaveToIO, pFppppi_t) \
 	GO(xmlHashScan3, vFpppppp_t) \

@@ -2405,7 +2405,6 @@
 #() pFpLppp
 #() pFppiii
 #() pFppiiu
-#() pFppiip
 #() pFppiup
 #() pFppiLp
 #() pFppipi
@@ -5597,6 +5596,9 @@ wrappedldlinux:
 - pFp:
   - __tls_get_addr
 wrappedlibasound:
+- iFv:
+  - snd_config_update
+  - snd_config_update_free_global
 - iFp:
   - snd_dlclose
   - snd_lib_error_set_handler
@@ -7996,6 +7998,7 @@ wrappedxml2:
   - valuePush
 - pFpp:
   - xmlHashCopy
+  - xmlSAXParseEntity
 - vFppp:
   - xmlHashScan
   - xmlHashScanFull
@@ -8004,12 +8007,19 @@ wrappedxml2:
   - xmlTextReaderSetErrorHandler
 - iFppp:
   - xmlHashRemoveEntry
+  - xmlSAXUserParseFile
   - xmlXPathRegisterFunc
+- pFppi:
+  - xmlSAXParseDoc
+  - xmlSAXParseFile
 - pFppp:
   - xmlNewCharEncodingHandler
+  - xmlSAXParseDTD
 - vFpppp:
   - xmlSchemaSetParserErrors
   - xmlSchemaSetValidErrors
+- iFpppi:
+  - xmlSAXUserParseMemory
 - iFpppp:
   - xmlHashRemoveEntry2
   - xmlHashUpdateEntry
@@ -8020,6 +8030,10 @@ wrappedxml2:
   - xmlTextWriterWriteFormatAttribute
 - iFpppA:
   - xmlTextWriterWriteVFormatAttribute
+- pFppii:
+  - xmlSAXParseMemory
+- pFppip:
+  - xmlSAXParseFileWithData
 - pFpppi:
   - xmlParserInputBufferCreateIO
 - pFpppp:
@@ -8029,6 +8043,8 @@ wrappedxml2:
 - iFppppp:
   - xmlHashRemoveEntry3
   - xmlHashUpdateEntry2
+- pFppiip:
+  - xmlSAXParseMemoryWithData
 - pFpppip:
   - xmlCreatePushParserCtxt
 - pFppppi:
