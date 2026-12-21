@@ -946,7 +946,7 @@ uintptr_t dynarec64_66(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             SMREADLOCK(lock);
             LHU(x2, x1, 0);
             INSHz(xRAX, x2, x3, x4, 1, 0);
@@ -964,7 +964,7 @@ uintptr_t dynarec64_66(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             SH(xRAX, x1, 0);
             SMWRITELOCK(lock);
             break;

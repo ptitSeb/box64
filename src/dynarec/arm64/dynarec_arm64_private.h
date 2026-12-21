@@ -3,6 +3,7 @@
 #define __DYNAREC_ARM_PRIVATE_H_
 
 #include "../dynarec_private.h"
+#include "../dynarec_snapshot.h"
 
 typedef struct x64emu_s x64emu_t;
 typedef struct dynablock_s dynablock_t;
@@ -226,7 +227,21 @@ typedef struct dynarec_arm_s {
     int                 reloc_size;
     uint32_t*           relocs;
     box64env_t*         env;
+#ifdef BOX64_HAVE_SERVER
+    const dynarec_snapshot_t* snapshot;
+    dynarec_literal_t* snapshot_literals;
+    uintptr_t snapshot_guest_rip;
+    const dynarec_lock_snapshot_t* snapshot_locks;
+    dynarec_lock_dependency_t* snapshot_lock_dependencies;
+    size_t snapshot_lock_count;
+#endif
 } dynarec_arm_t;
+
+#ifdef BOX64_HAVE_SERVER
+int DynarecIsLockAddress(dynarec_arm_t* dyn, uintptr_t address, int rip_relative);
+#else
+#define DynarecIsLockAddress(dyn, address, rip_relative) isLockAddress(address)
+#endif
 
 void add_next(dynarec_arm_t *dyn, uintptr_t addr);
 uintptr_t get_closest_next(dynarec_arm_t *dyn, uintptr_t addr);

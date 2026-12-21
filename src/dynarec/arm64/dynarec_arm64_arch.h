@@ -13,6 +13,9 @@
 size_t get_size_arch(dynarec_arm_t* dyn);
 //populate the array
 void* populate_arch(dynarec_arm_t* dyn, void* p, size_t sz);
+#ifdef BOX64_HAVE_SERVER
+int ValidateSnapshotArch(const uint8_t* data, size_t size, unsigned instructions);
+#endif
 #ifdef _WIN32
 #include <winnt.h>
 //adjust flags and cached SIMD/x87 state after a Windows JIT fault

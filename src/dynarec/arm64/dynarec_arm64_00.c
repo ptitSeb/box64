@@ -1886,7 +1886,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ADDx_REGy(x1, x3, x1);
                 }
             }
-            lock=(rex.seg)?0:isLockAddress(u64);
+            lock = !rex.seg && DynarecIsLockAddress(dyn, u64, 0);
             SMREADLOCK(lock);
             LDB(x2, x1, fixedaddress);
             BFIx(xRAX, x2, 0, 8);
@@ -1921,7 +1921,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ADDx_REGy(x1, x3, x1);
                 }
             }
-            lock=(rex.seg)?0:isLockAddress(u64);
+            lock = !rex.seg && DynarecIsLockAddress(dyn, u64, 0);
             SMREADLOCK(lock);
             LDxw(xRAX, x1, fixedaddress);
             break;
@@ -1951,7 +1951,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ADDx_REGy(x1, x3, x1);
                 }
             }
-            lock=(rex.seg)?0:isLockAddress(u64);
+            lock = !rex.seg && DynarecIsLockAddress(dyn, u64, 0);
             STB(xRAX, x1, fixedaddress);
             SMWRITELOCK(lock);
             break;
@@ -1985,7 +1985,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     ADDx_REGy(x1, x3, x1);
                 }
             }
-            lock=(rex.seg)?0:isLockAddress(u64);
+            lock = !rex.seg && DynarecIsLockAddress(dyn, u64, 0);
             STxw(xRAX, x1, fixedaddress);
             SMWRITELOCK(lock);
             break;
@@ -3563,7 +3563,11 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             ret_to_next(dyn, ip, ninst, rex);
             MARK;
             ADDx_U12(xRSP, xRSP, (rex.w?8:4)*2);
-            MOV64x(xRIP, ip);   // move back RIP to the opcode
+            if (dyn->need_reloc) {
+                TABLE64(xRIP, ip);
+            } else {
+                MOV64x(xRIP, ip);
+            }
             CALL_S(const_native_priv, -1);
             jump_to_epilog(dyn, 0, xRIP, ninst);
             *need_epilog = 0;
@@ -3580,7 +3584,11 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             ret_to_next(dyn, ip, ninst, rex);
             MARK;
             ADDx_U12(xRSP, xRSP, (rex.w?8:4)*2);
-            MOV64x(xRIP, ip);   // move back RIP to the opcode
+            if (dyn->need_reloc) {
+                TABLE64(xRIP, ip);
+            } else {
+                MOV64x(xRIP, ip);
+            }
             CALL_S(const_native_priv, -1);
             jump_to_epilog(dyn, 0, xRIP, ninst);
             *need_epilog = 0;
@@ -3590,6 +3598,10 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             SETFLAGS(X_ALL, SF_SET_NODF);    // Hack, set all flags (to an unknown state...)
             NOTEST(x1);
             if (IsBridgeSignature(PK(0), PK(1))) {
+                if (dyn->need_reloc) {
+                    dyn->abort = 1;
+                    return ip;
+                }
                 addr+=2;
                 //BARRIER(BARRIER_FLOAT);
                 INST_NAME("Special Box64 instruction");
@@ -4545,12 +4557,10 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MARK;
                     if (BOX64DRENV(dynarec_callret) && !can_continue) {
                         // jumps out of current dynablock...
-                        j64 = getJumpTableAddress64(addr);
                         if(dyn->need_reloc) {
-                            AddRelocTable64JmpTbl(dyn, ninst, addr, STEP);
-                            TABLE64_(x4, j64);
+                            TABLE64J(x4, addr);
                         } else {
-                            MOV64x(x4, j64);
+                            MOV64x(x4, getJumpTableAddress64(addr));
                         }
                         LDRx_U12(x4, x4, 0);
                         if (BOX64DRENV(dynarec_callret) >= 3)
@@ -5248,9 +5258,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if (BOX64DRENV(dynarec_callret) && !can_continue) {
                         // jumps out of current dynablock...
                         MARK;
-                        j64 = getJumpTableAddress64(addr);
-                        if(dyn->need_reloc) AddRelocTable64RetEndBlock(dyn, ninst, addr, STEP);
-                        TABLE64_(x4, j64);
+                        TABLE64J(x4, addr);
                         LDRx_U12(x4, x4, 0);
                         if (BOX64DRENV(dynarec_callret) >= 3)
                             doLeaveBlock(dyn, ninst, x1, x2, x3);
@@ -5311,9 +5319,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         if (BOX64DRENV(dynarec_callret) && !can_continue) {
                             // jumps out of current dynablock...
                             MARK;
-                            j64 = getJumpTableAddress64(addr);
-                            if(dyn->need_reloc) AddRelocTable64RetEndBlock(dyn, ninst, addr, STEP);
-                            TABLE64_(x4, j64);
+                            TABLE64J(x4, addr);
                             LDRx_U12(x4, x4, 0);
                             if (BOX64DRENV(dynarec_callret) >= 3)
                                 doLeaveBlock(dyn, ninst, x1, x2, x3);

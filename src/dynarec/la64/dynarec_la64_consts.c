@@ -97,6 +97,15 @@ static const uint8_t la64_vpaes_dec_tables_xv[9][32] __attribute__((aligned(32))
 
 #undef LA64_DUP16
 
+static const uint32_t la64_sha256_sigma_pair_rot[6] __attribute__((aligned(16))) = {
+    6,
+    2,
+    11,
+    13,
+    25,
+    22,
+};
+
 uintptr_t getConst(la64_consts_t which)
 {
     switch(which) {
@@ -214,6 +223,7 @@ uintptr_t getConst(la64_consts_t which)
         case const_jmptbl32: return getJumpTable32();
         case const_jmptbl48: return getJumpTable48();
         case const_jmptbl64: return getJumpTable64();
+        case const_sha256_sigma_pair_rot: return (uintptr_t)la64_sha256_sigma_pair_rot;
         case const_context: return (uintptr_t)my_context;
 
         case const_last: dynarec_log(LOG_NONE, "Warning, const last used\n");

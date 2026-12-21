@@ -27,15 +27,6 @@
 #include "elfloader.h"
 #include "../dynarec_helper.h"
 
-static const uint32_t sha256_sigma_pair_rot[6] __attribute__((aligned(16))) = {
-    6,
-    2,
-    11,
-    13,
-    25,
-    22,
-};
-
 uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, rex_t rex, int* ok, int* need_epilog)
 {
     (void)ip;
@@ -165,7 +156,7 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
             SMEND();
             GETIP(addr, x7);
             STORE_XEMU_CALL();
-            if(!box64_wine || FindElfAddress(my_context, ip)) {
+            if(DynarecIsLinuxSyscall(dyn, ip)) {
                 CALL_S(const_x64syscall_linux, -1, 0);
             } else {
                 CALL_S(const_x64syscall, -1, 0);
@@ -761,7 +752,7 @@ uintptr_t dynarec64_0F(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                     int sigma = fpu_get_scratch(dyn);
                     int mix = fpu_get_scratch(dyn);
 
-                    TABLE64_(x4, (uintptr_t)sha256_sigma_pair_rot);
+                    TABLE64C(x4, const_sha256_sigma_pair_rot);
                     VLDREPL_D(sigma, x4, 0);
                     VLDREPL_D(mix, x4, 8);
                     VLDREPL_D(SCRATCH, x4, 16);

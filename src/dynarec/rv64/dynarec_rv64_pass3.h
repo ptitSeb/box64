@@ -28,22 +28,17 @@
     assert(dyn->rvv.bits == dyn->insts[ninst].rvv_exit.bits);
 #define INST_NAME(name) inst_name_pass3(dyn, ninst, name, rex)
 
-#define TABLE64(A, V)                                 \
-    do {                                              \
-        if (dyn->need_reloc && !isTable64(dyn, (V)))  \
-            AddRelocTable64Addr(dyn, ninst, (V), 3);  \
-        int val64offset = Table64(dyn, (V), 3);       \
-        MESSAGE(LOG_DUMP, "  Table64: 0x%lx\n", (V)); \
-        AUIPC(A, SPLIT20(val64offset));               \
-        LD(A, A, SPLIT12(val64offset));               \
+#define TABLE64_EMIT(A, offset)         \
+    do {                                \
+        int val64offset = (offset);     \
+        AUIPC(A, SPLIT20(val64offset)); \
+        LD(A, A, SPLIT12(val64offset)); \
     } while (0)
-#define TABLE64_(A, V)                                \
-    do {                                              \
-        int val64offset = Table64(dyn, (V), 3);       \
-        MESSAGE(LOG_DUMP, "  Table64: 0x%lx\n", (V)); \
-        AUIPC(A, SPLIT20(val64offset));               \
-        LD(A, A, SPLIT12(val64offset));               \
-    } while (0)
+#define TABLE64(A, V)    TABLE64_EMIT(A, Table64GuestAddress(dyn, ninst, (V), 3))
+#define TABLE64_(A, V)   TABLE64_EMIT(A, Table64(dyn, (V), 3))
+#define TABLE64C(A, V)   TABLE64_EMIT(A, Table64RelocConst(dyn, (V), 3))
+#define TABLE64J(A, V)   TABLE64_EMIT(A, Table64JumpTarget(dyn, ninst, (V), 3))
+#define TABLE64RET(A, V) TABLE64_EMIT(A, Table64ReturnTarget(dyn, ninst, (V), 3))
 #define FTABLE64(A, V)                              \
     do {                                            \
         mmx87_regs_t v = { .d = V };                \
@@ -52,31 +47,6 @@
         AUIPC(x1, SPLIT20(val64offset));            \
         FLD(A, x1, SPLIT12(val64offset));           \
     } while (0)
-#define TABLE64C(A, V)                                       \
-    do {                                                     \
-        if (dyn->need_reloc && !isTable64(dyn, getConst(V))) \
-            AddRelocTable64Const(dyn, ninst, (V), 3);        \
-        int val64offset = Table64(dyn, getConst(V), 3);      \
-        MESSAGE(LOG_DUMP, "  Table64: 0x%lx\n", (V));        \
-        AUIPC(A, SPLIT20(val64offset));                      \
-        LD(A, A, SPLIT12(val64offset));                      \
-    } while (0)
-
-#define DEFAULT_VECTOR                                                                                                                  \
-    if (BOX64ENV(dynarec_log) >= LOG_INFO || (dyn->need_dump && dyn->need_dump != 3) || BOX64ENV(dynarec_missing) == 2) {                \
-        dynarec_log(LOG_NONE, "%p: Dynarec fallback to scalar version because of %s Opcode ", (void*)ip, rex.is32bits ? "x86" : "x64"); \
-        zydis_dec_t* dec = rex.is32bits ? my_context->dec32 : my_context->dec;                                                          \
-        if (dec) {                                                                                                                      \
-            dynarec_log_prefix(0, LOG_NONE, "%s", DecodeX64Trace(dec, dyn->insts[ninst].x64.addr, 1));                                  \
-        } else {                                                                                                                        \
-            dynarec_log_prefix(0, LOG_NONE, "%02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X",               \
-                PKip(0), PKip(1), PKip(2), PKip(3), PKip(4), PKip(5), PKip(6), PKip(7), PKip(8), PKip(9),                               \
-                PKip(10), PKip(11), PKip(12), PKip(13), PKip(14));                                                                      \
-        }                                                                                                                               \
-        PrintFunctionAddr(ip, " => ");                                                                                                  \
-        dynarec_log_prefix(0, LOG_NONE, "\n");                                                                                          \
-    }                                                                                                                                   \
-    return 0
 #define CALLRET_RET(A)                                                          \
     do {                                                                        \
         if((A) && (BOX64DRENV(dynarec_callret)>1) && !dyn->always_test) {                            \

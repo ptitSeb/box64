@@ -314,6 +314,27 @@ static const void* get_vframe(const ucontext_t* p, size_t* vlenb)
     return vs->datap;
 }
 
+#ifdef BOX64_HAVE_SERVER
+int ValidateSnapshotArch(const uint8_t* data, size_t size, unsigned instructions)
+{
+    if (!size)
+        return 1;
+    ++instructions; // RISC-V also records the state before the first instruction.
+    while (size >= sizeof(arch_arch_t)) {
+        arch_arch_t arch;
+        memcpy(&arch, data, sizeof(arch));
+        size_t bytes = sizeof_arch(&arch);
+        unsigned count = arch.seq + 1;
+        if (bytes > size || count > instructions)
+            return 0;
+        instructions -= count;
+        data += bytes;
+        size -= bytes;
+    }
+    return !size && !instructions;
+}
+#endif
+
 void* populate_arch(dynarec_rv64_t* dyn, void* p, size_t sz)
 {
     arch_build_t build = {0};

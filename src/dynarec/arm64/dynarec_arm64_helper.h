@@ -1137,6 +1137,7 @@
 #endif
 #ifndef TABLE64_
 #define TABLE64_(A, V)
+#define TABLE64J(A, V)
 #endif
 #ifndef FTABLE64
 #define FTABLE64(A, V)

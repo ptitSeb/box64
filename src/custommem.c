@@ -2247,6 +2247,35 @@ void protectDBJumpTable(uintptr_t addr, size_t size, void* jump, void* ref)
     UNLOCK_PROT();
 }
 
+int withReadOnlyDBProtection(uintptr_t addr, size_t size, size_t read_size, int (*action)(void*), void* data)
+{
+    uintptr_t end = addr + read_size;
+    const uint32_t mask = PROT_READ | PROT_WRITE | PROT_EXEC | PROT_DYN;
+    LOCK_PROT();
+    int ready = 1;
+    for (uintptr_t page = ALIGN_DOWN(addr); page < end; page += box64_pagesize) {
+        uint32_t prot;
+        uintptr_t limit;
+        if(!rb_get_end(memprot, page, &prot, &limit) || limit < page + box64_pagesize ||
+           ((prot & mask) != (PROT_READ | PROT_EXEC) &&
+            (prot & mask) != (PROT_READ | PROT_EXEC | PROT_DYNAREC_R))) {
+            ready = 0;
+            break;
+        }
+        if (page < addr + size && applyDBHostPageProtection_locked(page, page + box64_pagesize, prot, addr, addr + size, 1)) {
+            cleanDBFromAddressRange(page, box64_pagesize, 2);
+            ready = 0;
+            break;
+        }
+    }
+    if (ready) {
+        setGuestDynProtection_locked(addr, size);
+        ready = action(data);
+    }
+    UNLOCK_PROT();
+    return ready;
+}
+
 // Remove the Write flag from an adress range, so DB can be executed safely
 void protectDB(uintptr_t addr, uintptr_t size)
 {
@@ -3419,6 +3448,16 @@ int isLockAddress(uintptr_t addr)
 {
     khint_t k = kh_get(lockaddress, lockaddress, addr);
     return (k==kh_end(lockaddress))?0:1;
+}
+
+size_t copyLockAddresses(uintptr_t* addresses, size_t capacity)
+{
+    size_t count = kh_size(lockaddress);
+    if (count <= capacity)
+        for (khint_t k = kh_begin(lockaddress); k != kh_end(lockaddress); ++k)
+            if (kh_exist(lockaddress, k))
+                *addresses++ = kh_key(lockaddress, k);
+    return count;
 }
 #endif
 

@@ -49,6 +49,7 @@
 #include "library.h"
 #include "core.h"
 #include "env.h"
+#include "box64server.h"
 #include "cleanup.h"
 #include "freq.h"
 #include "hostext.h"
@@ -1555,6 +1556,9 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
     }
     // deferred init
     setupTraceInit();
+#ifdef BOX64_HAVE_SERVER
+    Box64ServerStart();
+#endif
     RunDeferredElfInit(emu);
     // update TLS of main elf
     RefreshElfTLS(elf_header, emu);

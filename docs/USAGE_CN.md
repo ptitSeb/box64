@@ -58,6 +58,14 @@ BOX64_DYNAREC_CALLRET=1
 
 ## 性能
 
+### BOX64_DYNACACHE
+
+在 Linux ARM64、RISC-V 64 和 LoongArch64 上使用 box64server 缓存由文件映射的客户机代码所生成的动态重编译块。同一用户运行的 Box64 进程共享一个服务器和缓存，默认位于 `~/.cache/box64`，或位于 `$XDG_CACHE_HOME/box64`，上限为 4 GiB。在可写模式下，服务器会删除旧格式和无效的文件，并在需要空间时优先删除最久未使用的文件。
+
+ * 0: 在本地编译代码块。
+ * 1: 加载已缓存的代码块，并将符合条件的未命中块排入服务器队列进行编译和存储。 [默认值]
+ * 2: 以只读方式打开缓存，未命中时在本地编译。
+
 ### BOX64_DYNAREC
 
 启用或禁用动态重编译器（DynaRec）。如果在支持的架构上构建时开启了 DynaRec 支持，则默认为 1。 在 WowBox64 中可用。
@@ -433,7 +441,7 @@ SSE Flush to 0 FLAGS的行为，同时追踪 SSE 异常 FLAGS。 在 WowBox64 �
 
 ### BOX64_UNITYPLAYER
 
-检测 UnityPlayer 并应用保守设置。 在 WowBox64 中可用。
+检测 UnityPlayer 并应用保守设置。 在 Box64EC 中可用。
 
  * 0: 不执行任何操作。
  * 1: 检测 UnityPlayer（Windows 或 Linux），并在检测到时应用 BOX64_UNITY=1。 [默认值]

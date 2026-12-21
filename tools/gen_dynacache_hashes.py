@@ -9,6 +9,15 @@ from typing import List, Set, Tuple
 
 
 ARCH_DIRS = ("arm64", "la64", "rv64", "ppc64le")
+ABI_HEADERS = (
+    "src/emu/x64emu_private.h",
+    "src/emu/x64run_private.h",
+    "src/include/box64context.h",
+    "src/include/box64cpu.h",
+    "src/include/custommem.h",
+    "src/include/env.h",
+    "src/include/hostext.h",
+)
 GROUPS = (
     ("COMMON", Path("src/dynarec"), set(ARCH_DIRS)),
     ("ARM64", Path("src/dynarec/arm64"), set()),
@@ -49,6 +58,8 @@ def render_header(root: Path) -> str:
         files = iter_files(base, excluded_dirs)
         if not files:
             raise RuntimeError(f"no files found for {name.lower()} hash in {base}")
+        if name == "COMMON":
+            files.extend(root / header for header in ABI_HEADERS)
         values.append((name, hash_files(root, files)))
     hashes = dict(values)
 

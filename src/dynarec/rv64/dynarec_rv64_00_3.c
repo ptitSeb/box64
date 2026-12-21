@@ -559,6 +559,10 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack, set all flags (to an unknown state...)
             SKIPTEST(x1);
             if (IsBridgeSignature(PK(0), PK(1))) {
+                if (dyn->need_reloc) {
+                    dyn->abort = 1;
+                    return ip;
+                }
                 addr += 2;
                 BARRIER(BARRIER_FLOAT);
                 INST_NAME("Special Box64 instruction");
@@ -1353,11 +1357,10 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     dyn->rvv.bits = 0;
                     if (BOX64DRENV(dynarec_callret) && !can_continue) {
                         // jumps out of current dynablock...
-                        j64 = getJumpTableAddress64(addr);
                         if (dyn->need_reloc) {
-                            AddRelocTable64JmpTbl(dyn, ninst, addr, STEP);
-                            TABLE64_(x4, j64);
+                            TABLE64J(x4, addr);
                         } else {
+                            j64 = getJumpTableAddress64(addr);
                             MOV64x(x4, j64);
                         }
                         LD(x4, x4, 0);
@@ -1981,9 +1984,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     dyn->rvv.bits = 0;
                     if (BOX64DRENV(dynarec_callret) && !can_continue) {
                         // jumps out of current dynablock...
-                        j64 = getJumpTableAddress64(addr);
-                        if(dyn->need_reloc) AddRelocTable64RetEndBlock(dyn, ninst, addr, STEP);
-                        TABLE64_(x4, j64);
+                        TABLE64RET(x4, addr);
                         LD(x4, x4, 0);
                         if (BOX64DRENV(dynarec_callret) >= 3)
                             doLeaveBlock(dyn, ninst, x5, x6, x7);
@@ -2052,9 +2053,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         dyn->rvv.bits = 0;
                         if (BOX64DRENV(dynarec_callret) && !can_continue) {
                             // jumps out of current dynablock...
-                            j64 = getJumpTableAddress64(addr);
-                            if(dyn->need_reloc) AddRelocTable64RetEndBlock(dyn, ninst, addr, STEP);
-                            TABLE64_(x4, j64);
+                            TABLE64RET(x4, addr);
                             LD(x4, x4, 0);
                             if (BOX64DRENV(dynarec_callret) >= 3)
                                 doLeaveBlock(dyn, ninst, x5, x6, x7);

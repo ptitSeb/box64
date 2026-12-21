@@ -58,6 +58,14 @@ Shared options can also be defined in a special `[*]` section. Those settings ap
 
 ## Performance
 
+### BOX64_DYNACACHE
+
+Use box64server to cache dynablocks for file-backed guest code on Linux ARM64, RISC-V 64, and LoongArch64. Box64 processes running as the same user share one server and one cache of up to 4 GiB at `~/.cache/box64` or `$XDG_CACHE_HOME/box64`. In writable mode, the server removes obsolete and invalid files and evicts the least recently used files when it needs space.
+
+ * 0: Compile blocks locally.
+ * 1: Load cached blocks and queue eligible misses for compilation and storage. [Default]
+ * 2: Open the cache read-only and compile misses locally.
+
 ### BOX64_DYNAREC
 
 Enable/disable the Dynamic Recompiler (a.k.a DynaRec). This option defaults to 1 if it's enabled in the build options for a supported architecture. Available in WowBox64 and Box64EC.

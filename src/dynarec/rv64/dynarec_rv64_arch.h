@@ -14,6 +14,9 @@
 size_t get_size_arch(dynarec_rv64_t* dyn);
 //populate the array
 void* populate_arch(dynarec_rv64_t* dyn, void* p, size_t sz);
+#ifdef BOX64_HAVE_SERVER
+int ValidateSnapshotArch(const uint8_t* data, size_t size, unsigned instructions);
+#endif
 //adjust flags and more
 void adjust_arch(dynablock_t* db, x64emu_t* emu, ucontext_t* p, uintptr_t x64pc);
 // get if instruction can be regenerated for unaligned access
