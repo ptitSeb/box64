@@ -95,7 +95,7 @@ GOM(FT_Glyph_Get_CBox, vFEpuBLLLL_)
 GOM(FT_GlyphSlot_Own_Bitmap, iFEp)
 //GO(FT_Glyph_Stroke, iFppC)
 //GO(FT_Glyph_StrokeBorder, iFppCC)
-//GO(FT_Glyph_To_Bitmap, iFpupC)
+GOM(FT_Glyph_To_Bitmap, iFEpurll_C)
 GOM(FT_Glyph_Transform, iFEprllll_rll_)
 //GO(FT_Gzip_Uncompress, 
 GOM(FT_Has_PS_Glyph_Names, iFEp)
