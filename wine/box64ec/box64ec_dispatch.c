@@ -132,6 +132,21 @@ void Box64EC_EmulateSyscall(void* opaque)
     x64emu_t* emu = opaque;
     EXCEPTION_RECORD rec;
 
+    #ifdef WOA
+    // HACK: WoA's generic syscall thunk ALWAYS copies 208 bytes starting at RSP+0x28 (return address + Windows x64 shadow space).
+    // This can cause stack corruption if the stack is too close to the StackBase.
+    // Use our existing dispatcher to handle the syscall safely.
+    const NT_TIB* tib = (const NT_TIB*)NtCurrentTeb();
+    if (emu && (uintptr_t)tib->StackBase - R_RSP < 0xF8 /* 208 bytes + 0x28 */ &&
+        (R_RIP & 0xfff /* page offset */) && *(const uint8_t*)R_RIP == 0xC3 /* RET */) {
+        uintptr_t target = Box64EC_GetSyscallEntry(R_EAX);
+        if (target && Box64EC_IsEcCode(target)) {
+            R_RCX = R_R10;
+            Box64EC_RequestExitToNative(emu, target);
+            return;
+        }
+    }
+    #endif
     raise_emulation_syscall_kiuser(emu, 0);
     memset(&rec, 0, sizeof(rec));
     rec.ExceptionCode = (NTSTATUS)0x40000039;

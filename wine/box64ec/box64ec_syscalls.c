@@ -24,6 +24,8 @@ NTSYSAPI void* WINAPI RtlImageDirectoryEntryToData(HMODULE, BOOLEAN, USHORT, ULO
 NTSTATUS WINAPI NtAllocateVirtualMemoryEx(HANDLE, PVOID*, SIZE_T*, ULONG, ULONG, MEM_EXTENDED_PARAMETER*, ULONG);
 NTSYSAPI NTSTATUS WINAPI NtFlushInstructionCache(HANDLE process, const void* address, SIZE_T size);
 void* Box64EC_NtContinueStub;
+static const uintptr_t* syscall_entries;
+static uint32_t syscall_count;
 #else
 void* Box64EC_WineSyscallDispatcher;
 uint64_t Box64EC_NtContinueSyscallId = 0x43;
@@ -114,6 +116,11 @@ static NTSTATUS create_native_continue_stub(uint32_t index)
     return STATUS_SUCCESS;
 }
 
+uintptr_t Box64EC_GetSyscallEntry(uint32_t index)
+{
+    return index < syscall_count ? syscall_entries[index] : 0;
+}
+
 static NTSTATUS resolve_native_continue(HMODULE ntdll)
 {
     uintptr_t entry = (uintptr_t)RtlFindExportedRoutineByName(ntdll, "NtContinue");
@@ -123,6 +130,8 @@ static NTSTATUS resolve_native_continue(HMODULE ntdll)
     if (!entry || !entries || !count)
         return STATUS_NOT_SUPPORTED;
 
+    syscall_entries = entries;
+    syscall_count = *count;
     uintptr_t implementation = ntdll_native_entry(ntdll, entry);
     for (uint32_t index = 0; index < *count && index <= UINT16_MAX; ++index)
         if (entries[index] == implementation)
