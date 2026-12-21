@@ -93,6 +93,8 @@ if((LARCH64 OR ARM_DYNAREC OR RV64_DYNAREC) AND NOT ANDROID)
     set_tests_properties(nativeCallSignalContext_nocosim PROPERTIES TIMEOUT 10)
 endif()
 
+box64_add_test(fisttp_m64_boundary_interpreter 40 ENV "BOX64_DYNAREC=0" DISABLED_ON_ANDROID)
+
 if(BOX32)
     box64_add_test(bootSyscall_32bits 01 32BIT)
     box64_add_test(bootSyscallC_32bits 02 32BIT)
@@ -120,13 +122,4 @@ if(BOX32)
     box64_add_test(bswap_32bits 23 32BIT)
     box64_add_test(arpl_32bits 27 32BIT)
     box64_add_test(mmx_32bits 28 32BIT)
-endif()
-
-# Optional guest binary built by the x87 regression CI job.
-set(BOX64_FISTTP_TEST_BINARY "" CACHE FILEPATH "Path to x86-64 FISTTP regression executable")
-if(BOX64_FISTTP_TEST_BINARY AND NOT ANDROID)
-    add_test(NAME fisttp_m64_boundary_interpreter
-        COMMAND ${CMAKE_BINARY_DIR}/${BOX64} "${BOX64_FISTTP_TEST_BINARY}")
-    set_tests_properties(fisttp_m64_boundary_interpreter PROPERTIES
-        ENVIRONMENT "BOX64_DYNAREC=0" TIMEOUT 30)
 endif()

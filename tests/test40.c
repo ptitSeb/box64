@@ -1,6 +1,5 @@
-/* Build with an x86-64 C compiler: cc -O2 test_fisttp_m64_boundary.c -o test_fisttp_m64_boundary
- * Run natively and with BOX64_DYNAREC=0 box64 ./test_fisttp_m64_boundary.
- */
+// SPDX-License-Identifier: MIT
+// Build with: gcc -O2 -Wall -Wextra -no-pie test40.c -o test40
 #include <stdint.h>
 #include <stdio.h>
 #include <math.h>
@@ -30,6 +29,8 @@ int main(void)
             uint16_t sw;
             __asm__ volatile("fnclex\n\tfldl %2\n\tfisttpll %0\n\tfnstsw %1"
                 : "=m"(result), "=m"(sw) : "m"(cases[i].input) : "st");
+            printf("mode=%u case=%u result=%016llx IE=%u\n",
+                mode, i, (unsigned long long)result, sw & 1u);
             if (result != cases[i].expected || (sw & 1u) != cases[i].invalid) {
                 fprintf(stderr, "FISTTP failed: mode=%u case=%u result=%016llx IE=%u\n",
                     mode, i, (unsigned long long)result, sw & 1u);
