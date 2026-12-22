@@ -167,7 +167,7 @@ void emit_cmp8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
     }
 }
 
-// emit CMP8 instruction, from cmp s1 , 0, using s3 and s4 as scratch
+// emit CMP8 instruction, from cmp s1, 0, using s3 and s4 as scratch
 void emit_cmp8_0(dynarec_rv64_t* dyn, int ninst, int s1, int s3, int s4)
 {
     CLEAR_FLAGS();
@@ -259,7 +259,7 @@ void emit_cmp16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
     }
 }
 
-// emit CMP16 instruction, from cmp s1 , #0, using s3 and s4 as scratch
+// emit CMP16 instruction, from cmp s1, #0, using s3 and s4 as scratch
 void emit_cmp16_0(dynarec_rv64_t* dyn, int ninst, int s1, int s3, int s4)
 {
     CLEAR_FLAGS();

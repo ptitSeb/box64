@@ -20,7 +20,7 @@
 #include "dynarec_rv64_functions.h"
 #include "../dynarec_helper.h"
 
-// emit SHL8 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL8 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -93,7 +93,7 @@ void emit_shl8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int 
     }
 }
 
-// emit SHR8 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SHR8 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_shr8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -138,7 +138,7 @@ void emit_shr8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SAR8 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SAR8 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_sar8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -183,7 +183,7 @@ void emit_sar8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHL8 instruction, from s1 , shift s2, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL8 instruction, from s1, shift s2, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     // s2 is not 0 here and is 1..1f/3f
@@ -231,7 +231,7 @@ void emit_shl8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHR8 instruction, from s1 , shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
+// emit SHR8 instruction, from s1, shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
 void emit_shr8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     int64_t j64;
@@ -278,7 +278,7 @@ void emit_shr8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SAR8 instruction, from s1 , shift s2 (!0 and and'd already), store result in s1 using s3, s4 and s5 as scratch
+// emit SAR8 instruction, from s1, shift s2 (!0 and and'd already), store result in s1 using s3, s4 and s5 as scratch
 void emit_sar8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     int64_t j64;
@@ -324,7 +324,7 @@ void emit_sar8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHL16 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL16 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -396,7 +396,7 @@ void emit_shl16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
     }
 }
 
-// emit SHR16 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SHR16 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_shr16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -442,7 +442,7 @@ void emit_shr16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SAR16 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SAR16 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_sar16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) return;
@@ -488,7 +488,7 @@ void emit_sar16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
 }
 
 
-// emit SHL16 instruction, from s1 , shift s2, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL16 instruction, from s1, shift s2, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     // s2 is not 0 here and is 1..1f/3f
@@ -535,7 +535,7 @@ void emit_shl16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHR16 instruction, from s1 , shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
+// emit SHR16 instruction, from s1, shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
 void emit_shr16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     int64_t j64;
@@ -583,7 +583,7 @@ void emit_shr16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SAR16 instruction, from s1 , shift s2 (!0 and and'd already), store result in s1 using s3, s4 and s5 as scratch
+// emit SAR16 instruction, from s1, shift s2 (!0 and and'd already), store result in s1 using s3, s4 and s5 as scratch
 void emit_sar16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, int s5)
 {
     int64_t j64;
@@ -629,7 +629,7 @@ void emit_sar16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHL32 instruction, from s1 , shift s2, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL32 instruction, from s1, shift s2, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3, int s4, int s5)
 {
     // s2 is not 0 here and is 1..1f/3f
@@ -689,7 +689,7 @@ void emit_shl32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     }
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
-// emit SHL32 instruction, from s1 , constant c, store result in s1 using s3, s4 and s5 as scratch
+// emit SHL32 instruction, from s1, constant c, store result in s1 using s3, s4 and s5 as scratch
 void emit_shl32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, int s3, int s4, int s5)
 {
     if (!c) {
@@ -747,7 +747,7 @@ void emit_shl32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHR32 instruction, from s1 , shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
+// emit SHR32 instruction, from s1, shift s2 (!0 and and'd already), store result in s1 using s3 and s4 as scratch
 void emit_shr32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3, int s4)
 {
     int64_t j64;
@@ -803,7 +803,7 @@ void emit_shr32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHR32 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit SHR32 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_shr32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, int s3, int s4)
 {
     if (!c) return;
@@ -868,7 +868,7 @@ void emit_shr32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SAR32 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit SAR32 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_sar32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, int s3, int s4)
 {
     if (!c) {
@@ -1210,7 +1210,7 @@ void emit_rcl8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int 
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 8);
-    OR(s1, s1, s3); // insert CF to bit 8
+    OR(s1, s1, s3); // insert CF into bit 8
 
     IFX (X_CF) {
         ANDI(xFlags, xFlags, ~(1UL << F_CF));
@@ -1246,7 +1246,7 @@ void emit_rcr8c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int 
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 8);
-    OR(s1, s1, s3); // insert CF to bit 8
+    OR(s1, s1, s3); // insert CF into bit 8
 
     IFX (X_CF) {
         ANDI(xFlags, xFlags, ~(1UL << F_CF));
@@ -1288,7 +1288,7 @@ void emit_rcl8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 8);
-    OR(s1, s1, s3); // insert CF to bit 8
+    OR(s1, s1, s3); // insert CF into bit 8
     SLLI(s3, s1, 9);
     OR(s1, s1, s3); // duplicate the byte at bits 9..16
 
@@ -1336,7 +1336,7 @@ void emit_rcr8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 8);
-    OR(s1, s1, s3); // insert CF to bit 8
+    OR(s1, s1, s3); // insert CF into bit 8
     SLLI(s3, s1, 9);
     OR(s1, s1, s3); // duplicate the byte at bits 9..16
 
@@ -1442,7 +1442,7 @@ void emit_rcl16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 16);
-    OR(s1, s1, s3); // insert CF to bit 16
+    OR(s1, s1, s3); // insert CF into bit 16
     SLLI(s3, s1, 17);
     OR(s1, s1, s3); // duplicate the word at bits 17..32
 
@@ -1488,7 +1488,7 @@ void emit_rcr16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 16);
-    OR(s1, s1, s3); // insert CF to bit 16
+    OR(s1, s1, s3); // insert CF into bit 16
     SLLI(s3, s1, 17);
     OR(s1, s1, s3); // duplicate the word at bits 17..32
 
@@ -1749,7 +1749,7 @@ void emit_rol16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit ROL32 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit ROL32 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_rol32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, int s3, int s4)
 {
     c &= rex.w ? 0x3f : 0x1f;
@@ -1794,7 +1794,7 @@ void emit_rol32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit ROR16 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit ROR16 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_ror16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4)
 {
     c &= 0x1f;
@@ -1826,7 +1826,7 @@ void emit_ror16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit ROR32 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit ROR32 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_ror32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, int s3, int s4)
 {
     c &= rex.w ? 0x3f : 0x1f;
@@ -1871,7 +1871,7 @@ void emit_ror32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, uint32_t c, 
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit SHRD32 instruction, from s1, fill s2 , constant c, store result in s1 using s3 and s4 as scratch
+// emit SHRD32 instruction, from s1, fill s2, constant c, store result in s1 using s3 and s4 as scratch
 void emit_shrd32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, uint32_t c, int s3, int s4, int s5)
 {
     CLEAR_FLAGS();
@@ -2393,7 +2393,7 @@ void emit_shrd16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4,
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit RCL16 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit RCL16 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_rcl16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4)
 {
     if (!(c % 17)) return;
@@ -2414,7 +2414,7 @@ void emit_rcl16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 16);
-    OR(s1, s1, s3); // insert CF to bit 16
+    OR(s1, s1, s3); // insert CF into bit 16
 
     SLLI(s4, s1, 47 + c);
     SLLI(s3, s4, 1);
@@ -2431,7 +2431,7 @@ void emit_rcl16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
     if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
 }
 
-// emit RCR16 instruction, from s1 , constant c, store result in s1 using s3 and s4 as scratch
+// emit RCR16 instruction, from s1, constant c, store result in s1 using s3 and s4 as scratch
 void emit_rcr16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int s4)
 {
     if (!(c % 17)) return;
@@ -2451,7 +2451,7 @@ void emit_rcr16c(dynarec_rv64_t* dyn, int ninst, int s1, uint32_t c, int s3, int
 
     ANDI(s3, xFlags, 1 << F_CF);
     SLLI(s3, s3, 16);
-    OR(s1, s1, s3); // insert CF to bit 16
+    OR(s1, s1, s3); // insert CF into bit 16
 
     SRLI(s3, s1, c);
     SLLI(s1, s1, 17 - c);
