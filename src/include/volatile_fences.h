@@ -2,6 +2,7 @@
 #ifndef __VOLATILE_FENCES_H__
 #define __VOLATILE_FENCES_H__
 
+#include <stddef.h>
 #include <stdint.h>
 
 // Central registry for volatile memory-model annotations that make the x86 memory model work on weakly-ordered hosts.
@@ -28,6 +29,10 @@ void VolatileFenceAddMetadataPoint(uintptr_t ip);
 
 // Strongmem level for ip.
 int VolatileFenceGetLevel(uintptr_t ip, int default_level, int* needs_fence);
+
+// Pack two addresses per byte. Each nibble holds the level and an explicit fence bit.
+#define VOLATILE_FENCE_BIT 8
+void VolatileFenceCopy(uintptr_t ip, size_t size, int default_level, uint8_t* out);
 
 // Whether the Unity workaround needs a fence for this memory access.
 int VolatileFenceNeedsUnityFence(uintptr_t ip, int64_t disp);

@@ -71,6 +71,14 @@
       "1": "输出 elfloader 调试信息。"
     }
   },
+  "BOX64_DYNACACHE": {
+    "description": "在 Linux ARM64、RISC-V 64 和 LoongArch64 上使用 box64server 缓存由文件映射的客户机代码所生成的动态重编译块。同一用户运行的 Box64 进程共享一个服务器和缓存，默认位于 `~/.cache/box64`，或位于 `$XDG_CACHE_HOME/box64`，上限为 4 GiB。在可写模式下，服务器会删除旧格式和无效的文件，并在需要空间时优先删除最久未使用的文件。",
+    "options": {
+      "0": "在本地编译代码块。",
+      "1": "加载已缓存的代码块，并将符合条件的未命中块排入服务器队列进行编译和存储。",
+      "2": "以只读方式打开缓存，未命中时在本地编译。"
+    }
+  },
   "BOX64_DYNAREC": {
     "description": "启用或禁用动态重编译器（DynaRec）。如果在支持的架构上构建时开启了 DynaRec 支持，则默认为 1。",
     "options": {
@@ -325,43 +333,6 @@
     "options": {
       "0": "允许在信号处理器中使用 DynaRec。",
       "1": "仅在信号处理器中使用解释器（与 v0.3.8 及更早版本相同）。"
-    }
-  },
-  "BOX64_DYNACACHE": {
-    "description": "启用或禁用动态重编译器缓存（DynaCache）。此选项默认为 1（启用）。DynaCache 默认将文件写入 home 文件夹，生成新缓存文件时会根据 BOX64_DYNACACHE_LIMIT 控制文件夹大小。",
-    "options": {
-      "0": "禁用 DynaCache。",
-      "1": "启用 DynaCache。",
-      "2": "使用已有的 DynaCache 文件，但不生成新的。"
-    }
-  },
-  "BOX64_DYNACACHE_FOLDER": {
-    "description": "设置 DynaCache 文件的文件夹。默认为 $XDG_CACHE_HOME/box64，如果 $XDG_CACHE_HOME 未设置则为 $HOME/.cache/box64。",
-    "options": {
-      "XXXX": "使用文件夹 XXXX 存储 DynaCache 文件。"
-    }
-  },
-  "BOX64_DYNACACHE_LIMIT": {
-    "description": "DynaCache 文件夹的最大大小（MiB）。超过限制时，会先删除无效的 DynaCache 文件，如仍超限再删除最旧的有效文件。默认大小为 2048MiB。",
-    "options": {
-      "0": "不限制 DynaCache 文件夹大小。",
-      "XXXX": "先删除无效缓存文件，如仍超限再删除最旧的有效缓存文件，将 DynaCache 文件夹保持在 XXXX MiB 以下。",
-      "2048": "默认值为 2048 MiB。"
-    }
-  },
-  "BOX64_DYNACACHE_COMPRESS": {
-    "description": "设置是否压缩磁盘上的 DynaCache 文件。",
-    "options": {
-      "0": "不压缩 DynaCache 文件。",
-      "1": "使用 Zlib 最快压缩级别压缩 DynaCache 文件。",
-      "2": "使用 Zlib 默认压缩级别压缩 DynaCache 文件。"
-    }
-  },
-  "BOX64_DYNACACHE_MIN": {
-    "description": "DynaCache 写入磁盘的最小大小（KB）。默认大小为 30KB。",
-    "options": {
-      "XXXX": "设置将缓存写入磁盘的最小 DynaRec 代码大小（XXXX KB），小于此值将不会保存到磁盘。",
-      "30": "默认值为 30 KB。"
     }
   },
   "BOX64_EMULATED_LIBS": {

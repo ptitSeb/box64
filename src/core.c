@@ -49,7 +49,7 @@
 #include "library.h"
 #include "core.h"
 #include "env.h"
-#include "dynacache.h"
+#include "box64server.h"
 #include "cleanup.h"
 #include "freq.h"
 #include "hostext.h"
@@ -366,8 +366,6 @@ void PrintHelp() {
     PrintfFtrace(0, "\t-h, --help             print this and quit\n");
     PrintfFtrace(0, "\t-k, --kill-all         kill all box64 instances\n");
     PrintfFtrace(0, "\t-t, --test             run a unit test\n");
-    PrintfFtrace(0, "\t--dynacache-list       list of DynaCache file and their validity\n");
-    PrintfFtrace(0, "\t--dynacache-clean      remove invalid DynaCache files\n");
 }
 
 void KillAllInstances()
@@ -716,7 +714,6 @@ void endBox64()
     if(!my_context || box64_quit)
         return;
 
-    SerializeAllMapping();   // just to be safe
     // then call all the fini
     dynarec_log(LOG_DEBUG, "endBox64() called\n");
     box64_quit = 1;
@@ -764,7 +761,6 @@ void endBox64()
     #ifndef STATICBUILD
     guest_alloc_fini();
     #endif
-    SerializeAllMapping();   // to be safe
     FreeBox64Context(&my_context);
     #ifdef DYNAREC
     // disable dynarec now
@@ -868,24 +864,6 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
         }
         if (!strcmp(prog, "-k") || !strcmp(prog, "--kill-all")) {
             KillAllInstances();
-            #ifdef DYNAREC
-            DetectHostCpuFeatures();
-            #endif
-            DynaCacheClean();
-            exit(0);
-        }
-        if(!strcmp(prog, "-dl") || !strcmp(prog, "--dynacache-list")) {
-            #ifdef DYNAREC
-            DetectHostCpuFeatures();
-            #endif
-            DynaCacheList(argv[nextarg+1]);
-            exit(0);
-        }
-        if(!strcmp(prog, "-dc") || !strcmp(prog, "--dynacache-clean")) {
-            #ifdef DYNAREC
-            DetectHostCpuFeatures();
-            #endif
-            DynaCacheClean();
             exit(0);
         }
         // other options?
@@ -1578,6 +1556,9 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
     }
     // deferred init
     setupTraceInit();
+#ifdef BOX64_HAVE_SERVER
+    Box64ServerStart();
+#endif
     RunDeferredElfInit(emu);
     // update TLS of main elf
     RefreshElfTLS(elf_header, emu);

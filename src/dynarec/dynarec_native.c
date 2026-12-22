@@ -20,9 +20,20 @@
 #include "dynablock.h"
 #include "dynablock_private.h"
 #include "alternate.h"
+#include "box64server.h"
+#ifdef BOX64_HAVE_SERVER
+#include "sigtools.h"
+#include "volatile_fences.h"
+#endif
 
 #include "dynarec_native.h"
 #include "dynarec_arch.h"
+#if (defined(ARM64) || defined(RV64) || defined(LA64)) && !defined(__WIN32)
+#include "elfloader.h"
+#endif
+#ifdef BOX64_HAVE_SERVER
+#include <sys/mman.h>
+#endif
 #include "dynarec_next.h"
 #include "gdbjit.h"
 #include "khash.h"
@@ -236,8 +247,35 @@ int isTable64(dynarec_native_t *dyn, uint64_t val)
     return 1;
 }
 // add a value to table64 (if needed) and gives back the imm19 to use in LDR_literal
+#ifdef BOX64_HAVE_SERVER
+int Table64SnapshotLiteral(dynarec_native_t* dyn, uint64_t value, uint32_t kind, int pass)
+{
+    if (dyn->snapshot->relocate && (kind == DYNAREC_LITERAL_GUEST_ADDRESS || kind == DYNAREC_LITERAL_JUMP_TABLE))
+        value -= dyn->start;
+    int index = 0;
+    for (; index < dyn->table64size; ++index) {
+        const dynarec_literal_t* literal = &dyn->snapshot_literals[index];
+        if (literal->value == value && literal->kind == kind)
+            break;
+    }
+    if (index == dyn->table64size) {
+        if (index == DYNAREC_SNAPSHOT_MAX_LITERALS || (pass == 3 && index >= dyn->table64cap)) {
+            dyn->abort = 1;
+            return 0;
+        }
+        dyn->snapshot_literals[index] = (dynarec_literal_t) { .value = value, .kind = kind };
+        ++dyn->table64size;
+    }
+    return dyn->tablestart + index * sizeof(uint64_t) - (uintptr_t)dyn->block;
+}
+#endif
+
 int Table64(dynarec_native_t *dyn, uint64_t val, int pass)
 {
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return Table64SnapshotLiteral(dyn, val, DYNAREC_LITERAL_BITS, pass);
+#endif
     if(!khtable64)
         khtable64 = kh_init(table64);
     // find the value if already present
@@ -462,6 +500,10 @@ static int peek_flags_readable(uintptr_t addr)
 
 int interblock_flags_needed(dynarec_native_t* dyn, uintptr_t addr, int is32bits)
 {
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return 1;
+#endif
     if (!BOX64ENV(dynarec_df) || !addr || dyn->peeking_flags)
         return 1;
     if (BOX64ENV(dynarec_test) || BOX64ENV(dynarec_trace))
@@ -522,9 +564,9 @@ int interblock_flags_needed(dynarec_native_t* dyn, uintptr_t addr, int is32bits)
     return 1;
 }
 
-dynablock_t* CreateEmptyBlock(uintptr_t addr, int is32bits, int is_new) {
+dynablock_t* CreateEmptyBlock(uintptr_t addr, int is32bits) {
     size_t sz = JMPNEXT_SIZE + sizeof(dynablock_t);
-    void* actual_p = (void*)AllocDynarecMap(addr, sz, is_new);
+    void* actual_p = (void*)AllocDynarecMap(addr, sz);
     void* p = actual_p + sizeof(void*);
     if(actual_p==NULL) {
         dynarec_log(LOG_INFO, "AllocDynarecMap(%p, %zu) failed, canceling block\n", (void*)addr, sz);
@@ -596,9 +638,9 @@ static block_layout_t get_dynablock_layout(dynarec_native_t* dyn, size_t native_
     return layout;
 }
 
-static dynablock_t* alloc_block(dynarec_native_t* dyn, const block_layout_t* layout, uintptr_t entry, int is_new)
+static dynablock_t* alloc_block(dynarec_native_t* dyn, const block_layout_t* layout, uintptr_t entry)
 {
-    uint8_t* buffer = (uint8_t*)AllocDynarecMap(entry, layout->total, is_new);
+    uint8_t* buffer = (uint8_t*)AllocDynarecMap(entry, layout->total);
     if(!buffer) {
         dynarec_log(LOG_INFO, "AllocDynarecMap(%p, %zu) failed, canceling block\n", (void*)dyn->start, layout->total);
         return NULL;
@@ -649,6 +691,304 @@ static void* emit_block(dynarec_native_t* dyn, const block_layout_t* layout, uin
     return arch_size ? ARCH_FILL(dyn, buffer + layout->arch, arch_size) : NULL;
 }
 
+static int analyze_block(dynarec_native_t* dyn, uintptr_t end, int is32bits)
+{
+    uintptr_t addr = dyn->start;
+    dynarec_workspace_t* workspace = dyn->workspace;
+    // calculate barriers
+    for (int ii = 0; ii < dyn->jmp_sz; ++ii) {
+        int i = dyn->jmps[ii];
+        uintptr_t j = dyn->insts[i].x64.jmp;
+        dyn->insts[i].x64.jmp_insts = -1;
+        #ifndef ARCH_NOP
+        if (j < addr || j >= end || j == dyn->insts[i].x64.addr)
+        #else
+        if (j < addr || j >= end)
+        #endif
+        {
+            int need_df = dyn->insts[i].x64.has_callret || !j || j == dyn->insts[i].x64.addr || interblock_flags_needed(dyn, j, is32bits);
+            if (need_df)
+                dyn->insts[i].x64.need_after |= X_PEND;
+            if (dyn->insts[i].barrier_maybe) {
+                dyn->insts[i].x64.barrier |= BARRIER_FLOAT;
+                dyn->insts[i].barrier_maybe = 0;
+            }
+        } else {
+            // find jump address instruction
+            int k = -1;
+            int search = ((j >= dyn->insts[0].x64.addr) && j < dyn->insts[0].x64.addr + dyn->isize) ? 1 : 0;
+            int imin = 0;
+            int imax = dyn->size - 1;
+            int i2 = dyn->size / 2;
+            // dichotomy search
+            while (search) {
+                if (dyn->insts[i2].x64.addr == j) {
+                    k = i2;
+                    search = 0;
+                } else if (dyn->insts[i2].x64.addr > j) {
+                    imax = i2;
+                    i2 = (imax + imin) / 2;
+                } else {
+                    imin = i2;
+                    i2 = (imax + imin) / 2;
+                }
+                if (search && (imax - imin) < 2) {
+                    search = 0;
+                    if (dyn->insts[imin].x64.addr == j)
+                        k = imin;
+                    else if (dyn->insts[imax].x64.addr == j)
+                        k = imax;
+                }
+            }
+            /*for(int i2=0; i2<dyn->size && k==-1; ++i2) {
+                if(dyn->insts[i2].x64.addr==j)
+                    k=i2;
+            }*/
+            if (k != -1) {
+                // special case, loop on itself with some nop in between
+                if (k < i && !dyn->insts[i].x64.has_next && is_nops(dyn, dyn->insts[k].x64.addr, dyn->insts[i].x64.addr - dyn->insts[k].x64.addr)) {
+#ifndef ARCH_NOP
+                    dyn->always_test = 1;
+                    k = -1;
+#else
+                    dyn->insts[k].x64.self_loop = 1;
+#endif
+                }
+                dyn->insts[i].x64.jmp_insts = k;
+                dyn->insts[i].barrier_maybe = 0;
+            } else {
+                dyn->insts[i].x64.need_after |= X_PEND;
+                if (dyn->insts[i].barrier_maybe) {
+                    dyn->insts[i].x64.barrier |= BARRIER_FLOAT;
+                    dyn->insts[i].barrier_maybe = 0;
+                }
+            }
+        }
+    }
+    // fill predecessors with the jump address
+    sizePredecessors(dyn);
+    dyn->predecessor = workspace->preds;
+    fillPredecessors(dyn);
+
+    PREUPDATE_SPECIFICS(dyn);
+
+    int pos = dyn->size - 1;
+    while (pos >= 0)
+        pos = updateNeed(dyn, pos, 0);
+    #if defined(LA64) || defined(RV64)
+    updateUpperLiveness(dyn);
+    updateRspMerge(dyn, is32bits);
+    #endif
+    // remove fpu stuff on non-executed code
+    for (int i = 1; i < dyn->size - 1; ++i)
+        if (!dyn->insts[i].pred_sz) {
+            int ii = i;
+            while (ii < dyn->size && !dyn->insts[ii].pred_sz) {
+                fpu_reset_ninst(dyn, ii);
+                RAZ_SPECIFIC(dyn, ii);
+                // skipped call has no return path that requires a cache reset
+                dyn->insts[ii].x64.has_callret = 0;
+                ++ii;
+            }
+            i = ii;
+        }
+    // remove trailling dead code
+    while (dyn->size && !dyn->insts[dyn->size - 1].x64.alive) {
+        dyn->isize -= dyn->insts[dyn->size - 1].x64.size;
+        --dyn->size;
+    }
+    if (!dyn->size)
+        return 0;
+    UPDATE_SPECIFICS(dyn);
+    // check for still valid close loop
+    for (int ii = 0; ii < dyn->jmp_sz && !dyn->always_test; ++ii) {
+        int i = dyn->jmps[ii];
+        if (dyn->insts[i].x64.alive && (dyn->insts[i].x64.jmp == dyn->insts[i].x64.addr)) {
+            #ifndef ARCH_NOP
+            dyn->always_test = 1;
+            #else
+            dyn->insts[i].x64.self_loop = 1;
+            #endif
+        }
+    }
+    return 1;
+}
+
+#if defined(ARM64) || defined(RV64) || defined(LA64)
+#ifndef __WIN32
+int DynarecIsLinuxSyscall(dynarec_native_t* dyn, uintptr_t ip)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return !dyn->snapshot->wine || dyn->snapshot->elf_mapped;
+#endif
+    return !box64_wine || FindElfAddress(my_context, ip);
+}
+#endif
+
+void DynarecAddLockAddress(dynarec_native_t* dyn, uintptr_t address)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot) {
+        // Registration belongs to the runtime's lock table.
+        dyn->abort = 1;
+        return;
+    }
+#endif
+    addLockAddress(address);
+}
+#endif
+
+#ifdef BOX64_HAVE_SERVER
+int DynarecIsLockAddress(dynarec_native_t* dyn, uintptr_t address, int rip_relative)
+{
+    if (!dyn->snapshot)
+        return isLockAddress(address);
+    if (dyn->snapshot_locks->count > DYNAREC_SNAPSHOT_MAX_LOCKS)
+        return 1;
+
+    uintptr_t offset = rip_relative ? address - dyn->start : address;
+    for (size_t i = 0; i < dyn->snapshot_lock_count; ++i) {
+        const dynarec_lock_dependency_t* dep = &dyn->snapshot_lock_dependencies[i];
+        if (dep->address == offset && dep->rip_relative == rip_relative)
+            return dep->locked;
+    }
+    if (dyn->snapshot_lock_count == DYNAREC_SNAPSHOT_MAX_LOCKS)
+        return 1;
+
+    uintptr_t guest_address = offset + (rip_relative ? dyn->snapshot_guest_rip : 0);
+    int locked = DynarecSnapshotIsLockAddress(dyn->snapshot_locks, guest_address);
+    dyn->snapshot_lock_dependencies[dyn->snapshot_lock_count++] = (dynarec_lock_dependency_t) { .address = offset, .rip_relative = rip_relative, .locked = locked };
+    return locked;
+}
+
+static int compile_snapshot(const dynarec_snapshot_t* request, uintptr_t guest_rip,
+    const dynarec_lock_snapshot_t* locks, dynarec_artifact_t* artifact)
+{
+    static dynarec_literal_t literals[DYNAREC_SNAPSHOT_MAX_LITERALS];
+    static _Alignas(uint64_t) uint8_t buffer[DYNAREC_SNAPSHOT_MAX_OUTPUT];
+    dynarec_lock_dependency_t dependencies[DYNAREC_SNAPSHOT_MAX_LOCKS];
+    dynarec_workspace_t* workspace = &runtime_workspace;
+    if (!workspace->nextset)
+        workspace->nextset = kh_init(nextset);
+    if (!workspace->jumpaddr)
+        workspace->jumpaddr = kh_init(jumpaddr);
+    if (!workspace->nextset || !workspace->jumpaddr)
+        return 0;
+    kh_clear(nextset, workspace->nextset);
+    kh_clear(jumpaddr, workspace->jumpaddr);
+
+    uintptr_t start = request->guest_rip;
+    dynarec_native_t compiler = {
+        .workspace = workspace,
+        .start = start,
+        .end = start + request->size - DYNAREC_SNAPSHOT_LOOKAHEAD + 1,
+        .insts = workspace->insts,
+        .cap = MAX_INSTS,
+        .next = workspace->next,
+        .next_cap = MAX_INSTS,
+        .jmps = workspace->jmps,
+        .jmp_cap = MAX_INSTS,
+        .snapshot = request,
+        .snapshot_literals = literals,
+        .snapshot_guest_rip = guest_rip,
+        .snapshot_locks = locks,
+        .snapshot_lock_dependencies = dependencies,
+        .need_reloc = 1,
+    };
+    dynarec_native_t* dyn = &compiler;
+    int is32bits = request->is32bits;
+    ResetTable64(dyn);
+    uintptr_t end = native_pass0(dyn, start, 0, is32bits, MAX_INSTS);
+    if (dyn->abort || !dyn->size || end <= start || end - start > request->size)
+        return 0;
+
+    dyn->insts[dyn->size - 1].x64.need_after |= X_PEND;
+    if (!analyze_block(dyn, end, is32bits) || dyn->always_test)
+        return 0;
+    dyn->next = NULL;
+    dyn->next_sz = dyn->next_cap = 0;
+    dyn->need_x87check = BOX64ENV(dynarec_x87double) == 2;
+    ResetTable64(dyn);
+    native_pass1(dyn, start, 0, is32bits, MAX_INSTS);
+    if (dyn->abort)
+        return 0;
+
+    if (dyn->need_x87check == 1)
+        dyn->need_x87check = 0;
+    POSTUPDATE_SPECIFICS(dyn);
+    ResetTable64(dyn);
+    dyn->callrets = workspace->callrets;
+    native_pass2(dyn, start, 0, is32bits, MAX_INSTS);
+    if (dyn->abort || !dyn->native_size)
+        return 0;
+
+    size_t native_size = dyn->native_size;
+    size_t callret_count = dyn->callret_size;
+    block_layout_t layout = get_dynablock_layout(dyn, (native_size + 7) & ~(size_t)7);
+    size_t metadata_size = layout.callrets - layout.instsize + callret_count * sizeof(callret_t);
+    size_t literal_offset = (layout.native_size + metadata_size + 7) & ~(size_t)7;
+    size_t lock_offset = literal_offset + dyn->table64size * sizeof(dynarec_literal_t);
+    size_t lock_count = dyn->snapshot_lock_count;
+    size_t data_size = lock_offset + lock_count * sizeof(*dependencies);
+    if (layout.total > sizeof(buffer) || data_size > sizeof(artifact->data))
+        return 0;
+    memset(buffer, 0, layout.total);
+    emit_block(dyn, &layout, buffer, 0, is32bits, MAX_INSTS);
+    if (dyn->abort || dyn->native_size != native_size || dyn->table64size != dyn->table64cap || dyn->callret_size != callret_count || dyn->snapshot_lock_count != lock_count)
+        return 0;
+
+    artifact->native_size = layout.native_size;
+    artifact->instsize_size = layout.arch - layout.instsize;
+    artifact->arch_size = layout.callrets - layout.arch;
+    artifact->prefix_size = dyn->prefixsize;
+    artifact->instruction_count = dyn->size;
+    artifact->literal_count = dyn->table64cap;
+    artifact->callret_count = callret_count;
+    artifact->guest_size = end - start;
+    artifact->data_size = data_size;
+    artifact->lock_count = lock_count;
+    memcpy(artifact->data, buffer + sizeof(void*), artifact->native_size);
+    memcpy(artifact->data + artifact->native_size, buffer + layout.instsize, metadata_size);
+    memcpy(artifact->data + literal_offset, literals, dyn->table64cap * sizeof(*literals));
+    memcpy(artifact->data + lock_offset, dependencies, lock_count * sizeof(*dependencies));
+    return 1;
+}
+
+int CompileDynarecSnapshot(const dynarec_snapshot_t* request, uintptr_t guest_rip,
+    const dynarec_lock_snapshot_t* locks, dynarec_artifact_t* artifact)
+{
+    uintptr_t addr = request->guest_rip;
+    if (!box64_pagesize || addr < box64_pagesize || addr >> 48 || request->is32bits > 1 || request->size < DYNAREC_SNAPSHOT_LOOKAHEAD || request->size > sizeof(request->bytes))
+        return 0;
+
+    // The backend uses its decoder cursor as a guest virtual address.
+    // Map only the bytes owned by this request in the worker's private address space.
+    uintptr_t page = ALIGN_DOWN(addr);
+    size_t mapping_size = ALIGN(addr + request->size) - page;
+    void* mapping = mmap((void*)page, mapping_size, PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (mapping == MAP_FAILED)
+        return 0;
+    int result = 0;
+    if ((uintptr_t)mapping == page) {
+        memcpy((void*)addr, request->bytes, request->size);
+        if (!mprotect(mapping, mapping_size, PROT_READ)) {
+#define X(name) BOX64ENV(name) = request->name;
+            DYNAREC_SNAPSHOT_SETTINGS(X)
+#undef X
+            box64_wine = request->wine;
+            result = compile_snapshot(request, guest_rip, locks, artifact);
+#define X(name) if (BOX64ENV(name) != request->name) result = 0;
+            DYNAREC_SNAPSHOT_SETTINGS(X)
+#undef X
+        }
+    }
+    munmap(mapping, mapping_size);
+    return result;
+}
+#endif
+
 static void fill_block_metadata(dynarec_native_t* dyn, dynablock_t* block, const block_layout_t* layout,
                                 void* arch, uintptr_t end, int is32bits)
 {
@@ -691,7 +1031,102 @@ static void fill_block_metadata(dynarec_native_t* dyn, dynablock_t* block, const
     ClearCache(block->block, layout->native_size);
 }
 
-static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr, int is32bits, int inst_max, int is_new, int noalt)
+#ifdef BOX64_HAVE_SERVER
+dynablock_t* InstallBox64ServerBlock(const dynarec_snapshot_t* request, const dynarec_artifact_t* artifact)
+{
+    uintptr_t addr = request->guest_rip;
+    uintptr_t end = addr + artifact->guest_size;
+    uint64_t file_id, offset;
+    uint8_t elf_mapped;
+    if (request->wine != !!box64_wine || !Box64ServerIdentifyBlock(addr, &file_id, &offset, &elf_mapped) ||
+        file_id != request->file_id || offset != request->file_offset || elf_mapped != request->elf_mapped)
+        return NULL;
+    if (request->wine) {
+        if (!Box64ServerIdentifyBlock(end - 1, &file_id, &offset, &elf_mapped) ||
+            file_id != request->file_id || offset != request->file_offset + artifact->guest_size - 1 ||
+            elf_mapped != request->elf_mapped)
+            return NULL;
+    }
+    box64env_t* settings = GetCurEnvByAddr(addr);
+    if (checkInHotPage(addr) || isRangeHB_EXE(addr, end) || settings->dynarec_dump || settings->dynarec_trace || settings->dynarec_test)
+        return NULL;
+    if (nodynarec_tree) {
+        uint32_t value;
+        uintptr_t next;
+        if (rb_get_end(nodynarec_tree, addr, &value, &next) || next < end)
+            return NULL;
+    }
+#define X(name) \
+    if (request->name != BOX64ENV(name)) return NULL;
+    DYNAREC_SNAPSHOT_GLOBAL_SETTINGS(X)
+#undef X
+#define X(name) \
+    if (request->name != (settings->is_##name##_overridden ? settings->name : BOX64ENV(name))) return NULL;
+    DYNAREC_SNAPSHOT_FILE_SETTINGS(X)
+#undef X
+#ifdef HAVE_ALTJUMP
+    if (getAlternateJump((void*)addr, request->is32bits))
+        return NULL;
+#endif
+    const dynarec_lock_dependency_t* dependencies = DynarecArtifactLockDependencies(artifact);
+    for (size_t i = 0; i < artifact->lock_count; ++i) {
+        const dynarec_lock_dependency_t* dep = &dependencies[i];
+        if (isLockAddress(dep->address + (dep->rip_relative ? addr : 0)) != dep->locked)
+            return NULL;
+    }
+    uint8_t memory_order[DYNAREC_SNAPSHOT_MAX_BYTES / 2];
+    VolatileFenceCopy(addr, artifact->guest_size, request->dynarec_strongmem, memory_order);
+    size_t full_bytes = artifact->guest_size / 2;
+    if (memcmp(memory_order, request->memory_order, full_bytes) || (artifact->guest_size % 2 && memory_order[full_bytes] != (request->memory_order[full_bytes] & 15)))
+        return NULL;
+    for (uintptr_t ip = addr; ip < end; ++ip) {
+        if (is_addr_autosmc(ip) || is_addr_unaligned(ip)
+#ifdef ARM64
+            || is_addr_lrcpc(ip)
+#endif
+        )
+            return NULL;
+    }
+
+    block_layout_t layout = { .native_size = artifact->native_size };
+    layout.table64 = sizeof(void*) + layout.native_size;
+    layout.jmpnext = layout.table64 + artifact->literal_count * sizeof(uint64_t);
+    layout.instsize = layout.jmpnext + JMPNEXT_SIZE;
+    layout.arch = layout.instsize + artifact->instsize_size;
+    layout.callrets = layout.arch + artifact->arch_size;
+    size_t callret_size = artifact->callret_count * sizeof(callret_t);
+    layout.dynablock = (layout.callrets + callret_size + 7) & ~(size_t)7;
+    layout.total = layout.dynablock + sizeof(dynablock_t);
+    uint64_t literals[DYNAREC_SNAPSHOT_MAX_LITERALS];
+    size_t literal_offset = (layout.native_size + artifact->instsize_size + artifact->arch_size + callret_size + 7) & ~(size_t)7;
+    const dynarec_literal_t* records = (const dynarec_literal_t*)(artifact->data + literal_offset);
+    if (!ResolveDynarecSnapshotRelocs(literals, records, artifact->literal_count, request->relocate ? addr : 0))
+        return NULL;
+    dynarec_native_t compiler = {
+        .start = addr,
+        .size = artifact->instruction_count,
+        .prefixsize = artifact->prefix_size,
+        .table64size = artifact->literal_count,
+    };
+    dynablock_t* block = alloc_block(&compiler, &layout, addr);
+    if (!block)
+        return NULL;
+
+    uint8_t* buffer = block->actual_block;
+    memcpy(buffer + sizeof(void*), artifact->data, layout.native_size);
+    memcpy(buffer + layout.table64, literals, artifact->literal_count * sizeof(uint64_t));
+    memcpy(buffer + layout.instsize, artifact->data + layout.native_size,
+        artifact->instsize_size + artifact->arch_size + callret_size);
+    compiler.callret_size = artifact->callret_count;
+    compiler.callrets = (callret_t*)(buffer + layout.callrets);
+    void* arch = artifact->arch_size ? buffer + layout.arch : NULL;
+    fill_block_metadata(&compiler, block, &layout, arch, addr + artifact->guest_size, request->is32bits);
+    block->hash = X31_hash_code((void*)request->bytes, artifact->guest_size);
+    return block;
+}
+#endif
+
+static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr, int is32bits, int inst_max, int noalt)
 {
     const uint32_t req_prot = (box64_pagesize==4096)?(PROT_EXEC|PROT_READ):PROT_READ;
     uintptr_t old_addr = addr;
@@ -706,7 +1141,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     #endif
     if(nodynarec_tree && rb_get(nodynarec_tree, addr)) {
         dynarec_log(LOG_INFO, "Create empty block in no-dynarec zone\n");
-        return BOX64ENV(nodynarec_delay)?NULL:CreateEmptyBlock(old_addr, is32bits, is_new);
+        return BOX64ENV(nodynarec_delay)?NULL:CreateEmptyBlock(old_addr, is32bits);
     }
     int is_inhotpage = checkInHotPage(addr);
     if(is_inhotpage && !BOX64ENV(dynarec_dirty)) {
@@ -765,7 +1200,6 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     helper.end = addr + SizeFileMapped(addr);
     if(helper.end == helper.start)  // that means there is no mmap with a file associated to the memory
         helper.end = (uintptr_t)~0LL;
-    helper.need_reloc = IsAddrNeedReloc(addr);
     size_t insts_rsize = 0;
     size_t oldinstsize = 0;
     uintptr_t end = 0;
@@ -802,7 +1236,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
             return NULL;
         case BUILD_ABORT_EMPTY:
             CancelBlock64(0);
-            return CreateEmptyBlock(old_addr, is32bits, is_new);
+            return CreateEmptyBlock(old_addr, is32bits);
         case BUILD_PASS0:
             // pass 0, addresses, x64 jump addresses, overall size of the block
             end = native_pass0(&helper, addr, altjump?1:0, is32bits, inst_max);
@@ -874,125 +1308,9 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                     protectDB(addr, end-addr);  //end is 1byte after actual end
             // compute hash signature
             uint32_t hash = X31_hash_code((void*)addr, end-addr);
-            // calculate barriers
-            for(int ii=0; ii<helper.jmp_sz; ++ii) {
-                int i = helper.jmps[ii];
-                uintptr_t j = helper.insts[i].x64.jmp;
-                helper.insts[i].x64.jmp_insts = -1;
-                #ifndef ARCH_NOP
-                if(j<addr || j>=end || j==helper.insts[i].x64.addr)
-                #else
-                if(j<addr || j>=end)
-                #endif
-                {
-                    int need_df = helper.insts[i].x64.has_callret || !j || j == helper.insts[i].x64.addr || interblock_flags_needed(dyn, j, is32bits);
-                    if (need_df)
-                        helper.insts[i].x64.need_after |= X_PEND;
-                    if(helper.insts[i].barrier_maybe) {
-                        helper.insts[i].x64.barrier|=BARRIER_FLOAT;
-                        helper.insts[i].barrier_maybe = 0;
-                    }
-                } else {
-                    // find jump address instruction
-                    int k=-1;
-                    int search = ((j>=helper.insts[0].x64.addr) && j<helper.insts[0].x64.addr+helper.isize)?1:0;
-                    int imin = 0;
-                    int imax = helper.size-1;
-                    int i2 = helper.size/2;
-                    // dichotomy search
-                    while(search) {
-                        if(helper.insts[i2].x64.addr == j) {
-                            k = i2;
-                            search = 0;
-                        } else if(helper.insts[i2].x64.addr>j) {
-                            imax = i2;
-                            i2 = (imax+imin)/2;
-                        } else {
-                            imin = i2;
-                            i2 = (imax+imin)/2;
-                        }
-                        if(search && (imax-imin)<2) {
-                            search = 0;
-                            if(helper.insts[imin].x64.addr==j)
-                                k = imin;
-                            else if(helper.insts[imax].x64.addr==j)
-                                k = imax;
-                        }
-                    }
-                    /*for(int i2=0; i2<helper.size && k==-1; ++i2) {
-                        if(helper.insts[i2].x64.addr==j)
-                            k=i2;
-                    }*/
-                    if(k!=-1) {
-                        // special case, loop on itself with some nop in between
-                        if(k<i && !helper.insts[i].x64.has_next && is_nops(&helper, helper.insts[k].x64.addr, helper.insts[i].x64.addr-helper.insts[k].x64.addr)) {
-                            #ifndef ARCH_NOP
-                            helper.always_test = 1;
-                            k = -1;
-                            #else
-                            helper.insts[k].x64.self_loop = 1;
-                            #endif
-                        }
-                        helper.insts[i].x64.jmp_insts = k;
-                        helper.insts[i].barrier_maybe = 0;
-                    } else {
-                        helper.insts[i].x64.need_after |= X_PEND;
-                        if(helper.insts[i].barrier_maybe) {
-                            helper.insts[i].x64.barrier|=BARRIER_FLOAT;
-                            helper.insts[i].barrier_maybe = 0;
-                        }
-                    }
-                }
-            }
-            // fill predecessors with the jump address
-            sizePredecessors(&helper);
-            helper.predecessor = workspace->preds;
-            fillPredecessors(&helper);
-
-            PREUPDATE_SPECIFICS(&helper);
-
-            int pos = helper.size-1;
-            while (pos>=0)
-                pos = updateNeed(&helper, pos, 0);
-            #if defined(LA64) || defined(RV64)
-            updateUpperLiveness(&helper);
-            updateRspMerge(&helper, is32bits);
-            #endif
-            // remove fpu stuff on non-executed code
-            for(int i=1; i<helper.size-1; ++i)
-                if(!helper.insts[i].pred_sz) {
-                    int ii = i;
-                    while(ii<helper.size && !helper.insts[ii].pred_sz) {
-                        fpu_reset_ninst(&helper, ii);
-                        RAZ_SPECIFIC(&helper, ii);
-                        // skipped call has no return path that requires a cache reset
-                        helper.insts[ii].x64.has_callret = 0;
-                        ++ii;
-                    }
-                    i = ii;
-                }
-            // remove trailling dead code
-            while(helper.size && !helper.insts[helper.size-1].x64.alive) {
-                helper.isize-=helper.insts[helper.size-1].x64.size;
-                --helper.size;
-            }
-            if(!helper.size) {
-                // NULL block after removing dead code, how is that possible?
-                dynarec_log(LOG_INFO, "Warning, null-sized dynarec block after trimming dead code (%p)\n", (void*)addr);
+            if (!analyze_block(dyn, end, is32bits)) {
                 CancelBlock64(0);
-                return CreateEmptyBlock(old_addr, is32bits, is_new);
-            }
-            UPDATE_SPECIFICS(&helper);
-            // check for still valid close loop
-            for(int ii=0; ii<helper.jmp_sz && !helper.always_test; ++ii) {
-                int i = helper.jmps[ii];
-                if(helper.insts[i].x64.alive && (helper.insts[i].x64.jmp==helper.insts[i].x64.addr)) {
-                    #ifndef ARCH_NOP
-                    helper.always_test = 1;
-                    #else
-                    helper.insts[i].x64.self_loop = 1;
-                    #endif
-                }
+                return CreateEmptyBlock(old_addr, is32bits);
             }
             // no need for next anymore
             helper.next_sz = helper.next_cap = 0;
@@ -1043,11 +1361,11 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
                 --imax;
                 if(dyn->need_dump || BOX64ENV(dynarec_log)) dynarec_log(LOG_NONE, "Dynablock oversized, with %zu (max=%zd), recomputing cutting at %d from %d\n", native_size, (size_t)MAXBLOCK_SIZE, imax, helper.size);
                 CancelBlock64(0);
-                return fill_block64(workspace, old_addr, is32bits, imax, is_new, noalt);
+                return fill_block64(workspace, old_addr, is32bits, imax, noalt);
             }
 
             block_layout_t layout = get_dynablock_layout(&helper, native_size);
-            block = alloc_block(&helper, &layout, old_addr, is_new);
+            block = alloc_block(&helper, &layout, old_addr);
             if(!block) {
                 state = BUILD_ABORT_NULL;
                 continue;
@@ -1154,7 +1472,7 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
     return block;
 }
 
-dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int is_new, int noalt)
+dynablock_t* FillBlock64(uintptr_t addr, int is32bits, int inst_max, int noalt)
 {
-    return fill_block64(&runtime_workspace, addr, is32bits, inst_max, is_new, noalt);
+    return fill_block64(&runtime_workspace, addr, is32bits, inst_max, noalt);
 }

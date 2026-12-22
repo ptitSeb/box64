@@ -27,23 +27,21 @@
     AREFLAGSNEEDED()
 #define INST_EPILOG
 #define INST_NAME(name) inst_name_pass3(dyn, ninst, name, rex)
-#define TABLE64(A, V)  do {                                                                 \
-                if(dyn->need_reloc)                                                         \
-                        AddRelocTable64Addr(dyn, ninst, (V), 3);                            \
-                int val64offset = Table64(dyn, (V), 3);                                     \
-                MESSAGE(LOG_DUMP, "  Table64: 0x%lx\n", (V)); LDRx_literal(A, val64offset); \
-            } while(0)
-#define TABLE64_(A, V)   {                                                                  \
-                int val64offset = Table64(dyn, (V), 3);                                     \
-                MESSAGE(LOG_DUMP, "  Table64: 0x%lx\n", (V)); LDRx_literal(A, val64offset); \
-            }
-#define TABLE64C(A, V) do {                                                                 \
-                if(dyn->need_reloc)                                                         \
-                        AddRelocTable64Const(dyn, ninst, (V), 3);                           \
-                int val64offset = Table64(dyn, getConst(V), 3);                             \
-                MESSAGE(LOG_DUMP, "  Table64C: 0x%lx\n", (V)); LDRx_literal(A, val64offset);\
-            } while(0)
-#define FTABLE64(A, V)  do {mmx87_regs_t v = {.d = V}; int val64offset = Table64(dyn, v.q, 3); MESSAGE(LOG_DUMP, "  FTable64: %g\n", v.d); VLDR64_literal(A, val64offset);} while(0)
+#define TABLE64(A, V)   TABLE64_EMIT(A, Table64GuestAddress(dyn, ninst, (V), 3))
+#define TABLE64_(A, V)  TABLE64_EMIT(A, Table64(dyn, (V), 3))
+#define TABLE64C(A, V)  TABLE64_EMIT(A, Table64RelocConst(dyn, (V), 3))
+#define TABLE64J(A, V)  TABLE64_EMIT(A, Table64JumpTarget(dyn, ninst, (V), 3))
+#define TABLE64_EMIT(A, offset) \
+    do {                        \
+        int delta = (offset);   \
+        LDRx_literal(A, delta); \
+    } while (0)
+#define FTABLE64(A, V)                    \
+    do {                                  \
+        mmx87_regs_t v = { .d = V };      \
+        int delta = Table64(dyn, v.q, 3); \
+        VLDR64_literal(A, delta);         \
+    } while (0)
 #define CALLRET_RET(A)                                                          \
     do {                                                                        \
         if((A) && (BOX64DRENV(dynarec_callret)>1) && !dyn->always_test) {       \

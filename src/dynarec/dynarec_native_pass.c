@@ -24,11 +24,27 @@
 #include "dynarec_arch.h"
 #include "dynarec_helper.h"
 
-#define READ_VOLATILE_FENCE()                                                                                     \
-    do {                                                                                                          \
-        int needs_fence;                                                                                          \
-        dyn->insts[ninst].x64.strongmem = VolatileFenceGetLevel(ip, BOX64DRENV(dynarec_strongmem), &needs_fence); \
-        dyn->insts[ninst].x64.volatile_fence = needs_fence;                                                       \
+#ifdef BOX64_HAVE_SERVER
+#define SNAPSHOT_PASS (snapshot != NULL)
+static int read_volatile_fence(const dynarec_snapshot_t* snapshot, uintptr_t ip, int level, int* needs_fence)
+{
+    if (!snapshot)
+        return VolatileFenceGetLevel(ip, level, needs_fence);
+    unsigned order = DynarecSnapshotMemoryOrder(snapshot, ip - snapshot->guest_rip);
+    *needs_fence = !!(order & VOLATILE_FENCE_BIT);
+    return order & ~VOLATILE_FENCE_BIT;
+}
+#define GET_VOLATILE_FENCE(ip, level, fence) read_volatile_fence(snapshot, ip, level, fence)
+#else
+#define SNAPSHOT_PASS                        0
+#define GET_VOLATILE_FENCE(ip, level, fence) VolatileFenceGetLevel(ip, level, fence)
+#endif
+
+#define READ_VOLATILE_FENCE()                                                                                  \
+    do {                                                                                                       \
+        int needs_fence;                                                                                       \
+        dyn->insts[ninst].x64.strongmem = GET_VOLATILE_FENCE(ip, BOX64DRENV(dynarec_strongmem), &needs_fence); \
+        dyn->insts[ninst].x64.volatile_fence = needs_fence;                                                    \
     } while (0)
 #ifdef BOX64EC
 #include "box64ec.h"
@@ -107,6 +123,9 @@ static const uint8_t x64_prefix_kind[256] = {
 
 uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int is32bits, int inst_max)
 {
+#ifdef BOX64_HAVE_SERVER
+    const dynarec_snapshot_t* snapshot = dyn->snapshot;
+#endif
     int ok = 1;
     int ninst = 0;
     int j64;
@@ -124,10 +143,14 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
     #if !defined(RV64)
     dyn->ymm_zero = 0;
     #endif
+#ifdef BOX64_HAVE_SERVER
+    dyn->is_file_mapped = snapshot ? snapshot->file_mapped : IsAddrElfOrFileMapped(addr);
+#else
     dyn->is_file_mapped = IsAddrElfOrFileMapped(addr);
-    #if STEP == 0
+#endif
+#if STEP == 0
     memset(&dyn->insts[ninst], 0, sizeof(instruction_native_t));
-    #endif
+#endif
     fpu_reset(dyn);
     ARCH_INIT();
     int reset_n = -1; // -1 no reset; -2 reset to 0; else reset to the state of reset_n
@@ -140,8 +163,19 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
     #endif
     while(ok) {
         #if STEP == 0
+        if (SNAPSHOT_PASS && addr >= dyn->end) {
+            if (dyn->forward) {
+                dyn->size = dyn->forward_size;
+                ninst = dyn->forward_ninst + 1;
+                addr = dyn->forward;
+            }
+            if (ninst)
+                dyn->insts[ninst - 1].x64.need_after |= X_PEND;
+            need_epilog = 1;
+            break;
+        }
         int stop_for_guard = 0;
-        if(cur_page != (ALIGN_DOWN(addr))) {
+        if (!SNAPSHOT_PASS && cur_page != ALIGN_DOWN(addr)) {
             cur_page = ALIGN_DOWN(addr);
             uint32_t prot = getProtection(addr);
             if(!(prot&PROT_READ) || !(prot&PROT_EXEC) || checkInHotPage(addr) || (addr>dyn->end)) {
@@ -289,7 +323,7 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
             dyn->need_dump = need_dump;
         }
         #ifdef HAVE_TRACE
-        else if(my_context->dec && BOX64ENV(dynarec_trace)) {
+        else if (BOX64ENV(dynarec_trace) && my_context->dec) {
             if(IsTraceAddr(ip))  {
                 MESSAGE(LOG_DUMP, "TRACE ----\n");
                 #if defined (SPILL_NF_REGISTERS)
@@ -333,6 +367,10 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
                 case X64_PREFIX_REX: rex.rex = pk; break;
             }
             ++addr;
+            if (SNAPSHOT_PASS && addr - ip >= 15) {
+                dyn->abort = 1;
+                return ip;
+            }
             pk = PK(0);
             prefix = x64_prefix_kind[pk];
         }
@@ -345,6 +383,8 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
             addr = dynarec64_66(dyn, addr, ip, ninst, rex, &ok, &need_epilog);
         else
             addr = dynarec64_00(dyn, addr, ip, ninst, rex, &ok, &need_epilog);
+        if (SNAPSHOT_PASS && addr - ip > 15)
+            dyn->abort = 1;
         if(dyn->abort)
             return ip;
         #if defined(RV64) && STEP == 2
@@ -398,7 +438,7 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
         #define PROT_READ 1
         #endif
         #if STEP == 0
-        if(ok && is_addr_autosmc(ip)) {
+        if (!SNAPSHOT_PASS && ok && is_addr_autosmc(ip)) {
             // this is the last opcode, because it will write in current block if not stopped
             ok = 0;
             need_epilog = 1;
@@ -440,7 +480,7 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
         }
         #else
         // check if block need to be stopped, because it's a 00 00 opcode (unreadeable is already checked earlier)
-        if((ok>0) && !dyn->forward && (!(getProtection(addr+3)&PROT_READ) || !(*(uint32_t*)addr))) {
+        if ((ok > 0) && !dyn->forward && (SNAPSHOT_PASS ? addr >= dyn->end : (!(getProtection(addr + 3) & PROT_READ) || !(*(uint32_t*)addr)))) {
             if (dyn->need_dump) dynarec_log(LOG_NONE, "Stopping block at %p reason: %s\n", (void*)addr, "Next opcode is 00 00 00 00");
             ok = 0;
             need_epilog = 1;
@@ -471,12 +511,10 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
                 dyn->forward_ninst = 0;
             }
             // else just continue
-        } else if (!ok && !need_epilog && !dyn->peeking_flags && BOX64DRENV(dynarec_bigblock) && (getProtection(addr + 3) & ~PROT_READ))
+        } else if (!ok && !need_epilog && !dyn->peeking_flags && BOX64DRENV(dynarec_bigblock) && (SNAPSHOT_PASS ? addr < dyn->end : (getProtection(addr + 3) & ~PROT_READ)))
             if(*(uint32_t*)addr!=0) {   // check if need to continue (but is next 4 bytes are 0, stop)
                 uintptr_t next = get_closest_next(dyn, addr);
-                if(next && (
-                    (((next-addr)<15) && is_nops(dyn, addr, next-addr))))
-                {
+                if (next && (!SNAPSHOT_PASS || next < dyn->end) && ((((next - addr) < 15) && is_nops(dyn, addr, next - addr)))) {
                     ok = 1;
                     if(dyn->insts[ninst].x64.has_callret && !dyn->insts[ninst].x64.has_next) {
                         dyn->insts[ninst].x64.has_next = 1;  // this block actually continue
@@ -486,8 +524,8 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
                         reset_n = get_first_jump_addr(dyn, next);
                     }
                     if (dyn->need_dump) dynarec_log(LOG_NONE, "Extend block %p, %s%p -> %p (ninst=%d, jump from %d)\n", dyn, dyn->insts[ninst].x64.has_callret ? "(opt. call) " : "", (void*)addr, (void*)next, ninst + 1, dyn->insts[ninst].x64.has_callret ? ninst : reset_n);
-                } else if (next && (int)(next - addr) < BOX64ENV(dynarec_forward) && (getProtection(next) & PROT_READ) /*BOX64DRENV(dynarec_bigblock)>=stopblock*/) {
-                    if (!((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)next))) {
+                } else if (next && (int)(next - addr) < BOX64ENV(dynarec_forward) && (SNAPSHOT_PASS ? next < dyn->end : (getProtection(next) & PROT_READ))) {
+                    if (SNAPSHOT_PASS || !((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)next))) {
                         if(dyn->forward) {
                             if(next<dyn->forward_to)
                                 dyn->forward_to = next;
@@ -537,8 +575,8 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
         ++ninst;
         #if STEP == 0
         memset(&dyn->insts[ninst], 0, sizeof(instruction_native_t));
-        if ((ok > 0) && (((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)addr)) || (nodynarec_tree && rb_get(nodynarec_tree, addr))))
-#else
+        if (!SNAPSHOT_PASS && (ok > 0) && (((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)addr)) || (nodynarec_tree && rb_get(nodynarec_tree, addr))))
+        #else
         if((ok>0) && (ninst==dyn->size))
         #endif
         {

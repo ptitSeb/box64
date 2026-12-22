@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef __DYNACACHE_RELOC_H__
-#define __DYNACACHE_RELOC_H__
+#ifndef __DYNAREC_RELOC_H__
+#define __DYNAREC_RELOC_H__
 
 #ifdef ARM64
 #include "dynarec/arm64/dynarec_arm64_consts.h"
@@ -24,8 +24,17 @@ void AddRelocTable64RetEndBlock(dynarec_native_t* dyn, int ninst, uintptr_t addr
 void AddRelocTable64JmpTbl(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass);
 void AddRelocCancelBlock(dynarec_native_t* dyn, int ninst, int pass);
 
-int ApplyRelocs(dynablock_t* block, intptr_t delta_block, intptr_t delta_map, uintptr_t mapping_start);
-int RelocsHaveCancel(dynablock_t* block);
-uintptr_t RelocGetNext();
+#if defined(ARM64) || defined(RV64) || defined(LA64)
+int Table64RelocConst(dynarec_native_t* dyn, native_consts_t symbol, int pass);
+int Table64GuestAddress(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass);
+int Table64JumpTarget(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass);
+int Table64ReturnTarget(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass);
+#endif
+
+#ifdef BOX64_HAVE_SERVER
+int Table64SnapshotLiteral(dynarec_native_t* dyn, uint64_t value, uint32_t kind, int pass);
+int DynarecSnapshotRelocsValid(const dynarec_literal_t* relocs, size_t count);
+int ResolveDynarecSnapshotRelocs(uint64_t* table, const dynarec_literal_t* relocs, size_t count, uintptr_t base);
+#endif
 
 #endif

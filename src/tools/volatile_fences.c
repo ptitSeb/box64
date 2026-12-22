@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <stdint.h>
+#include <string.h>
 
 #include "debug.h"
 #include "env.h"
@@ -136,16 +137,17 @@ void VolatileFenceAddMetadataPoint(uintptr_t ip)
     points_add(&metadata_points, ip);
 }
 
-int VolatileFenceGetLevel(uintptr_t ip, int default_level, int* needs_fence)
+static int get_fence_level(uintptr_t ip, int default_level, int* needs_fence, int tbb, int scan_main)
 {
     int level = range_tree_level(&metadata_ranges, ip);
     *needs_fence = level >= 0 && points_contains(points_get(&metadata_points), ip);
     if (level >= 0)
         return level;
 
-    if (BOX64ENV(dynarec_tbb)) {
+    if (tbb) {
 #ifdef DYNAREC
-        TBBTSOScanMainElf();
+        if (scan_main)
+            TBBTSOScanMainElf();
 #endif
         level = range_tree_level(&tso_ranges, ip);
         if (level >= 0)
@@ -153,6 +155,35 @@ int VolatileFenceGetLevel(uintptr_t ip, int default_level, int* needs_fence)
     }
 
     return default_level;
+}
+
+int VolatileFenceGetLevel(uintptr_t ip, int default_level, int* needs_fence)
+{
+    return get_fence_level(ip, default_level, needs_fence, BOX64ENV(dynarec_tbb), 1);
+}
+
+void VolatileFenceCopy(uintptr_t ip, size_t size, int default_level, uint8_t* out)
+{
+    int tbb = BOX64ENV(dynarec_tbb);
+#ifdef DYNAREC
+    if (tbb)
+        TBBTSOScanMainElf();
+#endif
+    fences_lock_acquire();
+    if (metadata_ranges || (tbb && tso_ranges)) {
+        memset(out, 0, (size + 1) / 2);
+        for (size_t i = 0; i < size; ++i) {
+            int fence;
+            int level = get_fence_level(ip + i, default_level, &fence, tbb, 0);
+            unsigned value = level | (fence ? VOLATILE_FENCE_BIT : 0);
+            out[i / 2] |= value << (4 * (i % 2));
+        }
+    } else {
+        memset(out, default_level * 17, (size + 1) / 2);
+        if (size % 2)
+            out[size / 2] = default_level;
+    }
+    fences_lock_release();
 }
 
 int VolatileFenceNeedsUnityFence(uintptr_t ip, int64_t disp)

@@ -8,6 +8,11 @@
 
 typedef struct x64emu_s x64emu_t;
 
+#if defined(ARM64) || defined(RV64) || defined(LA64)
+void DynarecAddLockAddress(dynarec_native_t* dyn, uintptr_t address);
+int DynarecIsLinuxSyscall(dynarec_native_t* dyn, uintptr_t ip);
+#endif
+
 void native_fstp(x64emu_t* emu, void* p);
 
 void native_print_armreg(x64emu_t* emu, uintptr_t reg, uintptr_t n);

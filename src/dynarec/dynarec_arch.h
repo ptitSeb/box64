@@ -189,6 +189,6 @@ extern void* create_updateflags();
 #error Unsupported platform
 #endif
 
-#include "dynacache_reloc.h"
+#include "dynarec_reloc.h"
 
 #endif //__DYNAREC_ARCH__H_

@@ -33,7 +33,6 @@
 #include "dynarec/dynablock_private.h"
 #include "dynarec/native_lock.h"
 #include "dynarec/dynarec_next.h"
-#include "dynacache_compress.h"
 #include "freq.h"
 
 // init inside dynablocks.c
@@ -1456,207 +1455,11 @@ typedef struct mmaplist_s {
     blocklist_t**   chunks;
     int             cap;
     int             size;
-    int             has_new;
-    int             dirty;
 } mmaplist_t;
 
 mmaplist_t* NewMmaplist()
 {
     return (mmaplist_t*)box_calloc(1, sizeof(mmaplist_t));
-}
-
-int MmaplistHasNew(mmaplist_t* list, int clear)
-{
-    if(!list) return 0;
-    int ret = list->has_new;
-    if(clear) list->has_new = 0;
-    return ret;
-}
-
-int MmaplistIsDirty(mmaplist_t* list)
-{
-    if(!list) return 0;
-    return list->dirty;
-}
-
-int MmaplistNBlocks(mmaplist_t* list)
-{
-    if(!list) return 0;
-    return list->size;
-}
-
-void MmaplistAddNBlocks(mmaplist_t* list, int nblocks)
-{
-    if(!list) return;
-    if(nblocks<=0) return;
-    list->cap = list->size + nblocks;
-    list->chunks = box_realloc(list->chunks, list->cap*sizeof(blocklist_t**));
-}
-
-int RelocsHaveCancel(dynablock_t* block);
-size_t MmaplistChunkGetUsedcode(blocklist_t* list)
-{
-    void* p = list->block;
-    void* end = list->block + list->size - sizeof(blockmark_t);
-    size_t total = 0;
-    while(p<end) {
-        if(((blockmark_t*)p)->next.fill) {
-            dynablock_t* b = *(dynablock_t**)((blockmark_t*)p)->mark;
-            size_t b_size = SIZE_BLOCK(((blockmark_t*)p)->next);
-            if(b->relocs && b->relocsize && RelocsHaveCancel(b))
-                b_size = 0;
-            total +=  b_size;
-        }
-        p = NEXT_BLOCK((blockmark_t*)p);
-    }
-    return total;
-}
-
-size_t MmaplistTotalAlloc(mmaplist_t* list)
-{
-    if(!list) return 0;
-    size_t total = 0;
-    for(int i=0; i<list->size; ++i)
-        total += MmaplistChunkGetUsedcode(list->chunks[i]);
-    return total;
-}
-
-int ApplyRelocs(dynablock_t* block, intptr_t delta_block, intptr_t delat_map, uintptr_t mapping_start);
-uintptr_t RelocGetNext();
-int MmaplistAddBlock_internal(mmaplist_t* list, void* map, void* orig, size_t size, intptr_t delta_map, uintptr_t mapping_start)
-{
-    if(list->cap==list->size) {
-        list->cap += 4;
-        list->chunks = box_realloc(list->chunks, list->cap*sizeof(blocklist_t**));
-    }
-    int i = list->size++;
-    #ifdef MADV_HUGEPAGE
-    { int olderr = errno; madvise(map, size, MADV_HUGEPAGE); errno = olderr; }
-    #endif
-    setProtection_box((uintptr_t)map, size, PROT_READ | PROT_WRITE | PROT_EXEC);
-    list->chunks[i] = map;
-    intptr_t delta = map - orig;
-    // relocate the pointers
-    if(delta) {
-        list->chunks[i]->block = ((void*)list->chunks[i]->block) + delta;
-        list->chunks[i]->first += delta;
-    }
-    // relocate all allocated dynablocks
-    void* p = list->chunks[i]->block;
-    void* end = map + size - sizeof(blockmark_t);
-    while(p<end) {
-        if(((blockmark_t*)p)->next.fill) {
-            void** b = (void**)((blockmark_t*)p)->mark;
-            // first is the address of the dynablock itself, that needs to be adjusted
-            b[0] += delta;
-            dynablock_t* bl = b[0];
-            bl->in_used = 0;
-            // now reloacte the dynablocks, all that need to be adjusted!
-            #define GO(A) if(bl->A) bl->A = ((void*)bl->A)+delta
-            GO(block);
-            GO(actual_block);
-            GO(instsize);
-            GO(arch);
-            GO(callrets);
-            GO(jmpnext);
-            GO(table64);
-            GO(relocs);
-            #undef GO
-            #ifdef GDBJIT
-            bl->gdbjit_block = NULL;
-            #endif
-            // shift the self referece to dynablock
-            if(bl->block!=bl->jmpnext) {
-                void** db_ref = (bl->jmpnext-sizeof(void*));
-                *db_ref = (*db_ref)+delta;
-                db_ref = (bl->jmpnext-sizeof(void*)+3*sizeof(void*));
-                *db_ref = native_next;
-            }
-            if(bl->gone || !bl->done || bl->to_delete) {
-                dynarec_log(LOG_DEBUG, "Skipping stale DynCache block %p for %p (done=%d, gone=%d, to_delete=%d)\n", bl, bl->x64_addr, bl->done, bl->gone, bl->to_delete);
-                p = NEXT_BLOCK((blockmark_t*)p);
-                continue;
-            }
-            // adjust guest source addresses with delta_map
-            bl->x64_addr += delta_map;
-            bl->x64_readaddr += delta_map;
-            *(uintptr_t*)(bl->jmpnext+2*sizeof(void*)) = RelocGetNext();
-            if(bl->relocs && bl->relocsize)
-                ApplyRelocs(bl, delta, delta_map, mapping_start);
-            ClearCache(bl->jmpnext, 4*sizeof(void*));
-            ClearCache(bl->actual_block+sizeof(void*), bl->native_size);
-            //add block, as dirty for now
-            if(!addJumpTableIfDefault64(bl->x64_addr, bl->jmpnext)) {
-                // cannot add blocks?
-                printf_log(LOG_INFO, "Warning, cannot add DynaCache Block %d to JmpTable\n", i);
-            } else {
-                if(bl->x64_size) {
-                    dynarec_log(LOG_DEBUG, "Added DynCache bl %p for %p - %p\n", bl, bl->x64_addr, bl->x64_addr+bl->x64_size);
-                    if(bl->x64_size>my_context->max_db_size) {
-                        my_context->max_db_size = bl->x64_size;
-                        dynarec_log(LOG_INFO, "BOX64 Dynarec: higher max_db=%d\n", my_context->max_db_size);
-                    }
-                    rb_inc(my_context->db_sizes, bl->x64_size, bl->x64_size+1);
-                }
-            }
-
-        }
-        p = NEXT_BLOCK((blockmark_t*)p);
-    }
-    // add new block to rbtt_dynmem
-    rb_set_64(rbt_dynmem, (uintptr_t)map, (uintptr_t)map+size, (uintptr_t)list->chunks[i]);
-
-    return 0;
-}
-
-int MmaplistAddBlock(mmaplist_t* list, int fd, off_t offset, void* orig, size_t size, intptr_t delta_map, uintptr_t mapping_start)
-{
-    if(!list) return -1;
-    void* map = MAP_FAILED;
-    #ifdef BOX32
-    if(box64_is32bits)
-        map = box32_dynarec_mmap(size, fd, offset);
-    #endif
-    if(map==MAP_FAILED)
-        map = InternalMmap(NULL, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE, fd, offset);
-    if(map==MAP_FAILED) {
-        printf_log(LOG_INFO, "Failed to Mmap a block of a maplist\n");
-        return -3;
-    }
-    return MmaplistAddBlock_internal(list, map, orig, size, delta_map, mapping_start);
-}
-#ifndef WIN32
-int MmaplistAddCompressedBlock(mmaplist_t* list, int type, void* src, size_t src_size, void* orig, size_t size, intptr_t delta_map, uintptr_t mapping_start)
-{
-    if(!list) return -1;
-    void* map = MAP_FAILED;
-    #ifdef BOX32
-    if(box64_is32bits)
-        map = box32_dynarec_mmap(size, -1, 0);
-    #endif
-    if(map==MAP_FAILED)
-        map = InternalMmap(NULL, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
-    if(map==MAP_FAILED) {
-        printf_log(LOG_INFO, "Failed to Alloc a block of a maplist\n");
-        return -3;
-    }
-    if(dc_uncompress(src, src_size, type, map, size)) {
-        printf_log(LOG_INFO, "Failed to Uncompress a block of a maplist\n");
-        return -3;
-    }
-    return MmaplistAddBlock_internal(list, map, orig, size, delta_map, mapping_start);
-}
-#endif
-void MmaplistFillBlocks(mmaplist_t* list, CompressedDynaCacheBlock_t* blocks)
-{
-    if(!list) return;
-    for(int i=0; i<list->size; ++i) {
-        blocks[i].block.block = list->chunks[i];
-        blocks[i].block.size = list->chunks[i]->size+sizeof(blocklist_t);
-        blocks[i].block.free_size = list->chunks[i]->maxfree;
-        blocks[i].compsize = 0;
-        blocks[i].type = COMP_NONE;
-    }
 }
 
 void DelMmaplist(mmaplist_t* list)
@@ -1717,7 +1520,7 @@ dynablock_t* FindDynablockFromNativeAddress(void* p)
 #ifdef TRACE_MEMSTAT
 static uint64_t dynarec_allocated = 0;
 #endif
-uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size, int is_new)
+uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size)
 {
     if(!size)
         return 0;
@@ -1728,8 +1531,6 @@ uintptr_t AllocDynarecMap(uintptr_t x64_addr, size_t size, int is_new)
     if(!list) list = mmaplist;
     if(!list) list = mmaplist = NewMmaplist();
     if(!list) return 0;
-    if(is_new) list->has_new = 1;
-    list->dirty = 1;
     // check if there is space in current open ones
     uintptr_t sz = size + 2*sizeof(blockmark_t);
     for(int i=0; i<list->size; ++i) {
@@ -2446,6 +2247,35 @@ void protectDBJumpTable(uintptr_t addr, size_t size, void* jump, void* ref)
     UNLOCK_PROT();
 }
 
+int withReadOnlyDBProtection(uintptr_t addr, size_t size, size_t read_size, int (*action)(void*), void* data)
+{
+    uintptr_t end = addr + read_size;
+    const uint32_t mask = PROT_READ | PROT_WRITE | PROT_EXEC | PROT_DYN;
+    LOCK_PROT();
+    int ready = 1;
+    for (uintptr_t page = ALIGN_DOWN(addr); page < end; page += box64_pagesize) {
+        uint32_t prot;
+        uintptr_t limit;
+        if(!rb_get_end(memprot, page, &prot, &limit) || limit < page + box64_pagesize ||
+           ((prot & mask) != (PROT_READ | PROT_EXEC) &&
+            (prot & mask) != (PROT_READ | PROT_EXEC | PROT_DYNAREC_R))) {
+            ready = 0;
+            break;
+        }
+        if (page < addr + size && applyDBHostPageProtection_locked(page, page + box64_pagesize, prot, addr, addr + size, 1)) {
+            cleanDBFromAddressRange(page, box64_pagesize, 2);
+            ready = 0;
+            break;
+        }
+    }
+    if (ready) {
+        setGuestDynProtection_locked(addr, size);
+        ready = action(data);
+    }
+    UNLOCK_PROT();
+    return ready;
+}
+
 // Remove the Write flag from an adress range, so DB can be executed safely
 void protectDB(uintptr_t addr, uintptr_t size)
 {
@@ -2768,14 +2598,8 @@ void updateProtection(uintptr_t addr, size_t size, uint32_t prot)
         }
         uint32_t never = dyn & (PROT_NEVERCLEAN | PROT_NEVERCLEAN_MIXED);
         #ifdef DYNAREC
-        if(check && ((prot ^ oprot) & PROT_EXEC) && !never) { // prot_exec changed
-            if(prot & PROT_EXEC) {
-                // no need to do anything
-                /*if(!IsAddrMappingLoadAndClean(cur))
-                    addDBFromAddressRange(cur, bend-cur);*/
-            } else
-                cleanDBFromAddressRange(cur, bend-cur, (!prot)?1:0);
-        }
+        if(check && (oprot & PROT_EXEC) && !(prot & PROT_EXEC) && !never)
+            cleanDBFromAddressRange(cur, bend-cur, !prot);
         #endif
         if(!(never)) {
             if(dyn && (prot&PROT_WRITE)) {   // need to remove the write protection from this block
@@ -3625,26 +3449,15 @@ int isLockAddress(uintptr_t addr)
     khint_t k = kh_get(lockaddress, lockaddress, addr);
     return (k==kh_end(lockaddress))?0:1;
 }
-int nLockAddressRange(uintptr_t start, size_t size)
+
+size_t copyLockAddresses(uintptr_t* addresses, size_t capacity)
 {
-    int n = 0;
-    uintptr_t end = start + size -1;
-    uintptr_t addr;
-    kh_foreach_key(lockaddress, addr,
-        if(addr>=start && addr<=end)
-            ++n;
-    );
-    return n;
-}
-void getLockAddressRange(uintptr_t start, size_t size, uintptr_t addrs[])
-{
-    int n = 0;
-    uintptr_t end = start + size -1;
-    uintptr_t addr;
-    kh_foreach_key(lockaddress, addr,
-        if(addr>=start && addr<=end)
-            addrs[n++] = addr;
-    );
+    size_t count = kh_size(lockaddress);
+    if (count <= capacity)
+        for (khint_t k = kh_begin(lockaddress); k != kh_end(lockaddress); ++k)
+            if (kh_exist(lockaddress, k))
+                *addresses++ = kh_key(lockaddress, k);
+    return count;
 }
 #endif
 

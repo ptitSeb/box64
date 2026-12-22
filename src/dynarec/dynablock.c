@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <signal.h>
+#include <string.h>
 
 #include "os.h"
 #include "debug.h"
@@ -18,6 +19,10 @@
 #include "dynablock_private.h"
 #include "dynarec_private.h"
 #include "alternate.h"
+#include "box64server.h"
+#ifdef BOX64_HAVE_SERVER
+#include "tools/box64server_protocol.h"
+#endif
 
 #include "dynarec_native.h"
 #include "dynarec_arch.h"
@@ -395,7 +400,7 @@ dynablock_t* CreateDBnoAlt(x64emu_t* emu, uintptr_t addr, int is32bits)
     }
 
     dynarec_log(LOG_DEBUG, "Will call Fillblock64 for Alt %p\n", (void*)addr);
-    dynablock_t* block = FillBlock64(addr, is32bits, MAX_INSTS, 0, 1);
+    dynablock_t* block = FillBlock64(addr, is32bits, MAX_INSTS, 1);
     if(block && block->block) block->done = 1;  // validate the alt block
 
     mutex_unlock(&my_context->mutex_dyndump);
@@ -405,19 +410,34 @@ dynablock_t* CreateDBnoAlt(x64emu_t* emu, uintptr_t addr, int is32bits)
     return block;
 }
 
+#ifdef BOX64_HAVE_SERVER
+typedef struct {
+    const dynarec_snapshot_t* request;
+    void* entry;
+} server_block_t;
+
+static int PublishBox64ServerBlock(void* data)
+{
+    const server_block_t* block = data;
+    const dynarec_snapshot_t* request = block->request;
+    uint8_t bytes[DYNAREC_SNAPSHOT_MAX_BYTES];
+    return Box64ServerReadGuest(request->guest_rip, bytes, request->size) && !memcmp(bytes, request->bytes, request->size) && addJumpTableIfDefault64((void*)request->guest_rip, block->entry);
+}
+#endif
+
 /* 
     return NULL if block is not found / cannot be created. 
     Don't create if create==0
 */
-static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block);
-dynablock_t* internalDBGetBlock(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block)
+static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block);
+dynablock_t* internalDBGetBlock(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block)
 {
     int olderr = errno;
-    dynablock_t* ret = internalDBGetBlock_impl(emu, addr, create, need_lock, is32bits, is_new, block);
+    dynablock_t* ret = internalDBGetBlock_impl(emu, addr, create, need_lock, is32bits, block);
     errno = olderr;
     return ret;
 }
-static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, int is_new, dynablock_t* block)
+static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, int need_lock, int is32bits, dynablock_t* block)
 {
     const uint32_t req_prot = (box64_pagesize==4096)?(PROT_EXEC|PROT_READ):PROT_READ;
     #ifdef BOX64EC
@@ -459,11 +479,17 @@ static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int c
     #endif
 
     pthread_sigmask(SIG_BLOCK, &critical_prot, &old_sig);
+#ifdef BOX64_HAVE_SERVER
+    box64server_block_t* cached = need_lock ? Box64ServerFetch(addr, is32bits) : NULL;
+#endif
     if(need_lock) {
         if(BOX64ENV(dynarec_wait)) {
             mutex_lock(&my_context->mutex_dyndump);
         } else {
             if(mutex_trylock(&my_context->mutex_dyndump)) {   // FillBlock not available for now
+#ifdef BOX64_HAVE_SERVER
+                box_free(cached);
+#endif
                 pthread_sigmask(SIG_SETMASK, &old_sig, NULL);
                 return NULL;
             }
@@ -478,23 +504,48 @@ static dynablock_t* internalDBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int c
             if(block && getNeedTest(addr) && (getProtection_fast(block->x64_readaddr)&req_prot)!=req_prot)
                 block = NULL;
             mutex_unlock(&my_context->mutex_dyndump);
+#ifdef BOX64_HAVE_SERVER
+            box_free(cached);
+#endif
             pthread_sigmask(SIG_SETMASK, &old_sig, NULL);
             return block;
         }
     }
-    #ifdef BOX64EC
-    // a fault while filling the block would leave mutex_dyndump locked, the interpreter raises it instead
-    block = Box64EC_IsExecutable(addr) ? FillBlock64(addr, is32bits, MAX_INSTS, is_new, 0) : NULL;
-    #else
-    block = FillBlock64(addr, is32bits, MAX_INSTS, is_new, 0);
-    #endif
+    int published = 0;
+#ifdef BOX64_HAVE_SERVER
+    if (cached) {
+        const dynarec_snapshot_t* request = &cached->request.snapshot;
+        block = InstallBox64ServerBlock(request, &cached->reply.artifact);
+        if (block) {
+            server_block_t publication = { .request = request, .entry = block->block };
+            getJumpTableAddress64(addr); // Reserve the slot before taking the protection lock.
+            published = withReadOnlyDBProtection(addr, block->x64_size, request->size,
+                PublishBox64ServerBlock, &publication);
+            if (published) {
+                dynarec_log(LOG_DEBUG, "Installed box64server block at %p\n", (void*)addr);
+            } else {
+                FreeDynarecMap((uintptr_t)block->actual_block);
+                block = NULL;
+            }
+        }
+        box_free(cached);
+    }
+#endif
+    if (!block) {
+#ifdef BOX64EC
+        // a fault while filling the block would leave mutex_dyndump locked, the interpreter raises it instead
+        block = Box64EC_IsExecutable(addr) ? FillBlock64(addr, is32bits, MAX_INSTS, 0) : NULL;
+#else
+        block = FillBlock64(addr, is32bits, MAX_INSTS, 0);
+#endif
+    }
     if(!block) {
         dynarec_log(LOG_DEBUG, "Fillblock of block %p for %p returned an error\n", block, (void*)addr);
     }
     // check size
     if(block) {
         // fill-in jumptable
-        if(!addJumpTableIfDefault64((void*)addr, (block->dirty || block->always_test)?block->jmpnext:block->block)) {
+        if (!published && !addJumpTableIfDefault64((void*)addr, (block->dirty || block->always_test) ? block->jmpnext : block->block)) {
             FreeDynablock(block, 0, 0);
             block = getDB(addr);
             MarkDynablock(block);   // just in case...
@@ -576,7 +627,7 @@ static dynablock_t* DBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, i
     }
     if(is_inhotpage && !BOX64ENV(dynarec_dirty))
         return NULL;
-    db = internalDBGetBlock(emu, addr, create, 1, is32bits, 1, db);
+    db = internalDBGetBlock(emu, addr, create, 1, is32bits, db);
     if(db && db->done && db->block && getNeedTest(addr)) {
         //if (db->always_test) SchedYield(); // just calm down...
         #ifdef BOX64EC
@@ -597,7 +648,7 @@ static dynablock_t* DBGetBlock_impl(x64emu_t* emu, uintptr_t addr, int create, i
             dynarec_log(LOG_DEBUG, "Invalidating block %p from %p:%p (hash:%X, gone:%d, autocrc:%d, to_delete:%d) for %p\n", db, db->x64_addr, db->x64_addr + db->x64_size, db->hash, db->gone, db->autocrc, db->to_delete, (void*)addr);
             dynablock_t* old = InvalidDynablock(db, 0);
             FreeInvalidDynablock(old, 0);
-            db = internalDBGetBlock(emu, addr, 1, 0, is32bits, 0, SEARCHED_NO_DYNABLOCK);
+            db = internalDBGetBlock(emu, addr, 1, 0, is32bits, SEARCHED_NO_DYNABLOCK);
         } else {
             if(is_inhotpage) {
                 db->always_test = 2;

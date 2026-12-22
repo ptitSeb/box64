@@ -142,7 +142,7 @@ static void* LinkNextInvalid_impl(x64emu_t* emu, uintptr_t addr, void* x2, uintp
         dynarec_log(LOG_DEBUG, "Invalidating block %p from %p:%p (hash:%X, gone:%d, autocrc:%d, to_delete:%d) for %p\n", db, db->x64_addr, db->x64_addr+db->x64_size, db->hash, db->gone, db->autocrc, db->to_delete, (void*)addr);
         dynablock_t* old = InvalidDynablock(db, 0);
         FreeInvalidDynablock(old, 0);
-        db = internalDBGetBlock(emu, addr, 1, 0, is32bits, 0, SEARCHED_NO_DYNABLOCK);
+        db = internalDBGetBlock(emu, addr, 1, 0, is32bits, SEARCHED_NO_DYNABLOCK);
         mutex_unlock(&my_context->mutex_dyndump);
         if(db && db->done && db->block && (uintptr_t)db->x64_addr == addr)
             return db->block;

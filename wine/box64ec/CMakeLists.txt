@@ -84,7 +84,7 @@ if(DYNAREC_PASS)
         "${BOX64_ROOT}/src/dynarec/dynarec_native_functions.c"
         "${BOX64_ROOT}/src/dynarec/dynarec_native.c"
         "${BOX64_ROOT}/src/dynarec/dynarec.c"
-        "${BOX64_ROOT}/src/dynarec/dynacache_reloc.c"
+        "${BOX64_ROOT}/src/dynarec/dynarec_reloc.c"
         "${BOX64_ROOT}/src/emu/x64test.c"
         "${BOX64_ROOT}/src/emu/x64trace.c"
         "${BOX64_ROOT}/src/os/perfmap.c"

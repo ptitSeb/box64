@@ -134,6 +134,15 @@ Dump elfloader debug information. Available in WowBox64 and Box64EC.
  * 1 : Dump elfloader debug information. 
 
 
+=item B<BOX64_DYNACACHE> =I<0|1|2>
+
+Use box64server to cache dynablocks for file-backed guest code on Linux ARM64, RISC-V 64, and LoongArch64. Box64 processes running as the same user share one server and one cache of up to 4 GiB at `~/.cache/box64` or `$XDG_CACHE_HOME/box64`. In writable mode, the server removes obsolete and invalid files and evicts the least recently used files when it needs space.
+
+ * 0 : Compile blocks locally.
+ * 1 : Load cached blocks and queue eligible misses for compilation and storage. [Default]
+ * 2 : Open the cache read-only and compile misses locally. 
+
+
 =item B<BOX64_DYNAREC> =I<0|1>
 
 Enable/disable the Dynamic Recompiler (a.k.a DynaRec). This option defaults to 1 if it's enabled in the build options for a supported architecture. Available in WowBox64 and Box64EC.
@@ -421,48 +430,6 @@ Allow the use of DynaRec in Signal Handlers.
 
  * 0 : Allow the use of DynaRec in signal handlers. [Default]
  * 1 : Only use the Interpreter for signal handlers (as it was in v0.3.8 and earlier). 
-
-
-=item B<BOX64_DYNACACHE> =I<0|1|2>
-
-Enable/disable the Dynamic Recompiler Cache (a.k.a DynaCache). This option defaults to 1 (enable). DynaCache writes files to the home folder by default, and keeps its folder below BOX64_DYNACACHE_LIMIT when generating new cache files.
-
- * 0 : Disable DynaCache. 
- * 1 : Enable DynaCache. [Default]
- * 2 : Use DynaCache files if present, but do not generate new one. 
-
-
-=item B<BOX64_DYNACACHE_FOLDER> =I<XXXX>
-
-Set the folder for DynaCache files. Default is $XDG_CACHE_HOME/box64 or $HOME/.cache/box64 if $XDG_CACHE_HOME is not set.
-
- * XXXX : Use folder XXXX for DynaCache files. 
-
-
-=item B<BOX64_DYNACACHE_LIMIT> =I<0|XXXX|2048>
-
-Maximum size, in MiB, for the DynaCache folder. When the limit is exceeded, invalid DynaCache files are removed first, then the oldest valid files are removed if needed. Default size is 2048MiB.
-
- * 0 : Do not limit the DynaCache folder size. 
- * XXXX : Keep the DynaCache folder below XXXX MiB by removing invalid cache files first, then the oldest valid cache files. 
- * 2048 : A size of 2048 MiB is the default value. [Default]
-
-
-=item B<BOX64_DYNACACHE_COMPRESS> =I<0|1|2>
-
-Compress or not DynaCache files on disk
-
- * 0 : Do not compress dynacache files 
- * 1 : Compress dynacache files using Zlib with fastest compression. [Default]
- * 2 : Compress dynacache files using ZLib with default compression. 
-
-
-=item B<BOX64_DYNACACHE_MIN> =I<XXXX|30>
-
-Minimum size, in KB, for a DynaCache to be written to disk. Default size is 30KB
-
- * XXXX : Set a minimum size of XXXX KB of DynaRec code to write the dynacache to disk. Will not be saved to disk else. 
- * 30 : A size of 30 KB is the default value. [Default]
 
 
 =item B<BOX64_EMULATED_LIBS> =I<XXXX|XXXX:YYYY:ZZZZ>

@@ -119,6 +119,8 @@ typedef enum la64_consts_s {
     const_jmptbl64,
     const_context,
 
+    const_sha256_sigma_pair_rot,
+
     const_last
 } la64_consts_t;
 

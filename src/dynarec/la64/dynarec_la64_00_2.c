@@ -770,7 +770,7 @@ uintptr_t dynarec64_00_2(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             SMREADLOCK(lock);
             LD_BU(x2, x1, 0);
             BSTRINS_D(xRAX, x2, 7, 0);
@@ -789,7 +789,7 @@ uintptr_t dynarec64_00_2(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             SMREADLOCK(lock);
             LDxw(xRAX, x1, 0);
             break;
@@ -806,7 +806,7 @@ uintptr_t dynarec64_00_2(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             ST_B(xRAX, x1, 0);
             SMWRITELOCK(lock);
             break;
@@ -824,7 +824,7 @@ uintptr_t dynarec64_00_2(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 grab_segdata(dyn, addr, ninst, x3, rex.seg);
                 ADDxREGy(x1, x3, x1, x1);
             }
-            lock = (rex.seg) ? 0 : isLockAddress(u64);
+            lock = (rex.seg) ? 0 : DynarecIsLockAddress(dyn, u64, 0);
             SDxw(xRAX, x1, 0);
             SMWRITELOCK(lock);
             break;

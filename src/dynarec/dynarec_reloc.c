@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "os.h"
+#include "alternate.h"
 #include "dynarec_private.h"
 #include "emu/x64run_private.h"
 #include "dynablock_private.h"
@@ -46,11 +47,51 @@ typedef union reloc_s {
     uint32_t x;
 } reloc_t;
 
-void AddRelocTable64Const(dynarec_native_t* dyn, int ninst, native_consts_t C, int pass)
+#ifdef BOX64_HAVE_SERVER
+int DynarecSnapshotRelocsValid(const dynarec_literal_t* literals, size_t count)
 {
-    if(!dyn->need_reloc)
-        return;
-    if(isTable64(dyn, getConst(C)))
+    if (count > DYNAREC_SNAPSHOT_MAX_LITERALS)
+        return 0;
+    for (size_t i = 0; i < count; ++i) {
+        const dynarec_literal_t* literal = &literals[i];
+        if (literal->reserved || literal->kind > DYNAREC_LITERAL_JUMP_TABLE || (literal->kind == DYNAREC_LITERAL_SYMBOL && (literal->value <= const_none || literal->value >= const_last)))
+            return 0;
+    }
+    return 1;
+}
+
+int ResolveDynarecSnapshotRelocs(uint64_t* table, const dynarec_literal_t* literals, size_t count, uintptr_t base)
+{
+    if (!DynarecSnapshotRelocsValid(literals, count))
+        return 0;
+    for (size_t i = 0; i < count; ++i) {
+        const dynarec_literal_t* literal = &literals[i];
+        switch (literal->kind) {
+            case DYNAREC_LITERAL_SYMBOL:
+                table[i] = getConst(literal->value);
+                if (!table[i])
+                    return 0;
+                break;
+            case DYNAREC_LITERAL_JUMP_TABLE:
+                if (((literal->value + base) >> 48) || hasAlternate((void*)(literal->value + base)))
+                    return 0;
+                table[i] = getJumpTableAddress64(literal->value + base);
+                break;
+            case DYNAREC_LITERAL_GUEST_ADDRESS:
+                table[i] = literal->value + base;
+                break;
+            default:
+                table[i] = literal->value;
+                break;
+        }
+    }
+    return 1;
+}
+#endif
+
+static void add_table64_const_reloc(dynarec_native_t* dyn, native_consts_t C, uint64_t value, int pass)
+{
+    if (isTable64(dyn, value))
         return;
     if(pass<3)  {
         dyn->reloc_size++;
@@ -63,6 +104,59 @@ void AddRelocTable64Const(dynarec_native_t* dyn, int ninst, native_consts_t C, i
     reloc.table64c.idx = dyn->table64size;
     dyn->relocs[dyn->reloc_size++] = reloc.x;
 }
+
+void AddRelocTable64Const(dynarec_native_t* dyn, int ninst, native_consts_t C, int pass)
+{
+    if (dyn->need_reloc)
+        add_table64_const_reloc(dyn, C, getConst(C), pass);
+}
+
+#if defined(ARM64) || defined(RV64) || defined(LA64)
+int Table64RelocConst(dynarec_native_t* dyn, native_consts_t symbol, int pass)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return Table64SnapshotLiteral(dyn, symbol, DYNAREC_LITERAL_SYMBOL, pass);
+#endif
+    uint64_t value = getConst(symbol);
+    if (dyn->need_reloc)
+        add_table64_const_reloc(dyn, symbol, value, pass);
+    return Table64(dyn, value, pass);
+}
+
+int Table64GuestAddress(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return Table64SnapshotLiteral(dyn, addr, DYNAREC_LITERAL_GUEST_ADDRESS, pass);
+#endif
+    if (dyn->need_reloc)
+        AddRelocTable64Addr(dyn, ninst, addr, pass);
+    return Table64(dyn, addr, pass);
+}
+
+int Table64JumpTarget(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return Table64SnapshotLiteral(dyn, addr, DYNAREC_LITERAL_JUMP_TABLE, pass);
+#endif
+    if (dyn->need_reloc)
+        AddRelocTable64JmpTbl(dyn, ninst, addr, pass);
+    return Table64(dyn, getJumpTableAddress64(addr), pass);
+}
+
+int Table64ReturnTarget(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass)
+{
+#ifdef BOX64_HAVE_SERVER
+    if (dyn->snapshot)
+        return Table64SnapshotLiteral(dyn, addr, DYNAREC_LITERAL_JUMP_TABLE, pass);
+#endif
+    if (dyn->need_reloc)
+        AddRelocTable64RetEndBlock(dyn, ninst, addr, pass);
+    return Table64(dyn, getJumpTableAddress64(addr), pass);
+}
+#endif
 
 void AddRelocTable64RetEndBlock(dynarec_native_t* dyn, int ninst, uintptr_t addr, int pass)
 {
@@ -164,81 +258,4 @@ void AddRelocTable64JmpTbl(dynarec_native_t* dyn, int ninst, uintptr_t addr, int
     reloc.type = RELOC_TBL64TBLJMPL;
     reloc.table64jmptbll.deltal = delta&0xffffff;
     dyn->relocs[dyn->reloc_size++] = reloc.x;
-}
-
-int ApplyRelocs(dynablock_t* block, intptr_t delta_block, intptr_t delta_map, uintptr_t mapping_start)
-{
-    if(!block || !block->relocs || !block->relocsize)
-        return 0;
-    size_t reloc_size = block->relocsize / sizeof(uint32_t);
-    reloc_t *relocs = block->relocs;
-    uint64_t *table64 = block->table64;
-    int idx;
-
-    int i = 0;
-    uintptr_t addr;
-    dynarec_log(LOG_DEBUG, "Will apply %zd reloc to dynablock starting at %p - %p\n", reloc_size, block->x64_addr, block->x64_addr + block->x64_size);
-    while(i<reloc_size) {
-        idx = -1;
-        switch(relocs[i].type) {
-            case RELOC_TBL64C:
-                idx = relocs[i].table64c.idx;
-                table64[idx] = getConst(relocs[i].table64c.C);
-                dynarec_log(LOG_DEBUG, "\tApply Relocs[%d]: TABLE64[%d]=Const:%d\n", i, idx, relocs[i].table64c.C);
-                break;
-            case RELOC_TBL64ADDR:
-                idx = relocs[i].table64addr.idx;
-                table64[idx] += delta_map;
-                dynarec_log(LOG_DEBUG, "\tApply Relocs[%d]: TABLE64[%d]=Addr in Map, delta=%zd\n", i, idx, delta_map);
-                break;
-            case RELOC_TBL64RETENDBL:
-                idx = relocs[i].table64retendbl.idx;
-                addr = (uintptr_t)block->x64_addr + block->x64_size + relocs[i].table64retendbl.delta;
-                table64[idx] = getJumpTableAddress64(addr);
-                dynarec_log(LOG_DEBUG, "\tApply Relocs[%d]: TABLE64[%d]=JmpTable64(%p)\n", i, idx, (void*)addr);
-                break;
-            case RELOC_CANCELBLOCK:
-                dynarec_log(LOG_DEBUG, "\tApply Relocs[%d]: Cancel Block\n", i);
-                block->dirty = 1;
-                block->hash = 0;
-                return 0;
-            case RELOC_TBL64TBLJMPH:
-                if(relocs[i+1].type!=RELOC_TBL64TBLJMPL)
-                    return -2;  // bad sequence
-                idx = relocs[i].table64jmptblh.idx;
-                addr = relocs[i].table64jmptblh.deltah;
-                addr = mapping_start + relocs[i+1].table64jmptbll.deltal + (addr<<24);
-                table64[idx] = getJumpTableAddress64(addr);
-                dynarec_log(LOG_DEBUG, "\tApply Relocs[%d,%d]: TABLE64[%d]=JmpTable64(%p)=%p\n", i, i+1, idx, (void*)addr, getJumpTableAddress64(addr));
-                break;
-            case RELOC_TBL64TBLJMPL:
-                break;
-            default: 
-                dynarec_log(LOG_DEBUG, "\tUnknown Relocs[%d]: %d\n", i, relocs[i].type);
-                return -1;
-        }
-        if(idx!=-1) {
-            if(idx>=block->table64size) {
-                dynarec_log(LOG_NONE, "Warning: Reloc Table64 idx out of range (%d vs %d)\n", idx, block->table64size);
-            }
-        }
-        ++i;
-    }
-    return 0;
-}
-
-int RelocsHaveCancel(dynablock_t* block)
-{
-    if(!block->relocs || !block->relocsize)
-        return 0;
-    size_t reloc_size = block->relocsize/sizeof(uint32_t);
-    for(size_t i=0; i<reloc_size; ++i)
-        if(((reloc_t*)block->relocs)[i].type == RELOC_CANCELBLOCK)
-            return 1;
-    return 0;
-}
-
-uintptr_t RelocGetNext()
-{
-    return getConst(const_native_next);
 }

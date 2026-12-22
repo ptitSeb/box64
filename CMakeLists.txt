@@ -439,7 +439,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/LibcChecks.cmake)
 # generated files
 set_source_files_properties(
     "${BOX64_ROOT}/src/git_head.h"
-    "${BOX64_ROOT}/src/dynacache_hashes.h"
     PROPERTIES GENERATED TRUE
     HEADER_FILE_ONLY TRUE)
 
@@ -508,7 +507,6 @@ set(ELFLOADER_SRC
     "${BOX64_ROOT}/src/tools/rbtree.c"
     "${BOX64_ROOT}/src/tools/ranges.c"
     "${BOX64_ROOT}/src/tools/env.c"
-    "${BOX64_ROOT}/src/tools/dynacache.c"
     "${BOX64_ROOT}/src/tools/wine_tools.c"
     "${BOX64_ROOT}/src/tools/pe_tools.c"
     "${BOX64_ROOT}/src/tools/volatile_fences.c"
@@ -1061,8 +1059,7 @@ if(DYNAREC)
         "${BOX64_ROOT}/src/dynarec/dynablock.c"
         "${BOX64_ROOT}/src/dynarec/dynarec_native.c"
         "${BOX64_ROOT}/src/dynarec/dynarec_native_functions.c"
-        "${BOX64_ROOT}/src/dynarec/dynacache_reloc.c"
-        "${BOX64_ROOT}/src/dynarec/dynacache_compress.c"
+        "${BOX64_ROOT}/src/dynarec/dynarec_reloc.c"
         "${BOX64_ROOT}/src/tools/tbb.c"
         "${BOX64_ROOT}/src/emu/x64test.c"
     )
@@ -1364,6 +1361,13 @@ set(BOX64_SUPPORT_SRC
     "${BOX64_ROOT}/src/os/emit_signals_linux.c"
     "${BOX64_ROOT}/src/librarian/library.c")
 
+if((ARM_DYNAREC OR RV64_DYNAREC OR LARCH64_DYNAREC) AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT TERMUX)
+    set(BOX64SERVER_SRC
+        "${BOX64_ROOT}/src/tools/box64server_client.c"
+        "${BOX64_ROOT}/src/tools/box64server_protocol.c")
+    list(APPEND OS_LINUX_SRC ${BOX64SERVER_SRC})
+endif()
+
 set_source_files_properties(${OS_LINUX_SRC} ${ELFLOADER_SRC} ${INTERPRETER} ${WRAPPEDS} ${WRAPPEDS32} PROPERTIES COMPILE_OPTIONS "${CFLAGS}")
 
 set_source_files_properties(${BOX64_SUPPORT_SRC} PROPERTIES COMPILE_OPTIONS "${CFLAGS}")
@@ -1413,7 +1417,17 @@ endif()
 
 add_library(mainobj OBJECT ${OS_LINUX_SRC} ${ELFLOADER_SRC} ${WRAPPEDS} ${WRAPPEDS32} ${LIBPYTHON_SUPPORT_SRC})
 add_dependencies(mainobj generate_git_head_target)
-add_dependencies(mainobj generate_dynacache_hashes)
+
+if(BOX64SERVER_SRC)
+    add_dependencies(mainobj generate_dynacache_hashes)
+    if(NOT NOBOX64)
+        add_executable(box64server
+            "${BOX64_ROOT}/src/box64server.c"
+            "${BOX64_ROOT}/src/tools/box64server_cache.c")
+        target_link_libraries(box64server mainobj box64_support c m dl pthread resolv util dynarec interpreter)
+        install(TARGETS box64server RUNTIME DESTINATION bin)
+    endif()
+endif()
 
 if(LIBBOX64)
     add_library(libbox64 SHARED)
@@ -1437,6 +1451,9 @@ endif()
 
 if(NOT NOBOX64)
     add_executable(${BOX64} "${BOX64_ROOT}/src/main.c")
+    if(TARGET box64server)
+        add_dependencies(${BOX64} box64server)
+    endif()
     target_link_libraries(${BOX64} mainobj box64_support)
     set_target_properties(${BOX64} PROPERTIES ENABLE_EXPORTS ON)
     add_dependencies(${BOX64} WRAPPERS)

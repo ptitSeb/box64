@@ -4666,9 +4666,6 @@ EXPORT int my_munmap(x64emu_t* emu, void* addr, size_t length)
     int ret = unmap_length ? box_munmap((void*)unmap_start, unmap_length) : 0;
     int e = errno;
     #ifdef DYNAREC
-    if(!ret) {
-        WillRemoveMapping((uintptr_t)addr, length);
-    }
     if(!ret && BOX64ENV(dynarec) && length) {
         if(last_mmap_0_len && last_mmap_0_addr==addr && last_mmap_0_len==length)
         {} else // ignore this one
@@ -5712,9 +5709,6 @@ EXPORT void my__exit(x64emu_t* emu, int code)
     dynarec_log(LOG_INFO, "Fast _exit called\n");
     emu->quit = 1;
     box64_exit_code = code;
-    SerializeAllMapping();   // just to be safe
-    // then call all the fini
-
     _exit(code);
 }
 

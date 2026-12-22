@@ -45,34 +45,23 @@
     } while (0)
 
 #define INST_NAME(name)
-#define TABLE64(A, V)                                \
-    do {                                             \
-        if (dyn->need_reloc && !isTable64(dyn, (V))) \
-            AddRelocTable64Addr(dyn, ninst, (V), 2); \
-        Table64(dyn, (V), 2);                        \
-        EMIT(0);                                     \
-        EMIT(0);                                     \
+#define TABLE64_EMIT(A, offset) \
+    do {                        \
+        (void)(offset);         \
+        EMIT(0);                \
+        EMIT(0);                \
     } while (0)
-#define TABLE64_(A, V)        \
-    do {                      \
-        Table64(dyn, (V), 2); \
-        EMIT(0);              \
-        EMIT(0);              \
-    } while (0)
+#define TABLE64(A, V)    TABLE64_EMIT(A, Table64GuestAddress(dyn, ninst, (V), 2))
+#define TABLE64_(A, V)   TABLE64_EMIT(A, Table64(dyn, (V), 2))
+#define TABLE64C(A, V)   TABLE64_EMIT(A, Table64RelocConst(dyn, (V), 2))
+#define TABLE64J(A, V)   TABLE64_EMIT(A, Table64JumpTarget(dyn, ninst, (V), 2))
+#define TABLE64RET(A, V) TABLE64_EMIT(A, Table64ReturnTarget(dyn, ninst, (V), 2))
 #define FTABLE64(A, V)               \
     do {                             \
         mmx87_regs_t v = { .d = V }; \
         Table64(dyn, v.q, 2);        \
         EMIT(0);                     \
         EMIT(0);                     \
-    } while (0)
-#define TABLE64C(A, V)                                       \
-    do {                                                     \
-        if (dyn->need_reloc && !isTable64(dyn, getConst(V))) \
-            AddRelocTable64Const(dyn, ninst, (V), 2);        \
-        Table64(dyn, getConst(V), 2);                        \
-        EMIT(0);                                             \
-        EMIT(0);                                             \
     } while (0)
 #define CALLRET_RET(A)   do {                                                                                                                                                            \
                 if((A) && (BOX64DRENV(dynarec_callret)>1) && !dyn->always_test) {                                                               \

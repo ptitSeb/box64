@@ -1563,6 +1563,12 @@
 #ifndef TABLE64C
 #define TABLE64C(A, V)
 #endif
+#ifndef TABLE64J
+#define TABLE64J(A, V)
+#endif
+#ifndef TABLE64RET
+#define TABLE64RET(A, V)
+#endif
 #ifndef TABLE64_
 #define TABLE64_(A, V)
 #endif

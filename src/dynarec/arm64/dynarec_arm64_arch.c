@@ -201,6 +201,30 @@ static int sizeof_arch_build(arch_build_t* build)
     return sz;
 }
 
+#ifdef BOX64_HAVE_SERVER
+int ValidateSnapshotArch(const uint8_t* data, size_t size, unsigned instructions)
+{
+    if (!size)
+        return 1;
+    while (size >= sizeof(arch_arch_t)) {
+        arch_arch_t arch;
+        memcpy(&arch, data, sizeof(arch));
+        size_t bytes = sizeof(arch);
+#define GO(A) \
+    if (arch.A) bytes += sizeof(arch_##A##_t);
+        SUPER()
+#undef GO
+        unsigned count = arch.seq + 1;
+        if (bytes > size || count > instructions)
+            return 0;
+        instructions -= count;
+        data += bytes;
+        size -= bytes;
+    }
+    return !size && !instructions;
+}
+#endif
+
 size_t get_size_arch(dynarec_arm_t* dyn)
 {
     int noarch = BOX64ENV(dynarec_noarch);

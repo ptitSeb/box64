@@ -78,7 +78,7 @@ set(WOW64_BOX64CPU_SRC
     "${BOX64_ROOT}/src/dynarec/dynarec_native_functions.c"
     "${BOX64_ROOT}/src/dynarec/dynarec_native.c"
     "${BOX64_ROOT}/src/dynarec/dynarec.c"
-    "${BOX64_ROOT}/src/dynarec/dynacache_reloc.c"
+    "${BOX64_ROOT}/src/dynarec/dynarec_reloc.c"
     "${BOX64_ROOT}/src/emu/x64compstrings.c"
     "${BOX64_ROOT}/src/emu/x64emu.c"
     "${BOX64_ROOT}/src/emu/x64primop.c"
@@ -101,7 +101,6 @@ set(WOW64_BOX64CPU_SRC
     "${BOX64_ROOT}/src/tools/alternate.c"
     "${BOX64_ROOT}/src/tools/bitutils.c"
     "${BOX64_ROOT}/src/tools/env.c"
-    "${BOX64_ROOT}/src/tools/dynacache.c"
     "${BOX64_ROOT}/src/tools/rbtree.c"
     "${BOX64_ROOT}/src/tools/ranges.c"
     "${BOX64_ROOT}/src/tools/volatile_fences.c"
@@ -129,16 +128,6 @@ include_directories(
     "${BOX64_ROOT}/external/musl"
     "${BOX64_ROOT}/external/musl/internal"
 )
-
-set(DYNACACHE_HASH_HEADER "${BOX64_ROOT}/src/dynacache_hashes.h")
-add_custom_target(generate_dynacache_hashes
-    COMMAND "${PYTHON_EXECUTABLE}" "${BOX64_ROOT}/tools/gen_dynacache_hashes.py"
-        --root "${BOX64_ROOT}"
-        --output "${DYNACACHE_HASH_HEADER}"
-    BYPRODUCTS "${DYNACACHE_HASH_HEADER}"
-    VERBATIM
-)
-add_dependencies(wowbox64 generate_dynacache_hashes)
 
 set(DLLTOOL aarch64-w64-mingw32-dlltool)
 

@@ -91,8 +91,11 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
                     } else
                         MOV64y(ret, tmp);
                     switch(lock) {
-                        case 1: addLockAddress(tmp); if(fixaddress) *fixaddress=tmp; break;
-                        case 2: if(isLockAddress(tmp)) *l=1; break;
+                        case 1:
+                            DynarecAddLockAddress(dyn, tmp);
+                            if (fixaddress) *fixaddress = tmp;
+                            break;
+                        case 2: *l = DynarecIsLockAddress(dyn, tmp, 0); break;
                     }
                 }
             } else {
@@ -116,8 +119,11 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
                     MOV32w(ret, tmp);
                 if(!rex.seg)
                     switch(lock) {
-                        case 1: addLockAddress(tmp); if(fixaddress) *fixaddress=tmp; break;
-                        case 2: if(isLockAddress(tmp)) *l=1; break;
+                        case 1:
+                            DynarecAddLockAddress(dyn, tmp);
+                            if (fixaddress) *fixaddress = tmp;
+                            break;
+                        case 2: *l = DynarecIsLockAddress(dyn, tmp, 0); break;
                     }
             } else {
                 int64_t tmp = F32S64;
@@ -145,8 +151,11 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
                 }
                 if(!rex.seg)
                     switch(lock) {
-                        case 1: addLockAddress(addr+delta+tmp); if(fixaddress) *fixaddress=addr+delta+tmp; break;
-                        case 2: if(isLockAddress(addr+delta+tmp)) *l=1; break;
+                        case 1:
+                            DynarecAddLockAddress(dyn, addr + delta + tmp);
+                            if (fixaddress) *fixaddress = addr + delta + tmp;
+                            break;
+                        case 2: *l = DynarecIsLockAddress(dyn, addr + delta + tmp, 1); break;
                     }
             }
         } else {
@@ -417,10 +426,7 @@ void jump_to_next(dynarec_arm_t* dyn, uintptr_t ip, int reg, int ninst, int is32
         dest = indirect_lookup(dyn, ninst, is32bits, x2, x3);
     } else {
         NOTEST(x2);
-        uintptr_t p = getJumpTableAddress64(ip);
-        MAYUSE(p);
-        if(dyn->need_reloc) AddRelocTable64JmpTbl(dyn, ninst, ip, STEP);
-        TABLE64_(x3, p);
+        TABLE64J(x3, ip);
         GETIP_(ip);
         LDRx_U12(x2, x3, 0);
         dest = x2;

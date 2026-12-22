@@ -200,6 +200,30 @@
     ]
   },
   {
+    "name": "BOX64_DYNACACHE",
+    "description": "Use box64server to cache dynablocks for file-backed guest code on Linux ARM64, RISC-V 64, and LoongArch64. Box64 processes running as the same user share one server and one cache of up to 4 GiB at `~/.cache/box64` or `$XDG_CACHE_HOME/box64`. In writable mode, the server removes obsolete and invalid files and evicts the least recently used files when it needs space.",
+    "category": "Performance",
+    "wine": false,
+    "configurator": false,
+    "options": [
+      {
+        "key": "0",
+        "description": "Compile blocks locally.",
+        "default": false
+      },
+      {
+        "key": "1",
+        "description": "Load cached blocks and queue eligible misses for compilation and storage.",
+        "default": true
+      },
+      {
+        "key": "2",
+        "description": "Open the cache read-only and compile misses locally.",
+        "default": false
+      }
+    ]
+  },
+  {
     "name": "BOX64_DYNAREC",
     "description": "Enable/disable the Dynamic Recompiler (a.k.a DynaRec). This option defaults to 1 if it's enabled in the build options for a supported architecture.",
     "category": "Performance",
@@ -949,111 +973,6 @@
         "key": "1",
         "description": "Only use the Interpreter for signal handlers (as it was in v0.3.8 and earlier).",
         "default": false
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNACACHE",
-    "description": "Enable/disable the Dynamic Recompiler Cache (a.k.a DynaCache). This option defaults to 1 (enable). DynaCache writes files to the home folder by default, and keeps its folder below BOX64_DYNACACHE_LIMIT when generating new cache files.",
-    "category": "Performance",
-    "wine": false,
-    "configurator": true,
-    "options": [
-      {
-        "key": "0",
-        "description": "Disable DynaCache.",
-        "default": false
-      },
-      {
-        "key": "1",
-        "description": "Enable DynaCache.",
-        "default": true
-      },
-      {
-        "key": "2",
-        "description": "Use DynaCache files if present, but do not generate new one.",
-        "default": false
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNACACHE_FOLDER",
-    "description": "Set the folder for DynaCache files. Default is $XDG_CACHE_HOME/box64 or $HOME/.cache/box64 if $XDG_CACHE_HOME is not set.",
-    "category": "Performance",
-    "wine": false,
-    "configurator": true,
-    "options": [
-      {
-        "key": "XXXX",
-        "description": "Use folder XXXX for DynaCache files.",
-        "default": false
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNACACHE_LIMIT",
-    "description": "Maximum size, in MiB, for the DynaCache folder. When the limit is exceeded, invalid DynaCache files are removed first, then the oldest valid files are removed if needed. Default size is 2048MiB.",
-    "category": "Performance",
-    "wine": false,
-    "configurator": true,
-    "options": [
-      {
-        "key": "0",
-        "description": "Do not limit the DynaCache folder size.",
-        "default": false
-      },
-      {
-        "key": "XXXX",
-        "description": "Keep the DynaCache folder below XXXX MiB by removing invalid cache files first, then the oldest valid cache files.",
-        "default": false
-      },
-      {
-        "key": "2048",
-        "description": "A size of 2048 MiB is the default value.",
-        "default": true
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNACACHE_COMPRESS",
-    "description": "Compress or not DynaCache files on disk",
-    "category": "Performance",
-    "wine": false,
-    "configurator": true,
-    "options": [
-      {
-        "key": "0",
-        "description": "Do not compress dynacache files",
-        "default": false
-      },
-      {
-        "key": "1",
-        "description": "Compress dynacache files using Zlib with fastest compression.",
-        "default": true
-      },
-      {
-        "key": "2",
-        "description": "Compress dynacache files using ZLib with default compression.",
-        "default": false
-      }
-    ]
-  },
-  {
-    "name": "BOX64_DYNACACHE_MIN",
-    "description": "Minimum size, in KB, for a DynaCache to be written to disk. Default size is 30KB",
-    "category": "Performance",
-    "wine": false,
-    "configurator": true,
-    "options": [
-      {
-        "key": "XXXX",
-        "description": "Set a minimum size of XXXX KB of DynaRec code to write the dynacache to disk. Will not be saved to disk else.",
-        "default": false
-      },
-      {
-        "key": "30",
-        "description": "A size of 30 KB is the default value.",
-        "default": true
       }
     ]
   },

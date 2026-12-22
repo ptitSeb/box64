@@ -186,7 +186,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETIP(addr);
             STORE_XEMU_CALL(xRIP);
             #ifndef __WIN32
-            if(!box64_wine || FindElfAddress(my_context, ip)) {
+            if(DynarecIsLinuxSyscall(dyn, ip)) {
                 CALL_S(const_x64syscall_linux, -1);
             } else
             #endif
