@@ -361,7 +361,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
             for(int l=0; l<1+vex.l; ++l) {
                 if(!l) { GETGX_empty_EX(q0, q1, 0); } else { GETGY_empty_EY(q0, q1); }
                 #if 0
-                // the aproximation doesn't not work on Death Stranding. code around 0x1419c9100 fail...
+                // the approximation does not work on Death Stranding; code around 0x1419c9100 fails...
                 if(!l) {
                     if(q1==q0)
                         v1 = fpu_get_scratch(dyn, ninst);
@@ -466,7 +466,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                 VFADDQS(v0, v2, v1);
                 if(!BOX64ENV(dynarec_fastnan)) {
                     VFCMEQQS(q1, v0, v0);      // 0 => out is NAN
-                    VBICQ(q1, q0, q1);         // forget it in any input was a NAN already
+                    VBICQ(q1, q0, q1);         // ignore if any input was already a NaN
                     VSHLQ_32(q1, q1, 31);      // only keep the sign bit
                     VORRQ(v0, v0, q1);         // NAN -> -NAN
                     VFCMEQQS(q0, q2, q2);      // 0 if src1 was NaN
@@ -496,7 +496,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                 VFMULQS(v0, v2, v1);
                 if(!BOX64ENV(dynarec_fastnan)) {
                     VFCMEQQS(q1, v0, v0);      // 0 => out is NAN
-                    VBICQ(q1, q0, q1);         // forget it in any input was a NAN already
+                    VBICQ(q1, q0, q1);         // ignore if any input was already a NaN
                     VSHLQ_32(q1, q1, 31);      // only keep the sign bit
                     VORRQ(v0, v0, q1);         // NAN -> -NAN
                     VFCMEQQS(q0, q2, q2);      // 0 if src1 was NaN
@@ -551,7 +551,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                 VFSUBQS(v0, v2, v1);
                 if(!BOX64ENV(dynarec_fastnan)) {
                     VFCMEQQS(q1, v0, v0);      // 0 => out is NAN
-                    VBICQ(q1, q0, q1);         // forget it in any input was a NAN already
+                    VBICQ(q1, q0, q1);         // ignore if any input was already a NaN
                     VSHLQ_32(q1, q1, 31);      // only keep the sign bit
                     VORRQ(v0, v0, q1);         // NAN -> -NAN
                     VFCMEQQS(q0, q2, q2);      // 0 if src1 was NaN
@@ -598,7 +598,7 @@ uintptr_t dynarec64_AVX_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int
                 VFDIVQS(v0, v2, v1);
                 if(!BOX64ENV(dynarec_fastnan)) {
                     VFCMEQQS(q1, v0, v0);      // 0 => out is NAN
-                    VBICQ(q1, q0, q1);         // forget it in any input was a NAN already
+                    VBICQ(q1, q0, q1);         // ignore if any input was already a NaN
                     VSHLQ_32(q1, q1, 31);      // only keep the sign bit
                     VORRQ(v0, v0, q1);         // NAN -> -NAN
                     VFCMEQQS(q0, q2, q2);      // 0 if src1 was NaN

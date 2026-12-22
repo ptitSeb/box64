@@ -72,7 +72,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 SMREAD();
                 GETGX_empty(v0);
                 addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<3, 7, rex, NULL, 0, 0);
-                VLD64(v0, ed, fixedaddress); // upper part reseted
+                VLD64(v0, ed, fixedaddress); // upper part reset
             }
             YMM0(gd);
             break;
@@ -176,7 +176,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 FCMEQD(q1, q1, q1);    // 0 if NAN, 1 if not NAN
                 FADDD(q2, v1, v2);  // the high part of the vector is erased...
                 FCMEQD(q0, q2, q2);    // 0 => out is NAN
-                VBIC(q0, q1, q0);      // forget it in any input was a NAN already
+                VBIC(q0, q1, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(q2, q2, q0);      // NAN -> -NAN
                 FCMEQD(q1, v2, v2);    // 0 if src1 was NaN
@@ -205,7 +205,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 FCMEQD(q1, q1, q1);    // 0 if NAN, 1 if not NAN
                 FMULD(q2, v1, v2);  // the high part of the vector is erased...
                 FCMEQD(q0, q2, q2);    // 0 => out is NAN
-                VBIC(q0, q1, q0);      // forget it in any input was a NAN already
+                VBIC(q0, q1, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(q2, q2, q0);      // NAN -> -NAN
                 FCMEQD(q1, v2, v2);    // 0 if src1 was NaN
@@ -248,7 +248,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 FCMEQD(q1, q1, q1);    // 0 if NAN, 1 if not NAN
                 FSUBD(q2, v2, v1);  // the high part of the vector is erased...
                 FCMEQD(q0, q2, q2);    // 0 => out is NAN
-                VBIC(q0, q1, q0);      // forget it in any input was a NAN already
+                VBIC(q0, q1, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(q2, q2, q0);      // NAN -> -NAN
                 FCMEQD(q1, v2, v2);    // 0 if src1 was NaN
@@ -292,7 +292,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                 FCMEQD(q1, q1, q1);    // 0 if NAN, 1 if not NAN
                 FDIVD(q2, v2, v1);  // the high part of the vector is erased...
                 FCMEQD(q0, q2, q2);    // 0 => out is NAN
-                VBIC(q0, q1, q0);      // forget it in any input was a NAN already
+                VBIC(q0, q1, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(q2, q2, q0);      // NAN -> -NAN
                 FCMEQD(q1, v2, v2);    // 0 if src1 was NaN
@@ -383,7 +383,7 @@ uintptr_t dynarec64_AVX_F2_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                     VORRQ(d0, d1, d0);         // d0 = QNaN(src1)
                     VBIFQ(v0, d0, q1);         // where src1 NaN: replace with QNaN(src1)
                     VFCMEQQS(q1, v0, v0);      // 0 => out is NAN
-                    VBICQ(q1, q0, q1);         // forget it in any input was a NAN already
+                    VBICQ(q1, q0, q1);         // ignore if any input was already a NaN
                     VSHLQ_32(q1, q1, 31);      // only keep the sign bit
                     VORRQ(v0, v0, q1);         // NAN -> -NAN
                 }
