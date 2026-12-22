@@ -61,7 +61,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 SMREAD();
                 v0 = sse_get_reg_empty(dyn, ninst, x1, gd);
                 addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<3, 7, rex, NULL, 0, 0);
-                VLD64(v0, ed, fixedaddress); // upper part reseted
+                VLD64(v0, ed, fixedaddress); // upper part reset
             }
             break;
         case 0x11:
@@ -119,7 +119,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             emit_scalar_fp_to_int(dyn, ninst, rex, gd, q0, 1, opcode == 0x2C);
             break;
 
-        case 0x38:  // these are some more SSSE4.2+ opcodes
+        case 0x38:  // these are some more SSE4.2+ opcodes
             opcode = F8;
             switch(opcode) {
 
@@ -196,7 +196,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 FCMEQD(v0, v0, v0);    // 0 if NAN, 1 if not NAN
                 FADDD(v1, d1, d0);  // the high part of the vector is erased...
                 FCMEQD(q0, v1, v1);    // 0 => out is NAN
-                VBIC(q0, v0, q0);      // forget it in any input was a NAN already
+                VBIC(q0, v0, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(v1, v1, q0);      // NAN -> -NAN
                 FCMEQD(v0, v2, v2);    // 0 if src1 was NaN
@@ -230,7 +230,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 FCMEQD(v0, v0, v0);    // 0 if NAN, 1 if not NAN
                 FMULD(v1, d1, d0);
                 FCMEQD(q0, v1, v1);    // 0 => out is NAN
-                VBIC(q0, v0, q0);      // forget it in any input was a NAN already
+                VBIC(q0, v0, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(v1, v1, q0);      // NAN -> -NAN
                 FCMEQD(v0, v2, v2);    // 0 if src1 was NaN
@@ -274,7 +274,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 FCMEQD(v0, v0, v0);    // 0 if NAN, 1 if not NAN
                 FSUBD(v1, d1, d0);
                 FCMEQD(q0, v1, v1);    // 0 => out is NAN
-                VBIC(q0, v0, q0);      // forget it in any input was a NAN already
+                VBIC(q0, v0, q0);      // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(v1, v1, q0);      // NAN -> -NAN
                 FCMEQD(v0, v2, v2);    // 0 if src1 was NaN
@@ -298,7 +298,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             // MINSD: if any input is NaN, or Ex[0]<Gx[0], copy Ex[0] -> Gx[0]
             FCMPD(v0, v1);
             B_NEXT(cCC);    //CC invert of CS: NAN or == or Gx > Ex
-            VMOVeD(v0, 0, v1, 0);   // to not erase uper part
+            VMOVeD(v0, 0, v1, 0);   // to avoid erasing the upper part
             break;
         case 0x5E:
             INST_NAME("DIVSD Gx, Ex");
@@ -318,7 +318,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 FCMEQD(d0, d0, d0);     // 0 if NAN, 1 if not NAN
                 FDIVD(d1, v0, v1);
                 FCMEQD(q0, d1, d1);     // 0 => out is NAN
-                VBIC(q0, d0, q0);       // forget it in any input was a NAN already
+                VBIC(q0, d0, q0);       // ignore if any input was already a NaN
                 SHL_64(q0, q0, 63);     // only keep the sign bit
                 VORR(d1, d1, q0);       // NAN -> -NAN
                 FCMEQD(d0, v2, v2);     // 0 if src1 was NaN
@@ -342,7 +342,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             // MAXSD: if any input is NaN, or Ex[0]>Gx[0], copy Ex[0] -> Gx[0]
             FCMPD(v1, v0);
             B_NEXT(cCC);    //CC invert of CS: NAN or == or Ex > Gx
-            VMOVeD(v0, 0, v1, 0);   // to not erase uper part
+            VMOVeD(v0, 0, v1, 0);   // to avoid erasing the upper part
             break;
 
         case 0x70:
@@ -402,7 +402,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 VORRQ(d0, d1, d0);         // d0 = QNaN(src1) = src1 | 0x00400000
                 VBIFQ(q1, d0, v1);         // where src1 was NaN (v1=0): q1 = d0 (QNaN(src1))
                 VFCMEQQS(v1, q1, q1);      // 0 => out is NAN
-                VBICQ(v1, v0, v1);         // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);         // ignore if any input was already a NaN
                 VSHLQ_32(v1, v1, 31);      // only keep the sign bit
                 VORRQ(q1, q1, v1);         // NAN -> -NAN
             }
@@ -431,7 +431,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 VORRQ(d0, q0, d0);         // d0 = QNaN(src1)
                 VBIFQ(v0, d0, d2);         // where src1 NaN: replace with QNaN(src1)
                 VFCMEQQS(d0, v0, v0);      // 0 => out is NAN
-                VBICQ(d1, d1, d0);         // forget it in any input was a NAN already
+                VBICQ(d1, d1, d0);         // ignore if any input was already a NaN
                 VSHLQ_32(d1, d1, 31);      // only keep the sign bit
                 VORRQ(v0, v0, d1);         // NAN -> -NAN
             }
