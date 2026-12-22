@@ -5153,11 +5153,33 @@ EXPORT union {
     my_x64_user_t private;
 } userdata = {0};
 my_x64_user_t* my_private_x64 = &userdata.private;
+
+#define X64EMU_SLOTS_MAX 256
+static x64emu_t* x64emu_slots[X64EMU_SLOTS_MAX];
+
+void x64emu_slot_register(x64emu_t* emu) {
+    emu->tid = GetTID();
+    for(int i=0; i<X64EMU_SLOTS_MAX; ++i) {
+        if(!x64emu_slots[i]) {
+            x64emu_slots[i] = emu;
+            emu->slot = i;
+            return;
+        }
+    }
+    emu->slot = -1;
+}
+
+void x64emu_slot_unregister(x64emu_t* emu) {
+    if(emu->slot >= 0 && emu->slot < X64EMU_SLOTS_MAX) {
+        x64emu_slots[emu->slot] = NULL;
+        emu->slot = -1;
+    }
+}
+
 /*
-    The current Hardware Breakpoint implementation is really limited.
-    1. The structure is global instead of being per-thread
-    2. Only execution breakpoint are handled
-    3. If a breakpoint is set while dynablock are already generated there, it will never trigger
+    Remaining Hardware Breakpoint limitations:
+    1. Only execution breakpoint are handled
+    2. If a breakpoint is set while dynablock are already generated there, it will never trigger
 */
 
 int isProcessBox64(pid_t pid)
@@ -5167,8 +5189,51 @@ int isProcessBox64(pid_t pid)
     return 0;
 }
 
+/*
+    Scan the target process's x64emu_slots[] for an emu whose tid matches.
+    Returns the remote address of emu->dr[0], or 0 if not found.
+    Requires box64 to be mapped at the same address in both processes.
+*/
+static uintptr_t x64emu_remote_find_dr(pid_t pid)
+{
+    for(int i=0; i<X64EMU_SLOTS_MAX; ++i) {
+        uintptr_t emu_ptr = (uintptr_t)ptrace(PTRACE_PEEKDATA, pid, (void*)&x64emu_slots[i], NULL);
+        if(errno || !emu_ptr)
+            continue;
+        /* Read emu->tid (int at offsetof) */
+        long raw = ptrace(PTRACE_PEEKDATA, pid, (void*)(emu_ptr + offsetof(x64emu_t, tid)), NULL);
+        if(errno)
+            continue;
+        if((int)(raw & 0xFFFFFFFF) == (int)pid)
+            return emu_ptr + offsetof(x64emu_t, dr);
+    }
+    return 0;
+}
+
 EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_t* data)
 {
+    /* Per-thread debug register access via remote slot lookup */
+    if(request == PTRACE_POKEUSER || request == PTRACE_PEEKUSER) {
+        size_t dr_base = offsetof(my_x64_user_t, u_debugreg);
+        uintptr_t a = (uintptr_t)addr;
+        if(a >= dr_base && a < dr_base + 64 && ((a - dr_base) & 7) == 0
+           && isProcessBox64(pid)) {
+            int reg = (int)((a - dr_base) / 8);
+            uintptr_t dr_addr = x64emu_remote_find_dr(pid);
+            if(dr_addr) {
+                uintptr_t target_addr = dr_addr + reg * 8;
+                if(request == PTRACE_POKEUSER) {
+                    long ret = ptrace(PTRACE_POKEDATA, pid, (void*)target_addr, (void*)(uintptr_t)data);
+                    return ret;
+                } else {
+                    long ret = ptrace(PTRACE_PEEKDATA, pid, (void*)target_addr, NULL);
+                    if(reg == 6)
+                        ret |= 0xffff1ff0LL;   // Dr6 reserved bits
+                    return ret;
+                }
+            }
+        }
+    }
     if(request == PTRACE_POKEUSER) {
         if(isProcessBox64(pid)  && (uintptr_t)addr < sizeof(my_x64_user_t)) {
         //printf_log_prefix(2, LOG_INFO, "Using ptrace POKE at %p for 0x%x (userdata 0x%x)\n", addr, pid, data);

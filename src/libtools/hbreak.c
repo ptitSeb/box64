@@ -12,7 +12,8 @@
 #include "rbtree.h"
 #endif
 #else
-#include "myalign.h"
+#include "emu/x64emu_private.h"
+#include "box64context.h"
 #endif
 #include "hbreak.h"
 
@@ -79,14 +80,19 @@ uintptr_t isRangeHB_EXE(uintptr_t start, uintptr_t end)
 }
 #elif !defined(_WIN32)
 // Return the lowest Execute hardware breakpoint address in [start, end], or 0 if none.
+// Checks only the current thread's debug registers (per-thread breakpoints).
 uintptr_t isRangeHB_EXE(uintptr_t start, uintptr_t end)
 {
-    if(!(my_private_x64->u_debugreg[7]&0b11111111))
+    x64emu_t* emu = thread_get_emu_no_create();
+    if(!emu)
+        return 0;
+    const uint64_t* dr = emu->dr;
+    if(!(dr[7]&0b11111111))
         return 0;
     uintptr_t res = 0;
     for(int i=0; i<4; ++i)
-        if(isExecutionBreakpoint(my_private_x64->u_debugreg[7], i)) {
-            uintptr_t a = my_private_x64->u_debugreg[i];
+        if(isExecutionBreakpoint(dr[7], i)) {
+            uintptr_t a = dr[i];
             if((start<=a) && (end>=a) && (!res || a<res))
                 res = a;
         }
@@ -104,18 +110,14 @@ void setDebugRegisters(x64emu_t* emu, const uint64_t dr[8])
 }
 #endif
 
-static inline unsigned long long* debug_registers(x64emu_t* emu)
+static inline uint64_t* debug_registers(x64emu_t* emu)
 {
-#ifdef _WIN32
     return emu->dr;
-#else
-    return my_private_x64->u_debugreg;
-#endif
 }
 
 int isAddressHB_EXE(x64emu_t* emu, uintptr_t addr)
 {
-    unsigned long long* dr = debug_registers(emu);
+    uint64_t* dr = debug_registers(emu);
     if (!(dr[7] & 0xff))
         return 0;
     unsigned hits = 0;

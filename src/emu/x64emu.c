@@ -103,6 +103,10 @@ static void internalX64Setup(x64emu_t* emu, box64context_t *context, uintptr_t s
     // want some new jmpbuf for error recovery
     emu->flags.need_jmpbuf = 1;
     reset_deferred_signal(emu);
+    #ifndef _WIN32
+    emu->slot = -1;
+    x64emu_slot_register(emu);
+    #endif
 }
 
 EXPORTDYN
@@ -192,10 +196,16 @@ void FreeX64Emu(x64emu_t **emu)
 
     if((*emu)->test.emu) {
         (*emu)->test.emu->tlsdata = NULL; // unlink the tlsdata first
+        #ifndef _WIN32
+        x64emu_slot_unregister((*emu)->test.emu);
+        #endif
         internalFreeX64((*emu)->test.emu);
         actual_free((*emu)->test.emu);
         (*emu)->test.emu = NULL;
     }
+    #ifndef _WIN32
+    x64emu_slot_unregister(*emu);
+    #endif
     internalFreeX64(*emu);
 
     actual_free(*emu);

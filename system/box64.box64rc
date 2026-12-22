@@ -770,6 +770,9 @@ BOX64_DYNAREC_BIGBLOCK=3
 BOX64_DYNAREC_CALLRET=1
 BOX64_DYNAREC_BIGBLOCK=3
 
+[FlightSimulator.exe]   #That's for the 2020 version
+BOX64_DYNAREC_SAFEFLAGS=2
+
 [FP2.exe]
 BOX64_MAXCPU=4  #4 is more than enough for this game.
 

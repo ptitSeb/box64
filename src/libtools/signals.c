@@ -566,12 +566,21 @@ int my_sigactionhandler_oldcode_64(x64emu_t* emu, int32_t sig, int simple, sigin
         sigcontext->uc_mcontext.gregs[X64_TRAPNO] = 6;
         info2->si_addr = (void*)sigcontext->uc_mcontext.gregs[X64_RIP];
     } else if(sig==X64_SIGTRAP) {
-        if(info->si_code==1) {  //single step
-            info2->si_code = 2;
+        if(info->si_code==4) {
+            /* Hardware breakpoint (#DB vector 1) */
+            info2->si_code = 4;   /* TRAP_HWBKPT */
             info2->si_addr = (void*)sigcontext->uc_mcontext.gregs[X64_RIP];
-        } else
+            sigcontext->uc_mcontext.gregs[X64_TRAPNO] = 1;
+        } else if(info->si_code==1) {
+            /* Single step via TF (#DB vector 1) */
+            info2->si_code = 2;   /* TRAP_TRACE */
+            info2->si_addr = (void*)sigcontext->uc_mcontext.gregs[X64_RIP];
+            sigcontext->uc_mcontext.gregs[X64_TRAPNO] = 1;
+        } else {
+            /* INT3 / breakpoint instruction (#BP vector 3) or other */
             info2->si_code = 128;
-        sigcontext->uc_mcontext.gregs[X64_TRAPNO] = info->si_code;
+            sigcontext->uc_mcontext.gregs[X64_TRAPNO] = info->si_code;
+        }
         sigcontext->uc_mcontext.gregs[X64_ERR] = 0;
     } else {
         skip = 3;   // other signal can resume in dynarec

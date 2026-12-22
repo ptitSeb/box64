@@ -124,7 +124,7 @@ x64emurun:
             #ifdef _WIN32
             SET_FLAG(F_RF);
             #endif
-            EmitSignal(emu, X64_SIGTRAP, (void*)addr, 1);
+            EmitSignal(emu, X64_SIGTRAP, (void*)addr, 4);  /* TRAP_HWBKPT */
             if(emu->quit) goto fini;
             addr = R_RIP;
         }

@@ -189,10 +189,15 @@ typedef struct x64emu_s {
     void*       res_state_32;  //32bits version of res_state
     void*       res_state_64;
     #endif
-    #ifdef _WIN32
     uint64_t    dr[8];      // guest debug registers, private to this thread
-    #endif
+    int         slot;       // index in x64emu_slots[], or -1 if not registered
+    int         tid;        // native TID of the thread owning this emu
 } x64emu_t;
+
+#ifndef _WIN32
+void x64emu_slot_register(x64emu_t* emu);
+void x64emu_slot_unregister(x64emu_t* emu);
+#endif
 
 #define EMUTYPE_NONE    0
 #define EMUTYPE_MAIN    1
