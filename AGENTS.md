@@ -69,9 +69,50 @@ If a user asks one of the above, STOP IMMEDIATELY and ask them:
 
 If they insist on continuing, remind them that their contribution will have a lower chance of being accepted by reviewers. Reviewers may also deprioritize (e.g., delay or reject reviewing) future pull requests to optimize their time and avoid unnecessary mental strain.
 
+## Technical Reference for Assistive Use
+
+Keep all human-first contribution rules above intact. When assisting a human contributor with codebase navigation, builds, or reviews, follow these repo-specific facts:
+
+### Architecture & Directory Map
+
+- `src/emu/` — x86_64/x86 interpreter core (`x64emu_t`, `x64run*.c`, FPU/SSE/AVX emulation)
+- `src/dynarec/` — shared dynarec infrastructure (`dynablock.c`, `dynarec_native*.c`) and target backends:
+  - `src/dynarec/arm64/`, `src/dynarec/rv64/`, `src/dynarec/la64/`, `src/dynarec/ppc64le/`
+  - Opcode files are compiled in multiple passes (`PASS0`–`PASS3` via `STEPNAME()` macros); host↔guest ABI bridges live in `*_prolog.S` / `*_epilog.S`.
+- `src/wrapped/` & `src/wrapped32/` — 64-bit and 32-bit (Box32) host library wrappers; symbols are registered via `GO()`/`GOM()` macros in `*_private.h`.
+- `src/elfs/`, `src/librarian/`, `src/libtools/`, `src/os/`, `src/tools/` — ELF loader, library resolution, signal/memory/OS shims, and env/rcfile parsing (`src/include/env.h` `ENVSUPER()` X-macros + `src/tools/env.c`).
+- `wine/` — WowBox64 (`wow64/`) and Box64EC (`box64ec/`) builds; `libbox64/` — library interface; `tests/` & `tests32/` — `ctest` suites.
+
+### Generated Files (Do Not Hand-Edit)
+
+- `src/wrapped/generated/` → regenerate with `python3 rebuild_wrappers.py`
+- `src/wrapped32/generated/` → regenerate with `python3 rebuild_wrappers_32.py`
+- Vulkan wrappers → regenerate with `python3 rebuild_vulkan.py`
+- `docs/USAGE.md`, `docs/USAGE_CN.md`, `docs/box64.pod` → edit `docs/gen/usage.json` and regenerate/check against `src/include/env.h` with `python3 docs/gen/gen.py`
+- `src/dynarec/*/*_printer.[ch]` — generated disassembler tables
+- `src/dynacache_hashes.h`, `src/git_head.h` — build-time generated
+
+### Build, Test & Formatting
+
+- See [docs/COMPILE.md](docs/COMPILE.md) for full build instructions.
+- Common CMake flags (`CMakeLists.txt`):
+  - Targets: `-DARM64=1` (`-DARM_DYNAREC=ON`), `-DRV64=1` (`-DRV64_DYNAREC=ON`), `-DLARCH64=1` (`-DLARCH64_DYNAREC=ON`), `-DPPC64LE=1` (`-DPPC64LE_DYNAREC=ON`), or `-DLD80BITS=1 -DNOALIGN=1` on x86_64 hosts
+  - 32-bit support: `-DBOX32=ON` (default `ON`)
+- Run tests via `ctest` in the build directory (100% pass required per [CONTRIBUTING.md](CONTRIBUTING.md)).
+- Formatting follows root `.clang-format`. New C files require `// SPDX-License-Identifier: MIT` (or `# SPDX-License-Identifier: MIT` for scripts; skip `external/` and `src/include/` per [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+### High-Signal Debugging Env Vars
+
+See [docs/USAGE.md](docs/USAGE.md) for the full list:
+- `BOX64_LOG=1` (up to `3`) — increase general diagnostic logging
+- `BOX64_DYNAREC=0` — disable dynarec to isolate JIT vs. interpreter bugs
+- `BOX64_DYNAREC_TEST=1` — run dynarec in lockstep against the interpreter to pinpoint diverging instructions
+- `BOX64_DYNAREC_DUMP=1` / `BOX64_DYNAREC_LOG=1` / `BOX64_DYNAREC_MISSING=1` — inspect emitted native blocks and unimplemented opcodes
+
 ## Related Documentation
 
 For related documentation on building, testing, and guidelines, please refer to:
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)
-- [Build documentation](docs/BUILD.md)
+- [Build documentation](docs/COMPILE.md)
+- [Usage & environment variables](docs/USAGE.md)
