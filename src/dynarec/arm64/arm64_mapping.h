@@ -67,7 +67,7 @@ Registers v8-v15 must be preserved by a callee across subroutine calls;
 For SVE:
 z0-z7 are used to pass scalable vector arguments to a subroutine, and to return scalable vector results from a function.
     If a subroutine takes at least one argument in scalable vector registers or scalable predicate registers,
-    or returns results in such regisers, the subroutine must ensure that the entire contents of z8-z23 are preserved across the call.
+    or returns results in such registers, the subroutine must ensure that the entire contents of z8-z23 are preserved across the call.
     In other cases it need only preserve the low 64 bits of z8-z15, as described in SIMD and Floating-Point registers.
 p0-p3 are used to pass scalable predicate arguments to a subroutine and to return scalable predicate results from a function.
     If a subroutine takes at least one argument in scalable vector registers or scalable predicate registers,
@@ -100,7 +100,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 // the CALLRET stack is private, ARM64EC code never uses x28
 #define xCallRetSP 28
 
-// convert a x86 register to native according to the register mapping
+// Convert an x86 register to native according to the register mapping
 #define TO_NAT(A) (((uint8_t[]){10, 11, 12, 8, 20, 21, 16, 17, 15, 6, 23, 9, 22, 25, 26, 19})[(A)])
 #define IS_GPR(A) (((uint8_t[]){0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, \
                                 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0})[(A)])
@@ -126,7 +126,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 #define xSavedSP 28
 #define xCallRetSP xSP
 
-// convert a x86 register to native according to the register mapping
+// Convert an x86 register to native according to the register mapping
 #ifdef WOA
 #define TO_NAT(A) ((A) == 8 ? xR8 : xRAX + (A))
 #define IS_GPR(A) ((A) == xR8 || ((A) >= xRAX && (A) <= xRIP && (A) != 18))
@@ -138,7 +138,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 // the Windows platform register, reloaded with the TEB after C calls
 #define xTEB    18
 
-// 32bits version
+// 32-bit version
 #define wEAX    xRAX
 #define wECX    xRCX
 #define wEDX    xRDX
@@ -171,7 +171,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 #define x87pc   7
 #endif
 // x87 can be a scratch, but check if it's used as x87 PC and restore if needed in that case
-// 32bits version of scratch
+// 32-bit version of scratch
 #define w1      x1
 #define w2      x2
 #define w3      x3
@@ -189,7 +189,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 #define xLR     30
 // ARM64 SP is r31 but is a special register
 #define xSP     31      
-// xZR regs is 31
+// xZR reg is 31
 #define xZR     31
 #define wZR     xZR
 
@@ -229,7 +229,7 @@ p0-p3 are used to pass scalable predicate arguments to a subroutine and to retur
 // always
 #define c__ 0b1110
 
-//FCMP type of opcode produce:
+// FCMP-type opcodes produce:
 // if any NAN: CV / v1 == v2: ZC / v1 < v2: N / v1 > v2: C
 
 #endif

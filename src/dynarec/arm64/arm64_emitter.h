@@ -486,7 +486,7 @@ int convert_bitmask(uint64_t bitmask);
 
 // AND / ORR
 #define LOGIC_gen(sf, opc, N, immr, imms, Rn, Rd)  ((sf)<<31 | (opc)<<29 | 0b100100<<23 | (N)<<22 | (immr)<<16 | (imms)<<10 | (Rn)<<5 | Rd)
-// logic to get the mask is ... convoluted... list of possible value there: https://gist.github.com/dinfuehr/51a01ac58c0b23e4de9aac313ed6a06a
+// Logic to get the mask is convoluted; list of possible values here: https://gist.github.com/dinfuehr/51a01ac58c0b23e4de9aac313ed6a06a
 #define ANDx_mask(Rd, Rn, N, immr, imms)    EMIT(LOGIC_gen(1, 0b00, N, immr, imms, Rn, Rd))
 #define ANDw_mask(Rd, Rn, immr, imms)       EMIT(LOGIC_gen(0, 0b00, 0, immr, imms, Rn, Rd))
 #define ANDxw_mask(Rd, Rn, N, immr, imms)   EMIT(LOGIC_gen(rex.w, 0b00, rex.w?(N):0, immr, imms, Rn, Rd))
@@ -625,11 +625,11 @@ int convert_bitmask(uint64_t bitmask);
 #define LSLw(Rd, Rn, lsl)               UBFMw(Rd, Rn, ((-(lsl))%32)&31, 31-(lsl))
 #define LSLxw(Rd, Rn, lsl)              UBFMxw(Rd, Rn, rex.w?(((-(lsl))%64)&63):(((-(lsl))%32)&31), (rex.w?63:31)-(lsl))
 #define LSLy(Rd, Rn, lsl)               do {if(rex.is32bits || rex.is67) LSLw(Rd, Rn, lsl); else LSLx(Rd, Rn, lsl);} while(0)
-// Take width first bits from Rn, LSL lsb and create Rd
+// Take the first width bits from Rn, LSL by lsb, and store in Rd
 #define UBFIZx(Rd, Rn, lsb, width)      UBFMx(Rd, Rn, ((-(lsb))%64)&63, width-1)
-// Take width first bits from Rn, LSL lsb and create Rd
+// Take the first width bits from Rn, LSL by lsb, and store in Rd
 #define UBFIZw(Rd, Rn, lsb, width)      UBFMw(Rd, Rn, ((-(lsb))%32)&31, width-1)
-// Take width first bits from Rn, LSL lsb and create Rd
+// Take the first width bits from Rn, LSL by lsb, and store in Rd
 #define UBFIZxw(Rd, Rn, lsb, width)     UBFMxw(Rd, Rn, rex.w?(((-(lsb))%64)&63):(((-(lsb))%32)&31), width-1)
 
 // SBFM
@@ -816,13 +816,13 @@ int convert_bitmask(uint64_t bitmask);
 #define VSTP128_S7_postindex(Rt1, Rt2, Rn, imm11) EMIT(VMEMP_vector(0b10, 0, 0b001, (((int64_t)(imm11))>>4)&0x7f, Rt2, Rn, Rt1))
 
 #define VMEMUR_vector(size, opc, imm9, Rn, Rt)  ((size)<<30 | 0b111<<27 | 1<<26 | (opc)<<22 | (imm9)<<12 | (Rn)<<5 | (Rt))
-// signed offset, no alignement!
+// Signed offset, no alignment!
 #define VLDR8_I9(Vt, Rn, imm9)              EMIT(VMEMUR_vector(0b00, 0b01, (imm9)&0b111111111, Rn, Vt))
 #define VLDR16_I9(Vt, Rn, imm9)             EMIT(VMEMUR_vector(0b01, 0b01, (imm9)&0b111111111, Rn, Vt))
 #define VLDR32_I9(Vt, Rn, imm9)             EMIT(VMEMUR_vector(0b10, 0b01, (imm9)&0b111111111, Rn, Vt))
 #define VLDR64_I9(Vt, Rn, imm9)             EMIT(VMEMUR_vector(0b11, 0b01, (imm9)&0b111111111, Rn, Vt))
 #define VLDR128_I9(Vt, Rn, imm9)            EMIT(VMEMUR_vector(0b00, 0b11, (imm9)&0b111111111, Rn, Vt))
-// signed offset, no alignement!
+// Signed offset, no alignment!
 #define VSTR8_I9(Vt, Rn, imm9)              EMIT(VMEMUR_vector(0b00, 0b00, (imm9)&0b111111111, Rn, Vt))
 #define VSTR16_I9(Vt, Rn, imm9)             EMIT(VMEMUR_vector(0b01, 0b00, (imm9)&0b111111111, Rn, Vt))
 #define VSTR32_I9(Vt, Rn, imm9)             EMIT(VMEMUR_vector(0b10, 0b00, (imm9)&0b111111111, Rn, Vt))
@@ -1234,14 +1234,14 @@ int convert_bitmask(uint64_t bitmask);
 #define VFRSQRTSQS(Vd, Vn, Vm)      EMIT(FRSQRTS_vector(1, 0, Vm, Vn, Vd))
 #define VFRSQRTSQD(Vd, Vn, Vm)      EMIT(FRSQRTS_vector(1, 0, Vm, Vn, Vd))
 
-// CMP . NZCV: unordere=0011, eq=0110, inf=1000, sup=0010
+// CMP. NZCV: unordered=0011, eq=0110, inf=1000, sup=0010
 #define FCMP_scalar(type, Rn, Rm, opc)  (0b11110<<24 | (type)<<22 | 1<<21 | (Rm)<<16 | 0b1000<<10 | (Rn)<<5 | (opc)<<3)
 #define FCMPS(Sn, Sm)              FEMIT(FCMP_scalar(0b00, Sn, Sm, 0b00))
 #define FCMPD(Dn, Dm)              FEMIT(FCMP_scalar(0b01, Dn, Dm, 0b00))
 #define FCMPS_0(Sn)                FEMIT(FCMP_scalar(0b00, Sn, 0, 0b01))
 #define FCMPD_0(Dn)                FEMIT(FCMP_scalar(0b01, Dn, 0, 0b01))
 
-// CCMP . CMP if cond is pass, else use nzcv as new flags
+// CCMP. Compare if cond passes; otherwise, use nzcv as new flags
 #define FCCMP_scalar(type, Rm, cond, Rn, op, nzcv)  (0b00011110<<24 | (type)<<22 | 1<<21 | (Rm)<<16 | ((cond)<<12 | 0b01<<10 | (Rn)<<5 | (op)<<4 | (nzcv)))
 #define FCCMPS(Sn, Sm, nzcv, cond) FEMIT(FCCMP_scalar(0b00, Sm, cond, Sn, 0, nzcv))
 #define FCCMPD(Dn, Dm, nzcv, cond) FEMIT(FCCMP_scalar(0b01, Dm, cond, Dn, 0, nzcv))
@@ -1396,13 +1396,13 @@ int convert_bitmask(uint64_t bitmask);
 #define FCVT_S_D(Sd, Dn)            EMIT(FCVT_precision(0b01, 0b00, Dn, Sd))
 
 #define FCVTN_vector(Q, sz, Rn, Rd)   ((Q)<<30 | 0<<29 | 0b01110<<24 | (sz)<<22 | 0b10000<<17 | 0b10110<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
-// Convert Vn from 2*Double to lower Vd as 2*float and clears the upper half, use FPCR rounding
+// Convert Vn from 2*Double to lower Vd as 2*float and clear the upper half, using FPCR rounding
 #define FCVTN(Vd, Vn)               EMIT(FCVTN_vector(0, 1, Vn, Vd))
-// Convert Vn from 2*Double to higher Vd as 2*float, use FPCR rounding
+// Convert Vn from 2*Double to higher Vd as 2*float, using FPCR rounding
 #define FCVTN2(Vd, Vn)              EMIT(FCVTN_vector(1, 1, Vn, Vd))
-// Convert Vn from 2*Float to lower Vd as 2*float16 and clears the upper half, use FPCR rounding
+// Convert Vn from 2*Float to lower Vd as 2*float16 and clear the upper half, using FPCR rounding
 #define FCVTN16(Vd, Vn)             EMIT(FCVTN_vector(0, 0, Vn, Vd))
-// Convert Vn from 2*Float to higher Vd as 2*float16, use FPCR rounding
+// Convert Vn from 2*Float to higher Vd as 2*float16, using FPCR rounding
 #define FCVTN162(Vd, Vn)            EMIT(FCVTN_vector(1, 0, Vn, Vd))
 
 #define FCVTXN_vector(Q, sz, Rn, Rd)   ((Q)<<30 | 1<<29 | 0b01110<<24 | (sz)<<22 | 0b10000<<17 | 0b10110<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
@@ -1598,22 +1598,22 @@ int convert_bitmask(uint64_t bitmask);
 
 // TBL
 #define TBL_gen(Q, Rm, len, op, Rn, Rd) ((Q)<<30 | 0b001110<<24 | (Rm)<<16 | (len)<<13 | (op)<<12 | (Rn)<<5 | (Rd))
-//Use Rm[] to pick from Rn element and store in Rd. Out-of-range element gets 0
+// Use Rm[] to pick an element from Rn and store in Rd. Out-of-range elements get 0
 #define VTBLQ1_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b00, 0, Rn, Rd))
 #define VTBL1_8(Rd, Rn, Rm)         EMIT(TBL_gen(0, Rm, 0b00, 0, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1 element and store in Rd. Out-of-range element gets 0
+// Use Rm[] to pick an element from Rn, Rn+1 and store in Rd. Out-of-range elements get 0
 #define VTBLQ2_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b01, 0, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1, Rn+2 element and store in Rd. Out-of-range element gets 0
+// Use Rm[] to pick an element from Rn, Rn+1, Rn+2 and store in Rd. Out-of-range elements get 0
 #define VTBLQ3_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b10, 0, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1, Rn+2, Rn+3 element and store in Rd. Out-of-range element gets 0
+// Use Rm[] to pick an element from Rn, Rn+1, Rn+2, Rn+3 and store in Rd. Out-of-range elements get 0
 #define VTBLQ4_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b11, 0, Rn, Rd))
-//Use Rm[] to pick from Rn element and store in Rd. Out-of-range element stay untouched
+// Use Rm[] to pick an element from Rn and store in Rd. Out-of-range elements stay untouched
 #define VTBXQ1_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b00, 1, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1 element and store in Rd. Out-of-range element stay untouched
+// Use Rm[] to pick an element from Rn, Rn+1 and store in Rd. Out-of-range elements stay untouched
 #define VTBXQ2_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b01, 1, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1, Rn+2 element and store in Rd. Out-of-range element stay untouched
+// Use Rm[] to pick an element from Rn, Rn+1, Rn+2 and store in Rd. Out-of-range elements stay untouched
 #define VTBXQ3_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b10, 1, Rn, Rd))
-//Use Rm[] to pick from Rn, Rn+1, Rn+2, Rn+3 element and store in Rd. Out-of-range element stay untouched
+// Use Rm[] to pick an element from Rn, Rn+1, Rn+2, Rn+3 and store in Rd. Out-of-range elements stay untouched
 #define VTBXQ4_8(Rd, Rn, Rm)        EMIT(TBL_gen(1, Rm, 0b11, 1, Rn, Rd))
 
 // TRN
@@ -1637,47 +1637,47 @@ int convert_bitmask(uint64_t bitmask);
 #define SQXTN_B_H(Bd, Hn)           EMIT(QXTN_scalar(0, 0b00, Hn, Bd))
 
 #define QXTN_vector(Q, U, size, Rn, Rd)     ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 0b10000<<17 | 0b10100<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 64->32 with Signed saturation and fit lower part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 64->32 with signed saturation, and writes to lower part of Rd
 #define SQXTN_32(Rd, Rn)            EMIT(QXTN_vector(0, 0, 0b10, Rn, Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 64->32 with Signed saturation and fit higher part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 64->32 with signed saturation, and writes to higher part of Rd
 #define SQXTN2_32(Rd, Rn)           EMIT(QXTN_vector(1, 0, 0b10, Rn, Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 32->16 with Signed saturation and fit lower part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 32->16 with signed saturation, and writes to lower part of Rd
 #define SQXTN_16(Rd, Rn)            EMIT(QXTN_vector(0, 0, 0b01, Rn, Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 32->16 with Signed saturation and fit higher part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 32->16 with signed saturation, and writes to higher part of Rd
 #define SQXTN2_16(Rd, Rn)           EMIT(QXTN_vector(1, 0, 0b01, Rn, Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 16->8 with Signed saturation and fit lower part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 16->8 with signed saturation, and writes to lower part of Rd
 #define SQXTN_8(Rd, Rn)             EMIT(QXTN_vector(0, 0, 0b00, Rn, Rd))
-// Signed saturating extract Narrow, takes Rn element and reduce 16->8 with Signed saturation and fit higher part of Rd
+// Signed saturating extract Narrow: takes Rn elements, narrows 16->8 with signed saturation, and writes to higher part of Rd
 #define SQXTN2_8(Rd, Rn)            EMIT(QXTN_vector(1, 0, 0b00, Rn, Rd))
-// Unsigned saturating Extract Narrow, takes Rn element and reduce 64->32 with Unsigned saturation and fit lower part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 64->32 with unsigned saturation, and writes to lower part of Rd
 #define UQXTN_32(Rd, Rn)            EMIT(QXTN_vector(0, 1, 0b10, Rn, Rd))
-// Unsigned saturating Extract Narrow, takes Rn element and reduce 64->32 with Unsigned saturation and fit higher part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 64->32 with unsigned saturation, and writes to higher part of Rd
 #define UQXTN2_32(Rd, Rn)           EMIT(QXTN_vector(1, 1, 0b10, Rn, Rd))
-// Unsigned saturating extract Narrow, takes Rn element and reduce 32->16 with Unsigned saturation and fit lower part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 32->16 with unsigned saturation, and writes to lower part of Rd
 #define UQXTN_16(Rd, Rn)            EMIT(QXTN_vector(0, 1, 0b01, Rn, Rd))
-// Unsigned saturating extract Narrow, takes Rn element and reduce 32->16 with Unsigned saturation and fit higher part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 32->16 with unsigned saturation, and writes to higher part of Rd
 #define UQXTN2_16(Rd, Rn)           EMIT(QXTN_vector(1, 1, 0b01, Rn, Rd))
-// Unsigned saturating extract Narrow, takes Rn element and reduce 16->8 with Unsigned saturation and fit lower part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 16->8 with unsigned saturation, and writes to lower part of Rd
 #define UQXTN_8(Rd, Rn)             EMIT(QXTN_vector(0, 1, 0b00, Rn, Rd))
-// Unsigned saturating extract Narrow, takes Rn element and reduce 16->8 with Unsigned saturation and fit higher part of Rd
+// Unsigned saturating extract Narrow: takes Rn elements, narrows 16->8 with unsigned saturation, and writes to higher part of Rd
 #define UQXTN2_8(Rd, Rn)            EMIT(QXTN_vector(1, 1, 0b00, Rn, Rd))
 
 #define QXTUN_vector(Q, U, size, Rn, Rd)    ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 0b10000<<17 | 0b10010<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 64->32 with Unsigned saturation and fit lower part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 64->32 with unsigned saturation, and writes to lower part of Rd
 #define SQXTUN_32(Rd, Rn)           EMIT(QXTUN_vector(0, 1, 0b10, Rn, Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 64->32 with Unsigned saturation and fit higher part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 64->32 with unsigned saturation, and writes to higher part of Rd
 #define SQXTUN2_32(Rd, Rn)          EMIT(QXTUN_vector(1, 1, 0b10, Rn, Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 32->16 with Unsigned saturation and fit lower part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 32->16 with unsigned saturation, and writes to lower part of Rd
 #define SQXTUN_16(Rd, Rn)           EMIT(QXTUN_vector(0, 1, 0b01, Rn, Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 32->16 with Unsigned saturation and fit higher part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 32->16 with unsigned saturation, and writes to higher part of Rd
 #define SQXTUN2_16(Rd, Rn)          EMIT(QXTUN_vector(1, 1, 0b01, Rn, Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 16->8 with Unsigned saturation and fit lower part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 16->8 with unsigned saturation, and writes to lower part of Rd
 #define SQXTUN_8(Rd, Rn)            EMIT(QXTUN_vector(0, 1, 0b00, Rn, Rd))
-// Signed saturating extract Unsigned Narrow, takes Rn element and reduce 16->8 with Unsigned saturation and fit higher part of Rd
+// Signed saturating extract Unsigned Narrow: takes Rn elements, narrows 16->8 with unsigned saturation, and writes to higher part of Rd
 #define SQXTUN2_8(Rd, Rn)           EMIT(QXTUN_vector(1, 1, 0b00, Rn, Rd))
 
 #define XTN_vector(Q, size, Rn, Rd) ((Q)<<30 | 0b01110<<24 | (size)<<22 | 0b10000<<17 | 0b10010<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
-// Xtract narrow to X bits
+// Extract narrow to X bits
 #define XTN_8(Vd, Vn)               EMIT(XTN_vector(0, 0b00, Vn, Vd))
 #define XTN_16(Vd, Vn)              EMIT(XTN_vector(0, 0b01, Vn, Vd))
 #define XTN_32(Vd, Vn)              EMIT(XTN_vector(0, 0b10, Vn, Vd))
@@ -1887,7 +1887,7 @@ int convert_bitmask(uint64_t bitmask);
 #define UADDLP_32(Rd, Rn)           EMIT(ADDLP_vector(0, 1, 0b10, 0, Rn, Rd))
 #define UADALPQ_8(Rd, Rn)           EMIT(ADDLP_vector(1, 1, 0b00, 1, Rn, Rd))
 
-// Add accros vector
+// Add across vector
 #define ADDLV_vector(Q, U, size, Rn, Rd)    ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 0b11000<<17 | 0b00011<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
 #define SADDLVQ_8(Rd, Rn)           EMIT(ADDLV_vector(1, 0, 0b00, Rn, Rd))
 #define SADDLVQ_16(Rd, Rn)          EMIT(ADDLV_vector(1, 0, 0b01, Rn, Rd))
@@ -2018,7 +2018,7 @@ int convert_bitmask(uint64_t bitmask);
 #define UMINQ_32(Vd, Vn, Vm)        EMIT(MINMAX_vector(1, 1, 0b10, Vm, 1, Vn, Vd))
 //#define UMINQ_64(Vd, Vn, Vm)        EMIT(MINMAX_vector(1, 1, 0b11, Vm, 1, Vn, Vd))
 
-// MIN or MAX accros vector
+// MIN or MAX across vector
 #define MAXMINV_vector(Q, U, size, op, Rn, Rd)  ((Q)<<30 | (U)<<29 | 0b01110<<24 | (size)<<22 | 0b11000<<17 | (op)<<16 | 0b1010<<12 | 0b10<<10 | (Rn)<<5 | (Rd))
 #define SMAXV_8(Vd, Vn)             EMIT(MAXMINV_vector(0, 0, 0b00, 0, Vn, Vd))
 #define SMINV_8(Vd, Vn)             EMIT(MAXMINV_vector(0, 0, 0b00, 1, Vn, Vd))
@@ -2288,7 +2288,7 @@ int convert_bitmask(uint64_t bitmask);
 #define SWPLH(Rs, Rt, Rn)               EMIT(SWAP_gen(0b01, 0, 1, Rs, Rn, Rt))
 
 #define CAS_gen(size, L, Rs, O0, Rn, Rt)    ((size)<<30 | 0b001000<<24 | 1<<23 | (L)<<22 | 1<<21 | (Rs)<<16 | (O0)<<15 | 0b11111<<10 | (Rn)<<5 | (Rt))
-// Compare and Swap compare Rs with [Rn], write Rt is same, return old [Rn] in Rs
+// Compare and Swap: compare Rs with [Rn], write Rt if equal, return old [Rn] in Rs
 #define CASxw(Rs, Rt, Rn)               EMIT(CAS_gen(0b10+rex.w, 0, Rs, 0, Rn, Rt))
 #define CASAxw(Rs, Rt, Rn)              EMIT(CAS_gen(0b10+rex.w, 1, Rs, 0, Rn, Rt))
 #define CASALxw(Rs, Rt, Rn)             EMIT(CAS_gen(0b10+rex.w, 1, Rs, 1, Rn, Rt))
@@ -2304,7 +2304,7 @@ int convert_bitmask(uint64_t bitmask);
 #define CASLH(Rs, Rt, Rn)               EMIT(CAS_gen(0b01, 0, Rs, 1, Rn, Rt))
 
 #define CASP_gen(size, L, Rs, O0, Rn, Rt)   ((size)<<30 | 0b001000<<24 | 0<<23 | (L)<<22 | 1<<21 | (Rs)<<16 | (O0)<<15 | 0b11111<<10 | (Rn)<<5 | (Rt))
-// Compare and Swap with pair, Rs, Rs+1 and Rt,Rt+1 with [Rt]
+// Compare and Swap pair: compare Rs, Rs+1 with [Rn], write Rt, Rt+1 if equal
 #define CASPxw(Rs, Rt, Rn)              EMIT(CASP_gen(0b00+rex.w, 0, Rs, 0, Rn, Rt))
 #define CASPAxw(Rs, Rt, Rn)             EMIT(CASP_gen(0b00+rex.w, 1, Rs, 0, Rn, Rt))
 #define CASPALxw(Rs, Rt, Rn)            EMIT(CASP_gen(0b00+rex.w, 1, Rs, 1, Rn, Rt))
@@ -2319,9 +2319,9 @@ int convert_bitmask(uint64_t bitmask);
 #define RMIF(Xn, shift, mask)          FEMIT(RMIF_gen(shift, Xn, mask))
 
 #define SETF_gen(sz, Rn)                (0b00111010000<<21 | (sz)<<14 | 0b0010<<10 | (Rn)<<5 | 0b1101)
-// Set NZVc with 8bit value of reg: N=bit7, Z=[0..7]==0, V=bit8 eor bit7, C unchanged
+// Set NZVC with 8-bit value of reg: N=bit7, Z=[0..7]==0, V=bit8 eor bit7, C unchanged
 #define SETF8(Wn)                      FEMIT(SETF_gen(0, Wn))
-// Set NZVc with 16bit value of reg: N=bit15, Z=[0..15]==0, V=bit16 eor bit15, C unchanged
+// Set NZVC with 16-bit value of reg: N=bit15, Z=[0..15]==0, V=bit16 eor bit15, C unchanged
 #define SETF16(Wn)                     FEMIT(SETF_gen(1, Wn))
 
 // FLAGM2 extension
@@ -2369,7 +2369,7 @@ int convert_bitmask(uint64_t bitmask);
 
 // SHA1 extension
 #define SHA1H_gen(Rn, Rd)       (0b01011110<<24 | 0b10100<<17 | 0b10<<10 | (Rn)<<5 | (Rd))
-// SHA1 fixed rotate (ROL 30 of 32bits value)
+// SHA1 fixed rotate (ROL 30 of 32-bit value)
 #define SHA1H(Sd, Sn)           EMIT(SHA1H_gen(Sn, Sd))
 
 #define SHA1SU1_gen(Rn, Rd)     (0b01011110<<24 | 0b10100<<17 | 0b00001<<12 | 0b10<<10 | (Rn)<<5 | (Rd))

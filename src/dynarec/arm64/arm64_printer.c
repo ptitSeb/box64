@@ -25,7 +25,7 @@ static uint64_t DecodeBitMasks(int N, int imms, int immr)
     if(len<1) return 0;
     int levels = (1<<len) - 1;
     int s = imms & levels;
-    int r = immr & levels;  // this the ROR factor
+    int r = immr & levels;  // This is the ROR factor
     int e = 1<<len; // actual number of bits
     if(s==levels) return 0;
     uint64_t mask = (UINT64_C(1)<<(s+1))-1;
@@ -1363,14 +1363,14 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         return;
     }
 
-    // MOV immediate (not)shifted 8bits
+    // MOV immediate (un)shifted 8-bit
     case A64_MOVI: {
         const char* Y[] = {"8B", "16B"};
         const char* Vd = Y[a.Q];
         snprintf(buff, buf_size, "MOVI V%d.%s, #0x%x", Rd, Vd, imm);
         return;
     }
-    // MOV immediate notshifted 16bits & 32bits
+    // MOV immediate unshifted 16-bit & 32-bit
     case A64_MOVI_16_32: {
         const char* Y[] = {"2S", "4S", "4H", "8H"};
         const char* Vd = Y[(sf<<1)| a.Q];
@@ -1379,7 +1379,7 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         snprintf(buff, buf_size, "MOVI V%d.%s, #0x%x", Rd, Vd, imm<<sh);
         return;
     }
-    // MOV immediate shifted 16bits
+    // MOV immediate shifted 16-bit
     case A64_MOVI_SHIFTED_16: {
         const char* Y[] = {"4H", "8H"};
         const char* Vd = Y[a.Q];
@@ -1387,7 +1387,7 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         snprintf(buff, buf_size, "MOVI V%d.%s, #0x%x", Rd, Vd, imm<<8);
         return;
     }
-    // MOV immediate 64bits
+    // MOV immediate 64-bit
     case A64_MOVI_64: {
         uint64_t tmp64u = 0;
         for(int i=0; i<8; ++i)
@@ -1899,7 +1899,7 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         snprintf(buff, buf_size, "%cAB%cL%s V%d.%s, V%d.%s, V%d.%s", a.U?'U':'S', a.c?'A':'D', a.Q?"2":"", Rd, Va, Rn, Vd, Rm, Vd);
         return;
     }
-    // Add pair / accros vector
+    // Add pair / across vector
     case A64_ADLP: {
         const char* Y[] = {"8B", "16B", "4H", "8H", "2S", "4S", "??", "???"};
         const char* Vd = Y[(sf<<1) | a.Q];
@@ -2271,7 +2271,7 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         snprintf(buff, buf_size, "TRN%d V%d.%s, V%d.%s, V%d.%s", a.o+1, Rd, Vd, Rn, Vn, Rm, Vm);
         return;
     }
-    //SHA1 stuffs
+    // SHA1 instructions
     case A64_SHA1H: {
         snprintf(buff, buf_size, "SHA1H S%d, S%d", Rd, Rn);
         return;
@@ -2292,7 +2292,7 @@ void arm64_insn_to_str(const arm64_insn_t* insn, uintptr_t addr, char* buff, siz
         snprintf(buff, buf_size, "SHA1P Q%d, S%d, V%d.4S", Rd, Rn, Rm);
         return;
     }
-    //SHA256 stuffs
+    // SHA256 instructions
     case A64_SHA256SU0: {
         snprintf(buff, buf_size, "SHA256SU0 V%d.4S, V%d.4S", Rd, Rn);
         return;
