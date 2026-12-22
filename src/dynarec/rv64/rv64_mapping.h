@@ -40,7 +40,7 @@ x30     t5     x5           Temporary                       Scratch             
 x31     t6     x6           Temporary                       Scratch                 Caller
 ******************************************************************************************/
 
-// replacement for F_OF internaly, using a reserved bit. Need to use F_OF2 internaly, never F_OF directly!
+// Internal replacement for F_OF using a reserved bit. Always use F_OF2 internally, never F_OF directly!
 #define F_OF2 F_res3
 
 #ifndef ASM_MAPPING
@@ -67,7 +67,7 @@ x31     t6     x6           Temporary                       Scratch             
 #define xRIP   22
 #define xFlags 23
 
-// convert a x86 register to native according to the register mapping
+// Convert an x86 register to native according to the register mapping
 #define TO_NAT(A) (((uint8_t[]) { 16, 13, 12, 24, 9, 8, 11, 10, 14, 15, 26, 27, 18, 19, 20, 21 })[(A)])
 // convert a native register to x86 GPR (or -1 if not a GPR), reverse of TO_NAT
 #define TO_X64(A) (((int8_t[]) { -1, -1, -1, -1, -1, -1, -1, -1, 5, 4, 7, 6, 2, 1, 8, 9, 0, -1, 12, 13, 14, 15, -1, -1, 3, -1, 10, 11, -1, -1, -1, -1 })[(A)])

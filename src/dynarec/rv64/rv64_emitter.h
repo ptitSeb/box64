@@ -6,7 +6,7 @@
 
 // RV64 Emitter
 
-// split a 32bits value in 20bits + 12bits, adjust the upper part is 12bits is negative
+// Split a 32-bit value into 20-bit + 12-bit parts, adjusting the upper part if the 12-bit part is negative
 #define SPLIT20(A) (((A) + 0x800) >> 12)
 #define SPLIT12(A) ((A) & 0xfff)
 
@@ -40,7 +40,7 @@
         }                   \
     } while (0)
 
-// ZERO the upper part, compatible to zba, xtheadbb, and rv64gc
+// Zero the upper part, compatible with zba, xtheadbb, and rv64gc
 #define ZEXTW2(rd, rs1)               \
     do {                              \
         if (cpuext.zba) {             \
@@ -62,7 +62,7 @@
 #define J_type(imm21, rd, opcode)                    ((((imm21) >> 20) & 1) << 31 | (((imm21) >> 1) & 0b1111111111) << 21 | (((imm21) >> 11) & 1) << 20 | (((imm21) >> 12) & 0b11111111) << 12 | (rd) << 7 | (opcode))
 
 // RV32I
-// put imm20 in the [31:12] bits of rd, zero [11:0] and sign extend bits31
+// put imm20 in bits [31:12] of rd, zero [11:0], and sign-extend bit 31
 #define LUI(rd, imm20) EMIT(U_type((imm20) << 12, rd, 0b0110111))
 
 // put PC+imm20 in rd
@@ -78,13 +78,13 @@
 #define J(imm21) EMIT(JAL_gen(xZR, imm21))
 
 #define JALR_gen(rd, rs1, imm12) I_type(imm12, rs1, 0b000, rd, 0b1100111)
-// Unconditionnal branch to r, no return address set
+// Unconditional branch to r, no return address set
 #define BR(r) EMIT(JALR_gen(xZR, r, 0))
-// Unconditionnal branch to r+i12, no return address set
+// Unconditional branch to r+i12, no return address set
 #define BR_I12(r, imm12) EMIT(JALR_gen(xZR, r, (imm12) & 0b111111111111))
-// Unconditionnal branch to r, return address set to xRA
+// Unconditional branch to r, return address set to xRA
 #define JALR(rd, rs) EMIT(JALR_gen(rd, rs, 0))
-// Unconditionnal branch to r+i12, return address set to xRA
+// Unconditional branch to r+i12, return address set to xRA
 #define JALR_I12(rd, rs, imm12) EMIT(JALR_gen(rd, rs, (imm12) & 0b111111111111))
 
 // rd = rs1 + imm12
@@ -454,15 +454,15 @@
         B(imm - 4);                          \
     }
 
-// rd = 4-bytes[rs1+imm12] signed extended
+// rd = 4-bytes[rs1+imm12] sign-extended
 #define LW(rd, rs1, imm12) EMIT(I_type(imm12, rs1, 0b010, rd, 0b0000011))
-// rd = 2-bytes[rs1+imm12] signed extended
+// rd = 2-bytes[rs1+imm12] sign-extended
 #define LH(rd, rs1, imm12) EMIT(I_type(imm12, rs1, 0b001, rd, 0b0000011))
-// rd = byte[rs1+imm12] signed extended
+// rd = byte[rs1+imm12] sign-extended
 #define LB(rd, rs1, imm12) EMIT(I_type(imm12, rs1, 0b000, rd, 0b0000011))
-// rd = 2-bytes[rs1+imm12] zero extended
+// rd = 2-bytes[rs1+imm12] zero-extended
 #define LHU(rd, rs1, imm12) EMIT(I_type(imm12, rs1, 0b101, rd, 0b0000011))
-// rd = byte[rs1+imm12] zero extended
+// rd = byte[rs1+imm12] zero-extended
 #define LBU(rd, rs1, imm12) EMIT(I_type(imm12, rs1, 0b100, rd, 0b0000011))
 // byte[rs1+imm12] = rs2
 #define SB(rs2, rs1, imm12) EMIT(S_type(imm12, rs2, rs1, 0b000, 0b0100011))
@@ -1058,13 +1058,13 @@
 #define SHxADDUW(rd, rs1, x, rs2) EMIT(R_type(0b0010000, rs2, rs1, (x) << 1, rd, 0b0111011))
 
 // Zbb
-//  AND with reverted operand (rs1 & ~rs2)
+// AND with inverted operand (rs1 & ~rs2)
 #define ANDN_(rd, rs1, rs2) EMIT(R_type(0b0100000, rs2, rs1, 0b111, rd, 0b0110011))
-// OR with reverted operand (rs1 | ~rs2)
+// OR with inverted operand (rs1 | ~rs2)
 #define ORN_(rd, rs1, rs2) EMIT(R_type(0b0100000, rs2, rs1, 0b110, rd, 0b0110011))
 // Exclusive NOR (~(rs1 ^ rs2))
 #define XNOR(rd, rs1, rs2) EMIT(R_type(0b0100000, rs2, rs1, 0b100, rd, 0b0110011))
-// AND with reverted operand, with fallback (s0 is used as a scratch register)
+// AND with inverted operand, with fallback (s0 is used as a scratch register)
 #define ANDN(rd, rs1, rs2, s0)   \
     do {                         \
         if (cpuext.zbb)          \
@@ -1074,7 +1074,7 @@
             AND(rd, rs1, s0);    \
         }                        \
     } while (0)
-// OR with reverted operand, with fallback (s0 is used as a scratch register)
+// OR with inverted operand, with fallback (s0 is used as a scratch register)
 #define ORN(rd, rs1, rs2, s0)    \
     do {                         \
         if (cpuext.zbb)          \
@@ -1169,7 +1169,7 @@
 #define CPOPxw(rd, rs) EMIT(R_type(0b0110000, 0b00010, rs, 0b001, rd, rex.w ? 0b0010011 : 0b0011011))
 // Maximum
 #define MAX(rd, rs1, rs2) EMIT(R_type(0b0000101, rs2, rs1, 0b110, rd, 0b0110011))
-// Unisgned maximum
+// Unsigned maximum
 #define MAXU(rd, rs1, rs2) EMIT(R_type(0b0000101, rs2, rs1, 0b111, rd, 0b0110011))
 // Minimum
 #define MIN(rd, rs1, rs2) EMIT(R_type(0b0000101, rs2, rs1, 0b100, rd, 0b0110011))
@@ -1248,7 +1248,7 @@
 #define RORW(rd, rs1, rs2) EMIT(R_type(0b0110000, rs2, rs1, 0b101, rd, 0b0111011))
 // Rotate right (register)
 #define RORxw(rd, rs1, rs2) EMIT(R_type(0b0110000, rs2, rs1, 0b101, rd, rex.w ? 0b0110011 : 0b0111011))
-// Bitwise OR Combine, byte granule (for all byte, if byte==0, res.byte=0, else res.byte=0xff)
+// Bitwise OR-combine, byte granule (for each byte, if byte==0, res.byte=0, else res.byte=0xff)
 #define ORCB(rd, rs) EMIT(I_type(0b001010000111, rs, 0b101, rd, 0b0010011))
 // Byte-reverse register
 #define REV8(rd, rs) EMIT(I_type(0b011010111000, rs, 0b101, rd, 0b0010011))
@@ -1262,7 +1262,7 @@
 #define CLMULR(rd, rs1, rs2) EMIT(R_type(0b0000101, rs2, rs1, 0b010, rd, 0b0110011))
 
 // Zbs
-//  encoding of the "imm" on RV64 use a slight different mask, but it will work using R_type with high bit of imm overwriting low bit op func
+// Encoding of "imm" on RV64 uses a slightly different mask, but works with R_type where the high bit of imm overwrites the low bit of func
 //  Single-bit Clear (Register)
 #define BCLR(rd, rs1, rs2) EMIT(R_type(0b0100100, rs2, rs1, 0b001, rd, 0b0110011))
 // Single-bit Clear (Immediate)
@@ -1703,7 +1703,7 @@
 #define VSOXEI32_V(vs3, vs2, rs1, vm, nf) EMIT(R_type(((nf) << 4) | (vm) | 0b0110, vs2, rs1, 0b110, vs3, 0b0100111)) // ...011...........110.....0100111
 #define VSOXEI64_V(vs3, vs2, rs1, vm, nf) EMIT(R_type(((nf) << 4) | (vm) | 0b0110, vs2, rs1, 0b111, vs3, 0b0100111)) // ...011...........111.....0100111
 
-//  Unit-stride F31..29=0ault-Only-First Loads
+//  Unit-stride Fault-Only-First Loads
 //  https://github.com/riscv/riscv-v-spec/blob/master/v-spec.adoc#77-unit-stride-fault-only-first-loads
 
 #define VLE8FF_V(vd, rs1, vm, nf)  EMIT(R_type(((nf) << 4) | (vm), 0b10000, rs1, 0b000, vd, 0b0000111)) // ...000.10000.....000.....0000111
@@ -2013,7 +2013,7 @@
 #define VREDMAX_VS(vd, vs2, vs1, vm)  EMIT(R_type(0b0001110 | (vm), vs2, vs1, 0b010, vd, 0b1010111)) // 000111...........010.....1010111
 #define VAADD_VV(vd, vs2, vs1, vm)    EMIT(R_type(0b0010010 | (vm), vs2, vs1, 0b010, vd, 0b1010111)) // 001001...........010.....1010111
 #define VASUB_VV(vd, vs2, vs1, vm)    EMIT(R_type(0b0010110 | (vm), vs2, vs1, 0b010, vd, 0b1010111)) // 001011...........010.....1010111
-// Warning, no unsigned edition in Xtheadvector
+// Warning: no unsigned variant in XTheadVector
 #define VAADDU_VV(vd, vs2, vs1, vm) EMIT(R_type(0b0010000 | (vm), vs2, vs1, 0b010, vd, 0b1010111)) // 001000...........010.....1010111
 #define VASUBU_VV(vd, vs2, vs1, vm) EMIT(R_type(0b0010100 | (vm), vs2, vs1, 0b010, vd, 0b1010111)) // 001010...........010.....1010111
 
