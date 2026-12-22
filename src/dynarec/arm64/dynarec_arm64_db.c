@@ -228,10 +228,10 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                 if((PK(0)==0xDB && ((PK(1)>>3)&7)==7) || (!rex.is32bits && PK(0)>=0x40 && PK(0)<=0x4f && PK(1)==0xDB && ((PK(2)>>3)&7)==7)) {
                     NOTEST(x5);
-                    // the FLD is immediatly followed by an FSTP
+                    // FLD is immediately followed by an FSTP
                     LDRx_U12(x5, ed, 0);
                     LDRH_U12(x4, ed, 8);
-                    // no persistant scratch register, so unrool both instruction here...
+                    // no persistent scratch register, so unroll both instructions here...
                     MESSAGE(LOG_DUMP, "\tHack: FSTP tbyte\n");
                     nextop = F8;    // 0xDB or rex
                     if(!rex.is32bits && nextop>=0x40 && nextop<=0x4f) {
@@ -275,7 +275,7 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         CALL(const_native_fstp, -1);
                         x87_unreflectcount(dyn, ninst, x3, x4);
                     } else {
-                        // Painfully long, straight conversion from the C code, shoud be optimized
+                        // Painfully long, straight conversion from the C code, should be optimized
                         v1 = x87_get_st(dyn, ninst, x1, x2, 0, NEON_CACHE_ST_D);
                         addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                         FMOVxD(x1, v1);
@@ -284,17 +284,17 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         B_MARK(cNE);
                         // Zero
                         LSRx(x3, x1, 63-15);    //x3 = sign+exp
-                        MOVZw(x5, 0);           // x5 = mantisse
+                        MOVZw(x5, 0);           // x5 = mantissa
                         B_MARK3_nocond;
                         MARK;
-                        // get sign, in main ouput x5 for sign+exp
+                        // get sign, in main output x5 for sign+exp
                         ANDx_mask(x5, x1, 1, 1, 0); //0x8000000000000000
                         LSRx(x5, x5, 63-15);    // x5 = sign
                         // get exp
                         LSRx(x3, x1, 52);       // x3 = exp11
                         ANDw_mask(x3, x3, 0, 0b1010);    //0x7ff
                         ANDSx_mask(x1, x1, 1, 0, 0b110011); //0x000fffffffffffffL
-                        LSLx_IMM(x1, x1, 11);   // mantice
+                        LSLx_IMM(x1, x1, 11);   // mantissa
                         CMPSw_U12(x3, 0x7ff);
                         B_MARK2(cNE);
                         // NaN and Infinite
@@ -308,7 +308,7 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         // normals
                         ADDw_REG(x3, x3, x4);   // x3 = exp16
                         ORRw_REG(x3, x3, x5);   // x3 = sign | exp
-                        ORRx_mask(x5, x1, 1, 1, 0);    //0x8000000000000000 x5 = mantisse
+                        ORRx_mask(x5, x1, 1, 1, 0);    // 0x8000000000000000, x5 = mantissa
                         B_MARK3_nocond;
                         // denormals
 #ifdef BOX64EC
@@ -317,14 +317,14 @@ uintptr_t dynarec64_DB(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         ADDw_U12(x3, x3, 1);    // "one"
                         SUBw_REG(x4, x4, x3);   // x4 = exp16
                         ORRw_REG(x4, x4, x5);   // x4 = sign | exp16
-                        LSLx_REG(x5, x1, x3);   // x5 = mantisse
+                        LSLx_REG(x5, x1, x3);   // x5 = mantissa
                         MOVw_REG(x3, x4);
 #else
                         CLZx(x6, x1);
                         ADDw_U12(x6, x6, 1);    // "one"
                         SUBw_REG(x3, x4, x6);   // x3 = exp16
                         ORRw_REG(x3, x3, x5);   // x3 = sign | exp16
-                        LSLx_REG(x5, x1, x6);   // x5 = mantisse
+                        LSLx_REG(x5, x1, x6);   // x5 = mantissa
 #endif
                         MARK3;
                         STRx_U12(x5, wback, 0);
