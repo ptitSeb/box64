@@ -75,7 +75,7 @@ typedef struct arch_arch_s
     #undef GO
     uint16_t unaligned:1;
     uint16_t lrcpc:1;
-    uint16_t seq:10;    // how many instruction on the same values
+    uint16_t seq:10;    // how many instructions share the same values
 } arch_arch_t;
 
 typedef struct arch_build_s
@@ -120,7 +120,7 @@ static int arch_build(dynarec_arm_t* dyn, int ninst, arch_build_t* arch, int noa
     // opcode has lrcpc opcode in it
     arch->lrcpc = dyn->insts[ninst].has_lrcpc;
     if(!noarch) {
-        // got through all naoncache to gather regs assignments
+        // Go through all neoncache entries to gather register assignments
         if(dyn->use_x87 || dyn->use_mmx || dyn->use_xmm || dyn->use_ymm) {
             int idx;
             for(int i=0; i<32; ++i)
@@ -165,7 +165,7 @@ static int arch_build(dynarec_arm_t* dyn, int ninst, arch_build_t* arch, int noa
                         case NEON_CACHE_XMMR:
                         case NEON_CACHE_YMMR:
                         default:
-                            // doing nothing, it's just a value read in memory
+                            // Do nothing; it is just a value read from memory
                             break;
                     }
         }
@@ -225,7 +225,7 @@ size_t get_size_arch(dynarec_arm_t* dyn)
         }
     }
     if(nseq==1 && !last)
-        return 0;   //empty, no flags, no nothing
+        return 0;   // Empty: no flags, nothing saved
     return sz;
 }
 

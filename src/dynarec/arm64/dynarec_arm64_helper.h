@@ -162,7 +162,7 @@
     UXTHw(i, gd);                                       \
     gd = i;
 
-// GETGW extract x64 register in gd, that is i, Signed extented
+// GETGW: extract x64 register in gd (using i), sign-extended
 #define GETSGW(i)                                       \
     gd = TO_NAT(((nextop & 0x38) >> 3) + (rex.r << 3)); \
     SXTHw(i, gd);                                       \
@@ -380,13 +380,13 @@
     GETVX(vx, 0);                           \
     GETGX_empty(gx)
 
-// Get EX and and non-written VX and GX
+// Get EX and non-written VX and GX
 #define GETGXVXEX(gx, vx, ex, D)            \
     GETVX(vx, 0);                           \
     GETEX_Y(ex, 1, D);                      \
     GETGX(gx, 0)
 
-// Get GX and and non-written VX and EX
+// Get GX and non-written VX and EX
 #define GETGX_VXEX(gx, vx, ex, D)            \
     GETVX(vx, 0);                           \
     GETEX_Y(ex, 0, D);                      \
@@ -515,7 +515,7 @@
     }
 
 
-// Get Ex as a double, not a quad (warning, x1 get used)
+// Get Ex as a double, not a quad (warning: x1 is used)
 #define GETEXSD(a, w, D)                                                                                           \
     if (MODREG) {                                                                                                  \
         a = sse_get_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), w);                                           \
@@ -526,10 +526,10 @@
         VLD64(a, ed, fixedaddress);                                                                                \
     }
 
-// Get Ex as 64bits, not a quad (warning, x1 get used)
+// Get Ex as 64-bit, not a quad (warning: x1 is used)
 #define GETEX64(a, w, D) GETEXSD(a, w, D)
 
-// Get Ex as a single, not a quad (warning, x1 get used)
+// Get Ex as a single, not a quad (warning: x1 is used)
 #define GETEXSS(a, w, D)                                                                                           \
     if (MODREG) {                                                                                                  \
         a = sse_get_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), w);                                           \
@@ -540,10 +540,10 @@
         VLD32(a, ed, fixedaddress);                                                                                \
     }
 
-// Get Ex as 32bits, not a quad (warning, x1 get used)
+// Get Ex as 32-bit, not a quad (warning: x1 is used)
 #define GETEX32(a, w, D)    GETEXSS(a, w, D)
 
-// Get Ex as 16bits, not a quad (warning, x1 get used)
+// Get Ex as 16-bit, not a quad (warning: x1 is used)
 #define GETEX16(a, w, D)                                                                                           \
     if (MODREG) {                                                                                                  \
         a = sse_get_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), w);                                           \
@@ -590,13 +590,13 @@
 #define ALIGNED_ATOMICH ((fixedaddress && !(fixedaddress&1)) || BOX64ENV(dynarec_aligned_atomics))
 
 // CALL will use xLR for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2
+// R0 will not be pushed/popped if ret is -2
 #define CALL(F, ret) call_c(dyn, ninst, F, xLR, ret, 1, 0)
 // CALL_ will use xLR for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2
+// R0 will not be pushed/popped if ret is -2
 #define CALL_(F, ret, reg) call_c(dyn, ninst, F, xLR, ret, 1, reg)
 // CALL_S will use xLR for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2. Flags are not save/restored
+// R0 will not be pushed/popped if ret is -2. Flags are not saved/restored
 #ifdef BOX64EC
 // a privileged instruction traps, so the guest exception gets the native context
 #define CALL_S(F, ret) do {                                                \
@@ -657,7 +657,7 @@
 #define B_MARK(cond)                    \
     j64 = GETMARK-(dyn->native_size);   \
     Bcond(cond, j64)
-// Branch to MARK unconditionnal (use j64)
+// Branch to MARK unconditionally (use j64)
 #define B_MARK_nocond                   \
     j64 = GETMARK-(dyn->native_size);   \
     B(j64)
@@ -697,7 +697,7 @@
 #define B_MARK2(cond)                   \
     j64 = GETMARK2-(dyn->native_size);  \
     Bcond(cond, j64)
-// Branch to MARK2 unconditionnal (use j64)
+// Branch to MARK2 unconditionally (use j64)
 #define B_MARK2_nocond                  \
     j64 = GETMARK2-(dyn->native_size);  \
     B(j64)
@@ -728,7 +728,7 @@
 #define TBZ_MARK2(A, N)                 \
     j64 = GETMARK2-(dyn->native_size);  \
     TBZ(A, N, j64)
-// Branch to MARK3 unconditionnal (use j64)
+// Branch to MARK3 unconditionally (use j64)
 #define B_MARK3_nocond                  \
     j64 = GETMARK3-(dyn->native_size);  \
     B(j64)
@@ -760,7 +760,7 @@
 #define B_NEXT(cond)     \
     j64 = (dyn->insts)?(dyn->insts[ninst].epilog-(dyn->native_size)):0; \
     Bcond(cond, j64)
-// Branch to next instruction unconditionnal (use j64)
+// Branch to next instruction unconditionally (use j64)
 #define B_NEXT_nocond                                               \
     j64 = (dyn->insts)?(dyn->insts[ninst].epilog-(dyn->native_size)):0;\
     B(j64)
@@ -808,7 +808,7 @@
 #define B_MARKLOCK(cond)    \
     j64 = GETMARKLOCK-(dyn->native_size);   \
     Bcond(cond, j64)
-// Branch to MARKLOCK unconditional (use j64)
+// Branch to MARKLOCK unconditionally (use j64)
 #define B_MARKLOCK_nocond    \
     j64 = GETMARKLOCK-(dyn->native_size);   \
     B(j64)
@@ -1004,8 +1004,8 @@
     STRx_U12(xFlags, xEmu, offsetof(x64emu_t, eflags)); \
     if(A) {STRx_U12(A, xEmu, offsetof(x64emu_t, ip));}
 
-// Need to also store current value of some register, as they may be used by functions like setjump
-// so RBX, RSP, RBP, R12..R15 (other are scratch or parameters), R10-R11 not usefull, but why not
+// Also store current values of some registers, as they may be used by functions like setjmp
+// i.e., RBX, RSP, RBP, R12..R15 (others are scratch or parameters); R10-R11 not useful, but harmless
 // RBX, RSP and RBP are already saved in call function
 #define STORE_XEMU_CALL(A)  \
     STP_REGS(R10, R11);     \
@@ -1573,15 +1573,15 @@ int x87_do_push(dynarec_arm_t* dyn, int ninst, int s1, int t);
 void x87_do_push_empty(dynarec_arm_t* dyn, int ninst, int s1);
 // fpu pop. All previous returned Dd should be considered invalid
 void x87_do_pop(dynarec_arm_t* dyn, int ninst, int s1);
-// get cache index for a x87 reg, return -1 if cache doesn't exist
+// Get cache index for an x87 reg; returns -1 if cache entry does not exist
 int x87_get_current_cache(dynarec_arm_t* dyn, int ninst, int st, int t);
-// get cache index for a x87 reg, create the entry if needed
+// Get cache index for an x87 reg, creating the entry if needed
 int x87_get_cache(dynarec_arm_t* dyn, int ninst, int populate, int s1, int s2, int a, int t);
-// get neoncache index for a x87 reg
+// Get neoncache index for an x87 reg
 int x87_get_neoncache(dynarec_arm_t* dyn, int ninst, int s1, int s2, int a);
-// get vfpu register for a x87 reg, create the entry if needed
+// Get VFPU register for an x87 reg, creating the entry if needed
 int x87_get_st(dynarec_arm_t* dyn, int ninst, int s1, int s2, int a, int t);
-// get vfpu register for a x87 reg, create the entry if needed. Do not fetch the Stx if not already in cache
+// Get VFPU register for an x87 reg, creating the entry if needed (do not fetch STx if not already in cache)
 int x87_get_st_empty(dynarec_arm_t* dyn, int ninst, int s1, int s2, int a, int t);
 // Free st, using the FFREE opcode (so it's freed but stack is not moved)
 void x87_free(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int st);
@@ -1617,7 +1617,7 @@ void arm64_move64(dynarec_arm_t* dyn, int ninst, int reg, uint64_t val);
 
 #define neoncache_st_coherency STEPNAME(neoncache_st_coherency)
 int neoncache_st_coherency(dynarec_arm_t* dyn, int ninst, int a, int b);
-// scratch fpu regs for convertions
+// Scratch FPU regs for conversions
 
 #if STEP == 0
 #define ST_IS_F(A)          0
@@ -1644,17 +1644,17 @@ int neoncache_st_coherency(dynarec_arm_t* dyn, int ninst, int a, int b);
 #endif
 
 //MMX helpers
-// get neon register for a MMX reg, create the entry if needed
+// Get NEON register for an MMX reg, creating the entry if needed
 int mmx_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int a);
-// get neon register for a MMX reg, but don't try to synch it if it needed to be created
+// Get NEON register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int a);
 
 //SSE/SSE2 helpers
-// get neon register for a SSE reg, create the entry if needed
+// Get NEON register for an SSE reg, creating the entry if needed
 int sse_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite);
-// get neon register for a SSE reg, but don't try to synch it if it needed to be created
+// Get NEON register for an SSE reg, without syncing it if it had to be created
 int sse_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a);
-// forget neon register for a SSE reg, YMM high part too
+// Forget NEON register for an SSE reg, including YMM high part
 void sse_forget_reg(dynarec_arm_t* dyn, int ninst, int a);
 // purge the XMM0..XMM7 cache (before function call)
 void sse_purge07cache(dynarec_arm_t* dyn, int ninst, int s1);
@@ -1681,21 +1681,21 @@ void fpu_unreflectcache(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
 void fpu_pushcache(dynarec_arm_t* dyn, int ninst, int s1, int not07);
 void fpu_popcache(dynarec_arm_t* dyn, int ninst, int s1, int not07);
 // avx helpers
-// get neon register for a SSE reg, create the entry if needed
+// Get NEON register for an SSE reg, creating the entry if needed
 int ymm_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite, int k1, int k2, int k3);
-// get neon register for a SSE reg, but don't try to synch it if it needed to be created
+// Get NEON register for an SSE reg, without syncing it if it had to be created
 int ymm_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a, int k1, int k2, int k3);
-// mark an ymm upper part has zero (forgetting upper part if needed)
+// Mark a YMM upper part as zero (forgetting upper part if needed)
 void ymm_mark_zero(dynarec_arm_t* dyn, int ninst, int a);
-// Get an YMM upper quad reg, while keeping up to 3 other YMM reg (-1 to no keep)
+// Get a YMM upper quad reg while keeping up to 3 other YMM regs (-1 to not keep)
 int fpu_get_reg_ymm(dynarec_arm_t* dyn, int ninst, int t, int ymm, int k1, int k2, int k3);
 // Preload XMM/YMM regs
 void doPreload(dynarec_arm_t* dyn, int ninst);
-// Enter a block (atomic inrement of hot and in_used)
+// Enter a block (atomic increment of hot and in_used)
 void doEnterBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
 // Leave a block (atomic decrement of in_used)
 void doLeaveBlock(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3);
-// in case of allways_test, this insert a check of crc of the dynablock (and exit to ArmNext if wrong)
+// For always_test, insert a CRC check of the dynablock (exiting to ArmNext on mismatch)
 void checkCRC(dynarec_arm_t* dyn, int ninst);
 
 uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int ninst, rex_t rex, int* ok, int* need_epilog);

@@ -13,7 +13,7 @@
 
 // Get an FPU scratch reg
 int fpu_get_scratch(dynarec_arm_t* dyn, int ninst);
-// Get 2 consecutive FPU scratch reg
+// Get 2 consecutive FPU scratch regs
 int fpu_get_double_scratch(dynarec_arm_t* dyn, int ninst);
 // Reset scratch regs counter
 void fpu_reset_scratch(dynarec_arm_t* dyn);
@@ -23,7 +23,7 @@ int fpu_get_reg_x87(dynarec_arm_t* dyn, int ninst, int t, int n);
 int fpu_get_reg_emm(dynarec_arm_t* dyn, int ninst, int emm);
 // Get an XMM quad reg
 int fpu_get_reg_xmm(dynarec_arm_t* dyn, int t, int xmm);
-// Free a FPU/MMX/XMM reg
+// Free an FPU/MMX/XMM reg
 void fpu_free_reg(dynarec_arm_t* dyn, int reg);
 // Reset fpu regs counter
 void fpu_reset_reg(dynarec_arm_t* dyn);
@@ -54,13 +54,13 @@ int neoncache_no_i64(dynarec_arm_t* dyn, int ninst, int st, int a);
 
 // transform x86 flags to native flags
 uint8_t flag2native(uint8_t flags, int vf_is_p);
-// mark a instruction as using/generating flags. return flag
+// Mark an instruction as using/generating flags; returns flag
 uint8_t mark_natflag(dynarec_arm_t* dyn, int ninst, uint8_t flag, int before);
-// propage the use of nativeflags or not (done between step 0 and step 1)
+// Propagate whether native flags are used (done between step 0 and step 1)
 void updateNativeFlags(dynarec_arm_t* dyn);
-// raz arm speicifc state when an opcode is unused
+// Reset ARM-specific state when an opcode is unused
 void rasNativeState(dynarec_arm_t* dyn, int ninst);
-// check if natives flags needs some tranform to/from x86 flags
+// Check if native flags need conversion to/from x86 flags
 int nativeFlagsNeedsTransform(dynarec_arm_t* dyn, int ninst);
 
 // FPU Cache transformation (for loops) // Specific, need to be written by backend
@@ -83,17 +83,17 @@ void fpu_reset_ninst(dynarec_native_t* dyn, int ninst);
 // is st freed
 int fpu_is_st_freed(dynarec_native_t* dyn, int ninst, int st);
 
-// propage FPU_BARRIER to trigger it as soon as possible (avoiding fetching an FPU reg if it's unused)
+// Propagate FPU_BARRIER to trigger it as soon as possible (avoiding fetching an FPU reg if unused)
 void propagateFpuBarrier(dynarec_arm_t* dyn);
-// propage the uneeded flags on XMM/YMM regs (done between step 0 and step 1)
+// Propagate the unneeded flags on XMM/YMM regs (done between step 0 and step 1)
 void updateUneeded(dynarec_arm_t* dyn);
 
 void updateYmm0s(dynarec_arm_t* dyn, int ninst, int max_ninst_reached);
 
-// add a preload of SSE/AVX register preload before i2, for a jump in ninst. Might not do it if there is jump in between that goes outside this ninst-i2 interval
+// Add an SSE/AVX register preload before i2 for a jump at ninst (skipped if an intervening jump leaves [i2, ninst])
 void addSSEPreload(dynarec_arm_t* dyn, int ninst, int i2, uint32_t preload);
 
-// mark a SSE reg as read by the current opcode, without touching its cache entry
+// Mark an SSE reg as read by the current opcode without touching its cache entry
 void sse_mark_used(dynarec_arm_t* dyn, int ninst, int a);
 
 // AVX helpers

@@ -56,7 +56,7 @@
     So read the current df, set df to None, and jump to the correct function
     using a static jump table.
     Only x1..x5 regs will be used. No saving of SIMD regs needed.
-    LR will be used for return, and x0 needs to be corrctly setup as xEmu
+    LR will be used for return, and x0 needs to be correctly set up as xEmu
     flags will be changed
 */
 
@@ -551,7 +551,7 @@ SETMARK(d_adc8b);
     CBZw(x4, 4+4);
     MOVZw(x4, 1);
     ADDw_REG(x1, x2, x3);
-    ADDw_REG(x1, x1, x4);   // recompute res as 16bits
+    ADDw_REG(x1, x1, x4);   // recompute res as 16-bit
     BFXILw(xFlags, x1, 8, 1);   //F_CF
     LSRw(x4, x1, 7);
     BFIw(xFlags, x4, F_SF, 1);
@@ -599,7 +599,7 @@ SETMARK(d_adc16b);
     CBZw(x4, 4+4);
     MOVZw(x4, 1);
     ADDw_REG(x1, x2, x3);
-    ADDw_REG(x1, x1, x4);   // recompute res as 16bits
+    ADDw_REG(x1, x1, x4);   // recompute res as 16-bit
     BFXILw(xFlags, x1, 16, 1);   //F_CF
     LSRw(x4, x1, 15);
     BFIw(xFlags, x4, F_SF, 1);
