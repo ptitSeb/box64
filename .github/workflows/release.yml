@@ -183,7 +183,6 @@ jobs:
               sudo apt-get -y install gcc-powerpc64le-linux-gnu
               ;;
             ANDROID|TERMUX)
-              sudo apt-get -y install p7zip
               wget -q https://dl.google.com/android/repository/android-ndk-r26b-linux.zip
               unzip -qq android-ndk-r26b-linux.zip
               PLATFORM_MACRO="-DANDROID=1 -DARM_DYNAREC=1 -DBAD_SIGNAL=1"
@@ -216,6 +215,7 @@ jobs:
           esac
 
           if [[ "${{ matrix.platform }}" == "TERMUX" ]]; then
+            sudo apt-get -y install p7zip
             wget https://packages.termux.dev/apt/termux-main/pool/main/liba/libandroid-sysv-semaphore/libandroid-sysv-semaphore_0.1-1_aarch64.deb
             7z x libandroid-sysv-semaphore_0.1-1_aarch64.deb
             tar -xf data.tar.xz
@@ -370,11 +370,10 @@ jobs:
               ;;
           esac
 
-      - name: "Get Box64 version info"
-        if: steps.affected.outputs.skip != 'true' && (matrix.platform == 'ANDROID' || matrix.platform == 'ANDROID_GLIBC')
+      - name: "Get Box64 commit"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
         run: |
           echo "SHORT_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          echo "BOX64_VERSION=$(grep -E 'BOX64_(MAJOR|MINOR|REVISION)' src/box64version.h | awk '{print $3}' | paste -sd .)" >> "$GITHUB_ENV"
 
       - name: "Package WCP file for Winlator"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
@@ -398,36 +397,12 @@ jobs:
           patchelf --set-rpath /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 ./box64
           tar -I 'zstd --ultra -22' -cf box64-latest.wcp box64 manifest.json
 
-      - name: "Package Rat File for MiceWine"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
-        run: |
-          cd build
-
-          mkdir -p files/usr/bin
-
-          cp box64 files/usr/bin
-
-          echo "name=Box64 (CI Build)" > pkg-header
-          echo "category=Box64" >> pkg-header
-          echo "version=${BOX64_VERSION}-${SHORT_COMMIT}" >> pkg-header
-          echo "architecture=aarch64" >> pkg-header
-          echo "vkDriverLib=" >> pkg-header
-
-          7z -tzip -mx=5 a box64-latest.rat files pkg-header
-
       - name: "Upload WCP file"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
         uses: actions/upload-artifact@v4
         with:
           name: box64-latest-${{ matrix.type }}-wcp
           path: build/box64-latest.wcp
-
-      - name: "Upload Rat File"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
-        uses: actions/upload-artifact@v4
-        with:
-          name: box64-MiceWine-${{ matrix.type }}
-          path: build/box64-latest.rat
 
       - name: "Upload WowBox64 file"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'WOW64'
