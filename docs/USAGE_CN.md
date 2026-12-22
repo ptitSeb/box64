@@ -239,6 +239,13 @@ Skip N first CPU cores (Is apply before MAXCPU) 在 WowBox64 中可用。
 
 ## 不稳定或遗留选项
 
+### BOX64_DYNAREC_ALIGNMENT
+
+当动态重编译生成的代码块因访问未对齐的内存地址而触发异常时，此选项决定是否重新编译该代码块。Linux 构建暂不支持此选项。 在 Box64EC 中可用。
+
+ * 0: 将触发异常的指令就地替换为普通访存指令，跳过代码块的重新编译。速度较快，但修补后的代码块可能无法维持原有的内存访问顺序。
+ * 1: 捕获对齐异常时重新编译代码块。速度较慢，但能更准确地维持内存访问顺序，运行也更稳定。 [默认值]
+
 ### BOX64_DYNAREC_WAIT
 
 是否等待代码块构建完成。 在 WowBox64 中可用。
@@ -470,7 +477,7 @@ SSE Flush to 0 FLAGS的行为，同时追踪 SSE 异常 FLAGS。 在 WowBox64 �
 
 ### BOX64_UNITYPLAYER
 
-检测 UnityPlayer 并应用保守设置。 在 WowBox64 中可用。
+检测 UnityPlayer 并应用保守设置。 在 Box64EC 中可用。
 
  * 0: 不执行任何操作。
  * 1: 检测 UnityPlayer（Windows 或 Linux），并在检测到时应用 BOX64_UNITY=1。 [默认值]

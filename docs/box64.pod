@@ -993,7 +993,7 @@ Call XInitThreads when loading X11. This is mostly for old Loki games with the L
 Emulate the x87 instruction pointer (FIP) for 32-bit programs that read it from the saved FPU state. Available in WowBox64 and Box64EC.
 
  * 0 : Disable FIP emulation. [Default]
- * 1 : Track the address of the last non-control x87 instruction.
+ * 1 : Track the address of the last non-control x87 instruction. 
 
 
 =item B<BOX64_X87_NO80BITS> =I<0|1>
