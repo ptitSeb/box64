@@ -40,12 +40,12 @@ int extcache_combine_st(dynarec_rv64_t* dyn, int ninst, int a, int b); // with s
 // Do not allow i64 type
 int extcache_no_i64(dynarec_rv64_t* dyn, int ninst, int st, int a);
 
-// FPU Cache transformation (for loops) // Specific, need to be written par backend
+// FPU cache transformation (for loops) // Specific, needs to be written per backend
 int fpuCacheNeedsTransform(dynarec_rv64_t* dyn, int ninst);
 
 int rvv_needs_transform(dynarec_rv64_t* dyn, int ninst);
 
-// Undo the changes of a extcache to get the status before the instruction
+// Undo the changes of an extcache to get the status before the instruction
 void extcacheUnwind(extcache_t* cache);
 void fpu_save_and_unwind(dynarec_rv64_t* dyn, int ninst, extcache_t* cache);
 void fpu_unwind_restore(dynarec_rv64_t* dyn, int ninst, extcache_t* cache);

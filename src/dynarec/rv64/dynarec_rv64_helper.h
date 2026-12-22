@@ -316,7 +316,7 @@
         addr = fakeed(dyn, addr, ninst, nextop);  \
     }
 
-// GETGW extract x64 register in gd, that is i, Signed extented
+// GETGW: extract x64 register in gd (using i), sign-extended
 #define GETSGW(i)                                       \
     gd = TO_NAT(((nextop & 0x38) >> 3) + (rex.r << 3)); \
     SEXTH(i, gd);                                       \
@@ -501,7 +501,7 @@
     gd = ((nextop & 0x38) >> 3) + (rex.r << 3); \
     a = simd_get_fp_reg_empty(dyn, ninst, x2, gd, 0)
 
-// Get Ex as a single, not a quad (warning, x1 get used, x2 might too)
+// Get Ex as a single, not a quad (warning: x1 is used, x2 might be too)
 #define GETEXSS(a, D)                                                                        \
     if (MODREG) {                                                                            \
         a = simd_get_fp_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), 1);                 \
@@ -512,7 +512,7 @@
         FLW(a, ed, fixedaddress);                                                            \
     }
 
-// Get Ex as a double, not a quad (warning, x1 get used, x2 might too)
+// Get Ex as a double, not a quad (warning: x1 is used, x2 might be too)
 #define GETEXSD(a, D)                                                                        \
     if (MODREG) {                                                                            \
         a = simd_get_fp_reg(dyn, ninst, x1, (nextop & 7) + (rex.b << 3), 0);                 \
@@ -806,7 +806,7 @@
     F;                                     \
     SW(GX1, gback, gdoffset + i * 4);
 
-// Loop for SSE opcode that use 32bits value and write to GX.
+// Loop for SSE opcodes that use 32-bit values and write to GX.
 #define SSE_LOOP_D(GX1, EX1, F)     \
     SSE_LOOP_D_ITEM(GX1, EX1, F, 0) \
     SSE_LOOP_D_ITEM(GX1, EX1, F, 1) \
@@ -819,7 +819,7 @@
     F;                                    \
     SW(GX1, gback, gdoffset + i * 4);
 
-// Loop for SSE opcode that use 32bits value and write to GX.
+// Loop for SSE opcodes that use 32-bit values and write to GX.
 #define SSE_LOOP_DS(GX1, EX1, F)     \
     SSE_LOOP_DS_ITEM(GX1, EX1, F, 0) \
     SSE_LOOP_DS_ITEM(GX1, EX1, F, 1) \
@@ -879,7 +879,7 @@
     F;                                     \
     SW(EX1, wback, fixedaddress + i * 4);
 
-// Loop for SSE opcode that use 32bits value and write to EX.
+// Loop for SSE opcodes that use 32-bit values and write to EX.
 #define SSE_LOOP_D_S(EX1, F)     \
     SSE_LOOP_D_S_ITEM(EX1, F, 0) \
     SSE_LOOP_D_S_ITEM(EX1, F, 1) \
@@ -892,7 +892,7 @@
     F;                                    \
     SD(GX1, gback, gdoffset + i * 8);
 
-// Loop for SSE opcode that use 64bits value and write to GX.
+// Loop for SSE opcodes that use 64-bit values and write to GX.
 #define SSE_LOOP_Q(GX1, EX1, F)     \
     SSE_LOOP_Q_ITEM(GX1, EX1, F, 0) \
     SSE_LOOP_Q_ITEM(GX1, EX1, F, 1)
@@ -915,7 +915,7 @@
     LD(s, wback, fixedaddress + i * 8); \
     SD(s, gback, gdoffset + i * 8);
 
-// Loop for SSE opcode that moves 64bits value from wback to gback, use s as scratch.
+// Loop for SSE opcodes that move 64-bit values from wback to gback, using s as scratch.
 #define SSE_LOOP_MV_Q(s)     \
     SSE_LOOP_MV_Q_ITEM(s, 0) \
     SSE_LOOP_MV_Q_ITEM(s, 1)
@@ -924,21 +924,21 @@
     LD(s, gback, gdoffset + i * 8); \
     SD(s, wback, fixedaddress + i * 8);
 
-// Loop for SSE opcode that moves 64bits value from gback to wback, use s as scratch.
+// Loop for SSE opcodes that move 64-bit values from gback to wback, using s as scratch.
 #define SSE_LOOP_MV_Q2(s)     \
     SSE_LOOP_MV_Q_ITEM2(s, 0) \
     SSE_LOOP_MV_Q_ITEM2(s, 1)
 
 // CALL will use x6 for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2
+// R0 will not be pushed/popped if ret is -2
 #define CALL(F, ret, arg1, arg2)                          call_c(dyn, ninst, F, x6, ret, 1, 0, arg1, arg2, 0, 0, 0, 0)
 #define CALL4(F, ret, arg1, arg2, arg3, arg4)             call_c(dyn, ninst, F, x6, ret, 1, 0, arg1, arg2, arg3, arg4, 0, 0)
 #define CALL6(F, ret, arg1, arg2, arg3, arg4, arg5, arg6) call_c(dyn, ninst, F, x6, ret, 1, 0, arg1, arg2, arg3, arg4, arg5, arg6)
 // CALL_ will use x6 for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2
+// R0 will not be pushed/popped if ret is -2
 #define CALL_(F, ret, reg, arg1, arg2) call_c(dyn, ninst, F, x6, ret, 1, reg, arg1, arg2, 0, 0, 0, 0)
 // CALL_S will use x6 for the call address. Return value can be put in ret (unless ret is -1)
-// R0 will not be pushed/popd if ret is -2. Flags are not save/restored
+// R0 will not be pushed/popped if ret is -2. Flags are not saved/restored
 #define CALL_S(F, ret, arg1) call_c(dyn, ninst, F, x6, ret, 0, 0, arg1, 0, 0, 0, 0, 0)
 
 #define MARKi(i)    dyn->insts[ninst].mark[i] = dyn->native_size
@@ -989,7 +989,7 @@
 // Branch to MARK if reg1!=0 (use j64)
 #define BNEZ_MARK(reg)     BNE_MARK(reg, xZR)
 #define BNEZ_MARKi(reg, i) BNE_MARKi(reg, xZR, i)
-// Branch to MARK instruction unconditionnal (use j64)
+// Branch to MARK unconditionally (use j64)
 #define B_MARK_nocond  Bxx_gen(__, MARK, 0, 0)
 #define B_MARKi_nocond Bxx_geni(__, MARK, 0, 0, i)
 // Branch to MARK if reg1<reg2 (use j64)
@@ -1009,7 +1009,7 @@
 #define BNEZ_MARK2(reg) BNE_MARK2(reg, xZR)
 // Branch to MARK2 if reg1<reg2 (use j64)
 #define BLT_MARK2(reg1, reg2) Bxx_gen(LT, MARK2, reg1, reg2)
-// Branch to MARK2 instruction unconditionnal (use j64)
+// Branch to MARK2 unconditionally (use j64)
 #define B_MARK2_nocond Bxx_gen(__, MARK2, 0, 0)
 // Branch to MARK3 if reg1==reg2 (use j64)
 #define BEQ_MARK3(reg1, reg2) Bxx_gen(EQ, MARK3, reg1, reg2)
@@ -1030,9 +1030,9 @@
 #define BNE_MARK4(reg1, reg2) Bxx_gen(NE, MARK4, reg1, reg2)
 // Branch to MARK4 if reg1!=0 (use j64)
 #define BNEZ_MARK4(reg) BNE_MARK4(reg, xZR)
-// Branch to MARK4 instruction unconditionnal (use j64)
+// Branch to MARK4 unconditionally (use j64)
 #define B_MARK4_nocond Bxx_gen(__, MARK4, 0, 0)
-// Branch to MARK3 instruction unconditionnal (use j64)
+// Branch to MARK3 unconditionally (use j64)
 #define B_MARK3_nocond Bxx_gen(__, MARK3, 0, 0)
 // Branch to MARKLOCK if reg1!=reg2 (use j64)
 #define BNE_MARKLOCK(reg1, reg2) Bxx_gen(NE, MARKLOCK, reg1, reg2)
@@ -1047,7 +1047,7 @@
 // Branch to MARKLOCK if reg1==0 (use j64)
 #define BEQZ_MARKLOCK(reg) BEQ_MARKLOCK(reg, xZR)
 
-// Branch to MARKLOCK instruction unconditionnal (use j64)
+// Branch to MARKLOCK unconditionally (use j64)
 #define B_MARKLOCK_nocond Bxx_gen(__, MARKLOCK, 0, 0)
 
 // Branch to NEXT if reg1==reg2 (use j64)
@@ -1068,7 +1068,7 @@
 #define CBNZ_NEXT(reg1)                                                       \
     j64 = (dyn->insts) ? (dyn->insts[ninst].epilog - (dyn->native_size)) : 0; \
     BNE(reg1, xZR, j64)
-// Branch to next instruction unconditionnal (use j64)
+// Branch to next unconditionally (use j64)
 #define B_NEXT_nocond                                                         \
     j64 = (dyn->insts) ? (dyn->insts[ninst].epilog - (dyn->native_size)) : 0; \
     B(j64)
@@ -2129,15 +2129,15 @@ int x87_do_push(dynarec_rv64_t* dyn, int ninst, int s1, int t);
 void x87_do_push_empty(dynarec_rv64_t* dyn, int ninst, int s1);
 // fpu pop. All previous returned Dd should be considered invalid
 void x87_do_pop(dynarec_rv64_t* dyn, int ninst, int s1);
-// get cache index for a x87 reg, return -1 if cache doesn't exist
+// Get cache index for an x87 reg; returns -1 if cache entry does not exist
 int x87_get_current_cache(dynarec_rv64_t* dyn, int ninst, int st, int t);
-// get cache index for a x87 reg, create the entry if needed
+// Get cache index for an x87 reg, creating the entry if needed
 int x87_get_cache(dynarec_rv64_t* dyn, int ninst, int populate, int s1, int s2, int a, int t);
-// get extcache index for a x87 reg
+// Get extcache index for an x87 reg
 int x87_get_extcache(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int a);
-// get vfpu register for a x87 reg, create the entry if needed
+// Get VFPU register for an x87 reg, creating the entry if needed
 int x87_get_st(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int a, int t);
-// get vfpu register for a x87 reg, create the entry if needed. Do not fetch the Stx if not already in cache
+// Get VFPU register for an x87 reg, creating the entry if needed (do not fetch STx if not already in cache)
 int x87_get_st_empty(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int a, int t);
 // Free st, using the FFREE opcode (so it's freed but stack is not moved)
 void x87_free(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int st);
@@ -2199,33 +2199,33 @@ int extcache_st_coherency(dynarec_rv64_t* dyn, int ninst, int a, int b);
 #endif
 
 // MMX helpers
-//  get float register for a MMX reg, create the entry if needed
+// Get float register for an MMX reg, creating the entry if needed
 int mmx_get_reg(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a);
-//  get vector register for a MMX reg, create the entry if needed
+// Get vector register for an MMX reg, creating the entry if needed
 int mmx_get_reg_vector(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a);
-// get float register for a MMX reg, but don't try to synch it if it needed to be created
+// Get float register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a);
-// get vector register for a MMX reg, but don't try to synch it if it needed to be created
+// Get vector register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty_vector(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a);
-// forget float register for a MMX reg, create the entry if needed
+// Forget float register for an MMX reg
 void mmx_forget_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a);
 int fpu_borrow_reg(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int reg);
 void fpu_borrow_regs(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int* regs, int count, int first);
 void mmx_flush_reg_preserve_vtype(dynarec_rv64_t* dyn, int ninst, int s1, int a);
 
 // SSE/SSE2 helpers
-//  get float register for a SSE reg, create the entry if needed
+// Get float register for an SSE reg, creating the entry if needed
 int simd_get_fp_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a, int single);
 int simd_access(dynarec_rv64_t* dyn, int ninst, int s1, int a, unsigned regions, int write);
 int simd_get(dynarec_rv64_t* dyn, int ninst, int s1, int a, unsigned bytes, int sew, int write);
 void simd_commit(dynarec_rv64_t* dyn, int ninst, int a, unsigned written, unsigned zero);
 int simd_get_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a, int forwrite, int sew);
-// get float register for a SSE reg, but don't try to synch it if it needed to be created
+// Get float register for an SSE reg, without syncing it if it had to be created
 int simd_get_fp_reg_empty(dynarec_rv64_t* dyn, int ninst, int s1, int a, int single);
 // get an ext register for an SSE reg which changes size, with single or not AFTER the change
 int simd_get_fp_reg_resized(dynarec_rv64_t* dyn, int ninst, int s1, int a, int single);
 int simd_get_reg_empty(dynarec_rv64_t* dyn, int ninst, int s1, int a);
-// forget float register for a SSE reg, create the entry if needed
+// Forget float register for an SSE reg
 void simd_forget_fp_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a);
 void simd_forget_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a);
 void simd_purge_low(dynarec_rv64_t* dyn, int ninst, int s1);
@@ -2259,7 +2259,7 @@ void fpu_propagate_stack(dynarec_rv64_t* dyn, int ninst);
 // purge the FPU cache (needs 3 scratch registers)
 void fpu_purgecache(dynarec_rv64_t* dyn, int ninst, int next, int s1, int s2, int s3);
 void fpu_exitcache(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3);
-// check if the fpu cache need to be purged
+// Check if the FPU cache needs to be purged
 int fpu_needpurgecache(dynarec_rv64_t* dyn, int ninst);
 // purge MMX cache
 void mmx_purgecache(dynarec_rv64_t* dyn, int ninst, int next, int s1);
