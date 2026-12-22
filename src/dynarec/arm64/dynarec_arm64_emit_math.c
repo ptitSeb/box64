@@ -1343,7 +1343,7 @@ void emit_sbb32(dynarec_arm_t* dyn, int ninst, rex_t rex, int s1, int s2, int s3
             }
         }
     } else {
-        EORw_mask(s4, xFlags, 0, 0);        // invert CC because it's reverted for SUB on ARM
+        EORw_mask(s4, xFlags, 0, 0);        // invert CC because it is inverted for SUB on ARM
         if(cpuext.flagm)
             RMIF(s4, 63, 0b0010);
         else {
@@ -1496,7 +1496,7 @@ void emit_sbb8(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int s4)
             }
         }
     } else {
-        EORw_mask(s4, xFlags, 0, 0);        // invert CC because it's reverted for SUB on ARM
+        EORw_mask(s4, xFlags, 0, 0);        // invert CC because it is inverted for SUB on ARM
         if(cpuext.flagm)
             RMIF(s4, 63, 0b0010);
         else {
@@ -1565,7 +1565,7 @@ void emit_sbb16(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int s4)
             }
         }
     } else {
-        EORw_mask(s4, xFlags, 0, 0);            // invert CC because it's reverted for SUB on ARM
+        EORw_mask(s4, xFlags, 0, 0);            // invert CC because it is inverted for SUB on ARM
         if(cpuext.flagm)
             RMIF(s4, 63, 0b0010);
         else {
