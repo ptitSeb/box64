@@ -23,7 +23,7 @@ typedef struct box64env_s box64env_t;
 #define NAT_FLAG_OP_TOUCH       1
 // Native flags are destroyed and unusable
 #define NAT_FLAG_OP_UNUSABLE    2
-// Native flags usaged are canceled here
+// Native flag usage is canceled here
 #define NAT_FLAG_OP_CANCELED    3
 
 #define NEON_CACHE_NONE     0
@@ -61,20 +61,20 @@ typedef struct neoncache_s {
     int8_t              stack_push;
     uint8_t             combined1;
     uint8_t             combined2;
-    uint8_t             swapped;        // the combined reg were swapped
+    uint8_t             swapped;        // the combined regs were swapped
     uint8_t             barrier;        // is there a barrier at instruction epilog?
     uint8_t             pushed;         // positive pushed value (to check for overflow)
-    uint8_t             poped;          // positive poped value (to check for underflow)
-    uint32_t            news;           // bitmask, wich neoncache are new for this opcode
+    uint8_t             poped;          // positive popped value (to check for underflow)
+    uint32_t            news;           // bitmask of which neoncache entries are new for this opcode
     // fpu cache
-    int8_t              x87cache[8];    // cache status for the 8 x87 register behind the fpu stack
+    int8_t              x87cache[8];    // cache status for the 8 x87 registers behind the FPU stack
     int8_t              x87reg[8];      // reg used for x87cache entry
     int16_t             tags;           // similar to fpu_tags
     int8_t              mmxcache[8];    // cache status for the 8 MMX registers
     sse_cache_t         ssecache[16];   // cache status for the 16 SSE(2) registers
     int8_t              fpuused[32];    // all neon regs, used by x87, mmx, sse and avx
     int8_t              x87stack;       // cache stack counter
-    int8_t              mmxcount;       // number of mmx register used (not both mmx and x87 at the same time)
+    int8_t              mmxcount;       // number of MMX registers used (MMX and x87 are mutually exclusive)
     int8_t              fpu_scratch;    // scratch counter
     uint16_t            xmm_write;      // 1bit of xmmXX removed write
     uint16_t            xmm_removed;    // 1bit if xmmXX was removed
@@ -82,10 +82,10 @@ typedef struct neoncache_s {
     uint16_t            ymm_used;       // mask of the ymm regs used in this opcode
     uint16_t            ymm_write;      // 1bit of ymmXX removed write
     uint16_t            ymm_removed;    // 1bit if ymmXX was removed
-    uint16_t            xmm_needed;     // 1bit for xmmXX were value is needed
-    uint16_t            ymm_needed;     // 1bit for ymmXX were value is needed 
-    uint16_t            xmm_unneeded;   // 1bit for xmmXX were value is not needed
-    uint16_t            ymm_unneeded;   // 1bit for ymmXX were value is not needed 
+    uint16_t            xmm_needed;     // 1 bit per xmmXX where value is needed
+    uint16_t            ymm_needed;     // 1 bit per ymmXX where value is needed 
+    uint16_t            xmm_unneeded;   // 1 bit per xmmXX where value is not needed
+    uint16_t            ymm_unneeded;   // 1 bit per ymmXX where value is not needed 
     uint16_t            xmmh_used;      // [127:64] of low-128 used (scalar-vs-packed liveness)
     uint16_t            xmmh_needed;    // 1bit if XMM upper-64 needed
     uint16_t            xmmh_unneeded;  // 1bit if XMM upper-64 not needed
@@ -113,7 +113,7 @@ typedef struct instruction_arm64_s {
     uintptr_t           address;    // (start) address of the arm emitted instruction
     uintptr_t           epilog;     // epilog of current instruction (can be start of next, or barrier stuff)
     int                 size;       // size of the arm emitted instruction
-    int                 size2;      // size of the arm emitted instrucion after pass2
+    int                 size2;      // size of the ARM emitted instruction after pass2
     int                 pred_sz;    // size of predecessor list
     int                 *pred;      // predecessor array
     uintptr_t           mark, mark2, mark3;
@@ -127,7 +127,7 @@ typedef struct instruction_arm64_s {
     uint16_t            ymm0_in;    // bitmap of ymm to zero at purge
     uint16_t            ymm0_add;   // the ymm0 added by the opcode
     uint16_t            ymm0_sub;   // the ymm0 removed by the opcode
-    uint16_t            ymm0_out;   // the ymm0 at th end of the opcode
+    uint16_t            ymm0_out;   // the ymm0 at the end of the opcode
     uint16_t            ymm0_pass2, ymm0_pass3;
     uint8_t             barrier_maybe;
     uint8_t             will_write:2;    // [strongmem] will write to memory
@@ -135,19 +135,19 @@ typedef struct instruction_arm64_s {
     uint8_t             last_write:1;    // [strongmem] the last write in a SEQ
     uint8_t             lock:1;          // [strongmem] lock semantic
     uint8_t             wfe:1;           // opcode uses sevl + wfe
-    uint8_t             set_nat_flags;  // 0 or combinaison of native flags define
-    uint8_t             use_nat_flags;  // 0 or combinaison of native flags define
-    uint8_t             use_nat_flags_before;  // 0 or combinaison of native flags define
+    uint8_t             set_nat_flags;  // 0 or combination of native flag defines
+    uint8_t             use_nat_flags;  // 0 or combination of native flag defines
+    uint8_t             use_nat_flags_before;  // 0 or combination of native flag defines
     uint8_t             nat_flags_op:4;// what happens to native flags here
     uint8_t             nat_flags_op_before:4;// what happens to native flags here
-    uint8_t             before_nat_flags;  // 0 or combinaison of native flags define
+    uint8_t             before_nat_flags;  // 0 or combination of native flag defines
     uint8_t             need_nat_flags;
     uint8_t             nat_flags_in;   // native flags at the entry of the opcode
     unsigned            gen_inverted_carry:1;
     unsigned            normal_carry:1;
     unsigned            normal_carry_in:1;
     unsigned            normal_carry_before:1;
-    unsigned            invert_carry:1; // this opcode force an inverted carry
+    unsigned            invert_carry:1; // this opcode forces an inverted carry
     unsigned            df_needed:1;
     unsigned            df_notneeded:1;
     unsigned            unaligned:1;    // this opcode can be re-generated for unaligned special case
@@ -162,8 +162,8 @@ typedef struct instruction_arm64_s {
     unsigned            use_lrcpc:1;// use the various lrcpc opcode here instead of regular LD/ST  + memory barrier
     unsigned            has_lrcpc:1;// set if the opcode has some lrcpc opcode in it
     flagcache_t         f_exit;     // flags status at end of instruction
-    neoncache_t         n;          // neoncache at end of instruction (but before poping)
-    flagcache_t         f_entry;    // flags status before the instruction begin
+    neoncache_t         n;          // neoncache at end of instruction (before popping)
+    flagcache_t         f_entry;    // flags status before the instruction begins
     int                 cacheupd;
     uint32_t            preload_xmmymm;
     uint32_t            preloadw_xmmymm;
@@ -177,12 +177,12 @@ typedef struct dynarec_arm_s {
     uintptr_t           start;      // start of the block
     uintptr_t           end;        // maximum end of the block (only used in pass0)
     uint32_t            isize;      // size in bytes of x64 instructions included
-    uint32_t            prefixsize; // size in byte of the prefix of the block
+    uint32_t            prefixsize; // size in bytes of the prefix of the block
     void*               block;      // memory pointer where next instruction is emitted
     uintptr_t           native_start;  // start of the arm code
     size_t              native_size;   // size of emitted arm code
     uintptr_t           last_ip;    // last set IP in RIP (or NULL if unclean state) TODO: move to a cache something
-    uint64_t*           table64;    // table of 64bits values
+    uint64_t*           table64;    // table of 64-bit values
     int                 table64size;// size of table (will be appended at end of executable code)
     int                 table64cap;
     uintptr_t           tablestart;
@@ -197,12 +197,12 @@ typedef struct dynarec_arm_s {
     int                 jmp_cap;
     struct dynarec_workspace_s* workspace;
     int                 peeking_flags;
-    int*                predecessor;// single array of all predecessor
+    int*                predecessor;// single array of all predecessors
     dynablock_t*        dynablock;
     instsize_t*         instsize;
     size_t              insts_size; // size of the instruction size array (calculated)
     int                 callret_size;   // size of the array
-    callret_t*          callrets;   // array of callret return, with NOP / UDF depending if the block is clean or dirty
+    callret_t*          callrets;   // array of callret returns, with NOP / UDF depending on whether the block is clean or dirty
     uintptr_t           forward;    // address of the last end of code while testing forward
     uintptr_t           forward_to; // address of the next jump to (to check if everything is ok)
     int32_t             forward_size;   // size at the forward point
@@ -235,8 +235,8 @@ int get_first_jump(dynarec_arm_t *dyn, int next);
 int get_first_jump_addr(dynarec_arm_t *dyn, uintptr_t next);
 int is_nops(dynarec_arm_t *dyn, uintptr_t addr, int n);
 
-int isTable64(dynarec_arm_t *dyn, uint64_t val); // return 1 if val already in Table64
-int Table64(dynarec_arm_t *dyn, uint64_t val, int pass);  // add a value to table64 (if needed) and gives back the imm19 to use in LDR_literal
+int isTable64(dynarec_arm_t *dyn, uint64_t val); // Return 1 if val is already in Table64
+int Table64(dynarec_arm_t *dyn, uint64_t val, int pass);  // Add a value to table64 (if needed) and return the imm19 to use in LDR_literal
 
 void CreateJmpNext(void* addr, void* next);
 

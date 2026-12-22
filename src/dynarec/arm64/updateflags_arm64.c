@@ -29,7 +29,7 @@ void updateflags_pass3(dynarec_arm_t* dyn, uint64_t jmp_df[]);
 
 static dynablock_t* updaflags_arm64 = NULL;
 
-static uint8_t dummy_code[] = {0x90, 0xc3}; // some dummy code so update_flags dynablock point to something
+static uint8_t dummy_code[] = {0x90, 0xc3}; // Dummy code so update_flags dynablock points to something
 
 void* create_updateflags()
 {

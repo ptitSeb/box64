@@ -667,8 +667,8 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 return addr;
             } else {
                 addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                // check if mask as anything, else skip the whole read/write to avoid a SEGFAULT.
-                // TODO: let a segfault trigger and check if the mask is null instead and ignore the segfault / actually triger: needs to implement SSE reg tracking first!
+                // Check if mask has any bit set; otherwise skip the entire read/write to avoid a SEGFAULT.
+                // TODO: let a segfault trigger, check if the mask is null, and ignore or re-trigger accordingly (needs SSE reg tracking first)
                 TBZ(x4, 15, 4+1*4);
                 VST1_32(v0, 0, ed);
                 ADDx_U12(x3, ed, 4);
@@ -722,8 +722,8 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 addr = geted(dyn, addr, ninst, nextop, &ed, x3, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                 unscaled = 0;
                 v1 = fpu_get_scratch(dyn, ninst);
-                // check if mask as anything, else skip the whole read/write to avoid a SEGFAULT.
-                // TODO: let a segfault trigger and check if the mask is null instead and ignore the segfault / actually triger: needs to implement SSE reg tracking first!
+                // Check if mask has any bit set; otherwise skip the entire read/write to avoid a SEGFAULT.
+                // TODO: let a segfault trigger, check if the mask is null, and ignore or re-trigger accordingly (needs SSE reg tracking first)
                 TBZ(x4, 31, 4+1*4);
                 VST1_64(v0, 0, ed);
                 ADDx_U12(x3, ed, 8);
@@ -1225,7 +1225,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 }
             }
             if(!MODREG) {SMWRITE2();}
-            // no raz of upper ymm
+            // do not zero upper YMM
             break;
 
         case 0x90:
@@ -1702,7 +1702,7 @@ uintptr_t dynarec64_AVX_66_0F38(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                     GETGY_VYEY(v0, v2, v1); 
                     if(!(v0==v1 || v0==v2)) q0 = v0;
                 }
-                // chenge to get sign of zero correct
+                // change to get the sign of zero right
                 if(rex.w) VFNEGQD(q0, v0); else VFNEGQS(q0, v0);
                 if(rex.w) VFMLAQD(q0, v1, v2); else VFMLAQS(q0, v1, v2);
                 if(q0!=v0) VMOVQ(v0, q0);

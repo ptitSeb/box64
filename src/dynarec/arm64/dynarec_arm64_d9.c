@@ -194,7 +194,7 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 v1 = dyn->n.x87reg[i1];
                 VMOVQDto(x2, v1, 0);
             }
-            // get exponant in x1
+            // get exponent in x1
             LSRx_IMM(x1, x2, 20+32);
             ANDSx_mask(x1, x1, 1, 0b00000, 0b001010); // 0x7ff
             B_MARK(cNE); // not zero or denormal
@@ -213,7 +213,7 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             MOV32w(x3, 0b000000100000000); // NaN: C3,C2,C0 = 001
             CSELx(x4, x4, x3, cEQ);
             MARK3;
-            // Extract signa & Update SW
+            // Extract sign & update SW
             LSRx_IMM(x1, x2, 63);
             BFIx(x4, x1, 9, 1); //C1
             LDRH_U12(x1, xEmu, offsetof(x64emu_t, sw));
@@ -375,8 +375,8 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 s0 = fpu_get_scratch(dyn, ninst);
                 FMOVxD(x4, v2);
                 LSLx(x4, x4, 1);    // remove sign bit
-                RORx(x4, x4, 53);   // put exponant in lower 12bits
-                SUBx_U12(x4, x4, 0x7ff);// test is inifite
+                RORx(x4, x4, 53);   // put exponent in lower 12 bits
+                SUBx_U12(x4, x4, 0x7ff);// test if infinite
                 CBNZx_MARK2(x4);
                 MOV32w(x4, 0);   // force q to 0
                 B_MARK_nocond;
@@ -433,8 +433,8 @@ uintptr_t dynarec64_D9(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 s0 = fpu_get_scratch(dyn, ninst);
                 FMOVxD(x4, v2);
                 LSLx(x4, x4, 1);    // remove sign bit
-                RORx(x4, x4, 53);   // put exponant in lower 12bits
-                SUBx_U12(x4, x4, 0x7ff);// test is inifite
+                RORx(x4, x4, 53);   // put exponent in lower 12 bits
+                SUBx_U12(x4, x4, 0x7ff);// test if infinite
                 CBNZx_MARK2(x4);
                 MOV32w(x4, 0);   // force q to 0
                 B_MARK_nocond;

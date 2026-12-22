@@ -552,7 +552,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 VST128(v0, ed, fixedaddress);
                 SMWRITE2();
             }
-            F8; // read u8, but it's been already handled
+            F8; // read u8, though it has already been handled
             break;
 
         case 0x1D:
@@ -689,7 +689,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 for(int i=0; i<4; ++i)
                     if(u8&(1<<i))
                         wb1 |= (3<<(i*2));
-                MOVI_64(q0, wb1);   // load 8bits value as a 8bytes mask
+                MOVI_64(q0, wb1);   // load 8-bit value as an 8-byte mask
                 SXTL_16(q0, q0);    // expand 16bits to 32bits...
             }
             if((u8&0xf0)!=0xf0) {
@@ -699,7 +699,7 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                 for(int i=0; i<4; ++i)
                     if((u8>>4)&(1<<i))
                         wb1 |= (3<<(i*2));
-                MOVI_64(q1, wb1);   // load 8bits value as a 8bytes mask
+                MOVI_64(q1, wb1);   // load 8-bit value as an 8-byte mask
                 SXTL_16(q1, q1);    // expand 16bits to 32bits...
             }
             for(int l=0; l<1+vex.l; ++l) {
@@ -813,11 +813,11 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip
                             PMULL2_128(v0, v2, v1);
                             break;
                         case 0b00000001:
-                            VEXTQ_8(d0, v2, v2, 8); // Swap Up/Lower 64bits parts
+                            VEXTQ_8(d0, v2, v2, 8); // Swap upper and lower 64-bit parts
                             PMULL_128(v0, d0, v1);
                             break;
                         case 0b00010000:
-                            VEXTQ_8(d0, v2, v2, 8); // Swap Up/Lower 64bits parts
+                            VEXTQ_8(d0, v2, v2, 8); // Swap upper and lower 64-bit parts
                             PMULL2_128(v0, d0, v1);
                             break;
                     }

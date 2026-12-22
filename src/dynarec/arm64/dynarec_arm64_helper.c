@@ -24,7 +24,7 @@
 #include "dynarec_arm64_functions.h"
 #include "../dynarec_helper.h"
 
-/* setup r2 to address pointed by ED, also fixaddress is an optionnal delta in the range [-absmax, +absmax], with delta&mask==0 to be added to ed for LDR/STR */
+/* Set up r2 to the address pointed to by ED; fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */
 uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, int64_t* fixaddress, int* unscaled, int absmax, uint32_t mask, rex_t rex, int *l, int s, int delta)
 {
     MAYUSE(dyn); MAYUSE(ninst); MAYUSE(delta);
@@ -239,7 +239,7 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
     return addr;
 }
 
-/* setup r2 to address pointed by ED, r3 as scratch also fixaddress is an optionnal delta in the range [-absmax, +absmax], with delta&mask==0 to be added to ed for LDR/STR */
+/* Set up r2 to the address pointed to by ED (r3 as scratch); fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */
 uintptr_t geted16(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, int64_t* fixaddress, int* unscaled, int absmax, uint32_t mask, rex_t rex, int s)
 {
     MAYUSE(dyn); MAYUSE(ninst);
@@ -260,7 +260,7 @@ uintptr_t geted16(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop,
     int need_trunc = 0;
     if(!n && (m&7)==6) {
         offset = F16S;
-        MOVZw(ret, offset); //that's 16bits only, not need to truncate
+        MOVZw(ret, offset); // 16-bit only, no need to truncate
     } else {
         switch(n) {
             case 0: offset = 0; break;
@@ -460,7 +460,7 @@ void ret_to_next(dynarec_arm_t* dyn, uintptr_t ip, int ninst, rex_t rex)
             doLeaveBlock(dyn, ninst, x4, x2, x3);
         CBNZx(x5, 2*4);
         RET(xLR);
-        // not the correct return address, regular jump, but purge the stack first, it's unsync now...
+        // Not the correct return address: do a regular jump, but purge the stack first since it is out of sync
 #ifdef BOX64EC
         // keep the activation's sentinel
         LDRx_U12(xCallRetSP, xEmu, offsetof(x64emu_t, callret_sp_top));
@@ -653,8 +653,8 @@ void call_c(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int reg, int ret,
     }
     if(ret!=-2) {
         STPx_S7_preindex(xEmu, savereg, xSP, -16);   // ARM64 stack needs to be 16byte aligned
-        STPx_S7_offset(xRAX, xRCX, xEmu, offsetof(x64emu_t, regs[_AX]));    // x9..x15, x16,x17,x18 those needs to be saved by caller
-        STPx_S7_offset(xRDX, xRBX, xEmu, offsetof(x64emu_t, regs[_DX]));    // but x18 is R8 wich is lost, so it's fine to not save it?
+        STPx_S7_offset(xRAX, xRCX, xEmu, offsetof(x64emu_t, regs[_AX]));    // x9..x15, x16, x17, x18 need to be saved by the caller
+        STPx_S7_offset(xRDX, xRBX, xEmu, offsetof(x64emu_t, regs[_DX]));    // but x18 is R8 which is lost, so is it fine not to save it?
         STPx_S7_offset(xRSP, xRBP, xEmu, offsetof(x64emu_t, regs[_SP]));
         STPx_S7_offset(xRSI, xRDI, xEmu, offsetof(x64emu_t, regs[_SI]));
         STPx_S7_offset(xR8,  xR9,  xEmu, offsetof(x64emu_t, regs[_R8]));
@@ -728,7 +728,7 @@ void call_d(dynarec_arm_t* dyn, int ninst, arm64_consts_t fnc, int ret, int arg1
     if((sav1>0) || (sav2>0)) {
         STPx_S7_preindex((sav1>0)?sav1:xZR, (sav2>0)?sav2:xZR, xSP, -16);
     }
-    STPx_S7_offset(xRAX, xRCX, xEmu, offsetof(x64emu_t, regs[_AX]));    // x9..x15, x16,x17,x18 those needs to be saved by caller
+    STPx_S7_offset(xRAX, xRCX, xEmu, offsetof(x64emu_t, regs[_AX]));    // x9..x15, x16, x17, x18 need to be saved by the caller
     STPx_S7_offset(xRDX, xRBX, xEmu, offsetof(x64emu_t, regs[_DX]));
     STPx_S7_offset(xRSP, xRBP, xEmu, offsetof(x64emu_t, regs[_SP]));
     STPx_S7_offset(xRSI, xRDI, xEmu, offsetof(x64emu_t, regs[_SI]));
@@ -786,7 +786,7 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w, uintptr_t retaddr)
     #endif
     STRx_U12(xFlags, xEmu, offsetof(x64emu_t, eflags));
     fpu_pushcache(dyn, ninst, x3, 1);
-    // x9..x15, x16,x17,x18 those needs to be saved by caller
+    // x9..x15, x16, x17, x18 need to be saved by the caller
     // RDI, RSI, RDX, RCX, R8, R9 are used for function call
     STPx_S7_preindex(xEmu, xRBX, xSP, -16);   // ARM64 stack needs to be 16byte aligned
     STPx_S7_offset(xRSP, xRBP, xEmu, offsetof(x64emu_t, regs[_SP]));
@@ -812,10 +812,10 @@ void call_n(dynarec_arm_t* dyn, int ninst, void* fnc, int w, uintptr_t retaddr)
     MOVx_REG(x4, xR8);
     MOVx_REG(x5, xR9);
     // native call
-    TABLE64_(16, *(uintptr_t*)fnc);    // using x16 as scratch regs for call address
+    TABLE64_(16, *(uintptr_t*)fnc);    // Using x16 as scratch reg for call address
     // Note that if need_reloc is active, the TABLE64 will trigger cancel block,
-    // because native function might be very different on a next run: different function address, different brick, different everything basicaly
-    // and we don't have a relocation mecanism here, it's too complex
+    // because native functions might differ on the next run: different function address, different brick, different everything basically
+    // and we don't have a relocation mechanism here, it's too complex
 #ifndef BOX64EC
     restore_host_rounding(dyn, ninst);
 #endif
@@ -850,7 +850,7 @@ void grab_segdata(dynarec_arm_t* dyn, uintptr_t addr, int ninst, int reg, int se
     MESSAGE(LOG_DUMP, "----%s Offset\n", (segment==_FS)?"FS":"GS");
 }
 
-// x87 stuffs
+// x87 helpers
 int x87_stackcount(dynarec_arm_t* dyn, int ninst, int scratch)
 {
     MAYUSE(scratch);
@@ -930,8 +930,8 @@ int neoncache_st_coherency(dynarec_arm_t* dyn, int ninst, int a, int b)
     return i1;
 }
 
-// On step 1, Float/Double for ST is actualy computed and back-propagated
-// On step 2-3, the value is just read for inst[...].n.neocache[..]
+// On step 1, Float/Double for ST is actually computed and back-propagated
+// On steps 2-3, the value is just read from inst[...].n.neoncache[..]
 // the reg returned is *2 for FLOAT
 int x87_do_push(dynarec_arm_t* dyn, int ninst, int s1, int t)
 {
@@ -1031,7 +1031,7 @@ void x87_do_pop(dynarec_arm_t* dyn, int ninst, int s1)
         ++dyn->n.poped;
         if(dyn->n.pushed)
             --dyn->n.pushed;
-        // move all regs in cache, poping ST0
+        // Move all regs in cache, popping ST0
         internal_x87_dopop(dyn);
     } while(internal_x87_dofree(dyn));
 }
@@ -1139,7 +1139,7 @@ void x87_purgecache(dynarec_arm_t* dyn, int ninst, int next, int s1, int s2, int
         dyn->n.stack_next = 0;
         dyn->n.tags = 0;
         #if STEP < 2
-        // refresh the cached valued, in case it's a purge outside a instruction
+        // Refresh the cached value, in case this is a purge outside an instruction
         dyn->insts[ninst].n.barrier = 1;
         dyn->n.pushed = 0;
         dyn->n.poped = 0;
@@ -1556,7 +1556,7 @@ int x87_setround(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3)
     dyn->x87round_active = 1;
     LDRw_U12(s1, xEmu, offsetof(x64emu_t, cw));
     BFXILw(s1, s1, 10, 2);
-    UBFXw(s2, s1, 1, 1);        // bit 1 of round in bit 0 (zero extented) of s2
+    UBFXw(s2, s1, 1, 1);        // bit 1 of round in bit 0 (zero-extended) of s2
     BFIw(s2, s1, 1, 1);         // bit 0 of round in bit 1 of s2
     MRS_fpcr(s1);               // get fpscr
     MOVx_REG(s3, s1);
@@ -1583,7 +1583,7 @@ static int isx87Empty(dynarec_arm_t* dyn)
     return 1;
 }
 
-// get neon register for a MMX reg, create the entry if needed
+// Get NEON register for an MMX reg, creating the entry if needed
 int mmx_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     dyn->insts[ninst].mmx_used = 1;
@@ -1596,7 +1596,7 @@ int mmx_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int a)
     VLDR64_U12(ret, xEmu, offsetof(x64emu_t, mmx[a]));
     return ret;
 }
-// get neon register for a MMX reg, but don't try to synch it if it needed to be created
+// Get NEON register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     dyn->insts[ninst].mmx_used = 1;
@@ -1643,7 +1643,7 @@ static void mmx_reflectcache(dynarec_arm_t* dyn, int ninst, int s1)
 
 
 // SSE / SSE2 helpers
-// get neon register for a SSE reg, create the entry if needed
+// Get NEON register for an SSE reg, creating the entry if needed
 int sse_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite)
 {
     dyn->n.xmm_used |= 1<<a;
@@ -1660,7 +1660,7 @@ int sse_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite)
     VLDR128_U12(ret, xEmu, offsetof(x64emu_t, xmm[a]));
     return ret;
 }
-// get neon register for a SSE reg, but don't try to synch it if it needed to be created
+// Get NEON register for an SSE reg, without syncing it if it had to be created
 int sse_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a)
 {
     if(dyn->n.ssecache[a].v!=-1) {
@@ -1675,10 +1675,10 @@ int sse_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a)
         dyn->n.xmm_unneeded |= 1<<a;
     dyn->n.xmm_used |= 1<<a;
     dyn->n.ssecache[a].reg = fpu_get_reg_xmm(dyn, NEON_CACHE_XMMW, a);
-    dyn->n.ssecache[a].write = 1; // it will be write...
+    dyn->n.ssecache[a].write = 1; // it will be written...
     return dyn->n.ssecache[a].reg;
 }
-// forget neon register for a SSE reg, create the entry if needed
+// Forget NEON register for an SSE reg
 void sse_forget_reg(dynarec_arm_t* dyn, int ninst, int a)
 {
     dyn->n.xmm_used |= 1<<a;
@@ -1814,7 +1814,7 @@ void sse_reflect_reg(dynarec_arm_t* dyn, int ninst, int a)
 // get neon register for a YMM upper reg, create the entry if needed
 int ymm_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite, int k1, int k2, int k3)
 {
-    // look if already exist
+    // Check if it already exists
     for(int i=0; i<32; ++i)
         if((dyn->n.neoncache[i].t==NEON_CACHE_YMMR || dyn->n.neoncache[i].t==NEON_CACHE_YMMW) && dyn->n.neoncache[i].n==a) {
             if(forwrite) {
@@ -1829,7 +1829,7 @@ int ymm_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite, int 
         }
     // nope, grab a new one
     if(dyn->ymm_zero&(1<<a))
-        forwrite = 1;   // if the reg was zero, then it will need to be write back
+        forwrite = 1;   // If the reg was zero, it will need to be written back
     int ret =  fpu_get_reg_ymm(dyn, ninst, forwrite?NEON_CACHE_YMMW:NEON_CACHE_YMMR, a, k1, k2, k3);
     if(dyn->ymm_zero&(1<<a)) {
         VEORQ(ret, ret, ret);
@@ -1842,10 +1842,10 @@ int ymm_get_reg(dynarec_arm_t* dyn, int ninst, int s1, int a, int forwrite, int 
     #endif
     return ret;
 }
-// get neon register for a YMM reg, but don't try to synch it if it needed to be created
+// Get NEON register for a YMM reg, without syncing it if it had to be created
 int ymm_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a, int k1, int k2, int k3)
 {
-    // look if already exist
+    // Check if it already exists
     for(int i=0; i<32; ++i)
         if((dyn->n.neoncache[i].t==NEON_CACHE_YMMR || dyn->n.neoncache[i].t==NEON_CACHE_YMMW) && dyn->n.neoncache[i].n==a) {
             dyn->n.neoncache[i].t = NEON_CACHE_YMMW;
@@ -1872,11 +1872,11 @@ int ymm_get_reg_empty(dynarec_arm_t* dyn, int ninst, int s1, int a, int k1, int 
 
 void ymm_mark_zero(dynarec_arm_t* dyn, int ninst, int a)
 {
-    // look if already exist
+    // Check if it already exists
     for(int i=0; i<32; ++i)
         if((dyn->n.neoncache[i].t==NEON_CACHE_YMMR || dyn->n.neoncache[i].t==NEON_CACHE_YMMW) && dyn->n.neoncache[i].n==a) {
             if(dyn->n.ymm_used&(1<<a)) {
-                // special case, the reg was just added in the opcode and cannot be marked as 0, so just RAZ it now
+                // Special case: the reg was just added in this opcode and cannot be marked as 0, so zero it now
                 dyn->n.neoncache[i].t = NEON_CACHE_YMMW;
                 VEORQ(i, i, i);
                 return;
@@ -1893,7 +1893,7 @@ void ymm_mark_zero(dynarec_arm_t* dyn, int ninst, int a)
 void fpu_pushcache(dynarec_arm_t* dyn, int ninst, int s1, int not07)
 {
     int start = not07?8:0;
-    // only SSE regs needs to be push back to xEmu (needs to be "write")
+    // Only SSE regs need to be pushed back to xEmu (must be marked "write")
     int n=0;
     for (int i=start; i<16; i++) {
         if((dyn->n.ssecache[i].v!=-1) && (dyn->n.ssecache[i].write))
@@ -1923,7 +1923,7 @@ void fpu_pushcache(dynarec_arm_t* dyn, int ninst, int s1, int not07)
 void fpu_popcache(dynarec_arm_t* dyn, int ninst, int s1, int not07)
 {
     int start = not07?8:0;
-    // only SSE regs needs to be pop back from xEmu (don't need to be "write" this time)
+    // Only SSE regs need to be popped back from xEmu (no need to be "write" this time)
     int n=0;
     for (int i=start; i<16; i++)
         if(dyn->n.ssecache[i].v!=-1)
@@ -2278,8 +2278,8 @@ static void fpuCacheTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2, int
     buildCacheMasks(&cache_i2, &cache_i2_st, &cache_i2_mm, &cache_i2_xmm, &cache_i2_ymm);
 
     if(!cache_i2.stack) {
-        int purge = 0;  // default to purge if there is any regs that are not needed at jump
-        // but first check if there is regs that can be discarded because unneeded at jump point
+        int purge = 0;  // Default to purge if there are any regs not needed at the jump
+        // First check if there are regs that can be discarded because they are unneeded at the jump point
         for(int i=0; i<32 && !purge; ++i) {
             if(dyn->insts[ninst].n.neoncache[i].v) {
                 int t = dyn->insts[ninst].n.neoncache[i].t;
@@ -2289,7 +2289,7 @@ static void fpuCacheTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2, int
                 else ++purge;
             }
         }
-        // Now check if there is any regs at jump point
+        // Now check if there are any regs at the jump point
         for (int i=0; i<32 && purge; ++i)
             if(cache_i2.neoncache[i].v)
                 purge = 0;
@@ -2321,7 +2321,7 @@ static void fpuCacheTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2, int
             }
     }
     s3_top = 0xffff;
-    // check SSE first, than MMX, in order, to optimize successive memory write
+    // Check SSE first, then MMX, in order, to optimize successive memory writes
     for(int i=0; i<16; ++i) {
         int j=findCacheSlot(dyn, ninst, NEON_CACHE_XMMW, i, &cache);
         if(j>=0 && !(cache_i2_xmm&(1<<i)))
@@ -2350,7 +2350,7 @@ static void fpuCacheTransform(dynarec_arm_t* dyn, int ninst, int s1, int s2, int
                 if((j=findCacheSlot(dyn, ninst, cache_i2.neoncache[i].t, cache_i2.neoncache[i].n, &cache))==-1)
                     loadCache(dyn, ninst, stack_cnt, s1, s2, s3, &s1_val, &s2_val, &s3_top, &cache, i, cache_i2.neoncache[i].t, cache_i2.neoncache[i].n, i2);
                 else {
-                    // it's here, lets swap if needed
+                    // It's here; swap if needed
                     if(j!=i)
                         swapCache(dyn, ninst, i, j, &cache);
                 }
@@ -2440,7 +2440,7 @@ static void flagsCacheTransform(dynarec_arm_t* dyn, int ninst)
     int jmp = dyn->insts[ninst].x64.jmp_insts;
     if(jmp<0)
         return;
-    if(dyn->insts[ninst].f_exit==dyn->insts[jmp].f_entry)  // flags will be fully known, nothing we can do more
+    if(dyn->insts[ninst].f_exit==dyn->insts[jmp].f_entry)  // Flags are fully known; nothing more to do
         return;
     if(dyn->insts[jmp].df_notneeded && !(dyn->insts[jmp].f_entry == status_none && dyn->insts[ninst].f_exit != status_none))
         return;
@@ -2599,7 +2599,7 @@ void CacheTransform(dynarec_arm_t* dyn, int ninst, int cacheupd) {
 
 static void flush_native_flags(dynarec_arm_t* dyn, int ninst, int s1, uint8_t flags, uint8_t ic)
 {
-    // some flags disapear, and need to be saved
+    // Some flags disappear and need to be saved
     MESSAGE(LOG_DUMP, "\tPurging native flags %hhx\n", flags);
     if(flags&NF_EQ) {
         CSETw(s1, cEQ);
@@ -2629,12 +2629,12 @@ static void flush_native_flags(dynarec_arm_t* dyn, int ninst, int s1, uint8_t fl
 void additionnal_checks(dynarec_arm_t* dyn, int ninst)
 {
     int s1 = x1;
-    // check if a opcode generate partial flags that may clober existing native flags and see need to be "moved" to xFlags
+    // Check if an opcode generates partial flags that may clobber existing native flags and need to be moved to xFlags
     if(dyn->insts[ninst].nat_flags_op || dyn->insts[ninst].nat_flags_op_before || (dyn->insts[ninst].nat_flags_in!=dyn->insts[ninst].need_nat_flags)) {
         uint8_t nat_flags_gen = dyn->insts[ninst].set_nat_flags;
         //TODO: does it need to fetch previous state with getPred?
         uint8_t nat_flags_before = dyn->insts[ninst].nat_flags_in; //flags before the opcode
-        uint8_t nat_flags_flush = nat_flags_before&~nat_flags_gen;  // flags present before bu not after the operation and so that needs to be spared
+        uint8_t nat_flags_flush = nat_flags_before&~nat_flags_gen;  // Flags present before but not after the operation, so they need to be preserved
         if(nat_flags_before && nat_flags_flush)
             flush_native_flags(dyn, ninst, s1, nat_flags_flush, dyn->insts[ninst].normal_carry_in);
     }
@@ -2643,9 +2643,9 @@ void additionnal_checks(dynarec_arm_t* dyn, int ninst)
 void flushNative(dynarec_arm_t* dyn, int ninst)
 {
     int s1 = x1;
-    uint8_t nat_flags = dyn->insts[ninst].need_nat_flags; // that's the native flags that is needed after
+    uint8_t nat_flags = dyn->insts[ninst].need_nat_flags; // Native flags that are needed after
     uint8_t nat_flags_before = dyn->insts[ninst].nat_flags_in; //flags before the opcode
-    uint8_t nat_flags_flush = nat_flags_before&~nat_flags;  // flags present before bu not after the operation and so that needs to be spared
+    uint8_t nat_flags_flush = nat_flags_before&~nat_flags;  // Flags present before but not after the operation, so they need to be preserved
     if(nat_flags_flush)
         flush_native_flags(dyn, ninst, s1, nat_flags_flush, dyn->insts[ninst].normal_carry_in);
 }
@@ -2674,7 +2674,7 @@ void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4)
 {
     MAYUSE(dyn); MAYUSE(ninst);
     MAYUSE(s1); MAYUSE(s4);
-    // by xor'ing all the bit 2 by two with a shift, pair of bits are removed, and only 1 is left if bit number if odd
+    // By XORing bits two by two with shifts, pairs of bits cancel out, leaving 1 if the bit count is odd
     EORw_REG_LSR(s4, s1, s1, 4);
     EORw_REG_LSR(s4, s4, s4, 2);
     EORw_REG_LSR(s4, s4, s4, 1);
@@ -2684,7 +2684,7 @@ void emit_pf(dynarec_arm_t* dyn, int ninst, int s1, int s4)
 
 void arm64_move32(dynarec_arm_t* dyn, int ninst, int reg, uint32_t val)
 {
-    // simple cases with only 1 operations
+    // Simple cases with only 1 operation
     for(int i=0; i<2; ++i)
         if((val&(0xFFFF<<(i*16)))==val) {
             MOVZw_LSL(reg, (val>>(i*16))&0xFFFF, i*16);
@@ -2707,7 +2707,7 @@ void arm64_move32(dynarec_arm_t* dyn, int ninst, int reg, uint32_t val)
 }
 void arm64_move64(dynarec_arm_t* dyn, int ninst, int reg, uint64_t val)
 {
-    // simple cases with only 1 operations
+    // Simple cases with only 1 operation
     for(int i=0; i<4; ++i)
         if((val&(0xFFFFLL<<(i*16)))==val) {
             MOVZx_LSL(reg, (val>>(i*16))&0xFFFF, i*16);
@@ -2731,7 +2731,7 @@ void arm64_move64(dynarec_arm_t* dyn, int ninst, int reg, uint64_t val)
         return;
     }
     int n = 0;
-    // negatives values
+    // Negative values
     if((val&0xFFFF000000000000LL)==0xFFFF000000000000LL) {
         for(int i=0; i<3; ++i) {
             if(((~val)>>(i*16))&0xFFFF) {
@@ -2806,7 +2806,7 @@ void fpu_reset_cache(dynarec_arm_t* dyn, int ninst, int reset_n)
     #endif //HAVE_TRACE
 }
 
-// propagate ST stack state, especial stack pop that are deferred
+// Propagate ST stack state, especially deferred stack pops
 void fpu_propagate_stack(dynarec_arm_t* dyn, int ninst)
 {
     if(dyn->n.stack_pop) {
@@ -2863,7 +2863,7 @@ void avx_purge_ymm(dynarec_arm_t* dyn, int ninst, uint16_t mask, int s1)
         MESSAGE(LOG_NONE, "---------- Purge YMM\n");
 }
 
-// Get an YMM quad reg, while preserving up to 3 other YMM regs
+// Get a YMM quad reg while preserving up to 3 other YMM regs
 int fpu_get_reg_ymm(dynarec_arm_t* dyn, int ninst, int t, int ymm, int k1, int k2, int k3)
 {
     int i = -1;
@@ -2881,9 +2881,9 @@ int fpu_get_reg_ymm(dynarec_arm_t* dyn, int ninst, int t, int ymm, int k1, int k
                 dyn->n.neoncache[i].t=t;
             return i;
         }
-        // check if free or should be purge before...
+        // Check if free or needs to be purged first...
         if(dyn->n.neoncache[i].t==NEON_CACHE_YMMW) {
-            dyn->n.ymm_used|=(1<<dyn->n.neoncache[i].n);    // mark as used, to avoid it being mark as unneeded
+            dyn->n.ymm_used|=(1<<dyn->n.neoncache[i].n);    // Mark as used to avoid it being marked as unneeded
             VSTR128_U12(i, xEmu, offsetof(x64emu_t, ymm[dyn->n.neoncache[i].n]));
         }
         dyn->n.neoncache[i].t=t;
@@ -2906,7 +2906,7 @@ int fpu_get_reg_ymm(dynarec_arm_t* dyn, int ninst, int t, int ymm, int k1, int k
         int ret = internal_mark_ymm(dyn, t, ymm, i+j);
         if(ret>=0) return ret;
     }
-    // no free slot, needs to purge a value... First loop on the YMMR, they are easier to purge
+    // No free slot, need to purge a value; check YMMR first since they are easier to purge
     i = EMM0;
     for(int j=0; j<8; ++j) {
         if(!dyn->n.fpuused[i+j]) {
@@ -2968,7 +2968,7 @@ static int xmm_preload_reg(dynarec_arm_t* dyn, int ninst, int last, int xmm, int
     return ret;
 }
 
-// Get an YMM quad reg and preload it (or do nothing if not possible)
+// Get a YMM quad reg and preload it (or do nothing if not possible)
 static int ymm_preload_reg(dynarec_arm_t* dyn, int ninst, int last, int ymm, int w)
 {
     int i = -1;
@@ -3428,7 +3428,7 @@ void emit_fcomi(dynarec_arm_t* dyn, int ninst, int s1, int s2, int isfloat, int 
 
 void checkCRC(dynarec_arm_t* dyn, int ninst)
 {
-    // grab the dynablock address in x5, as this on will not be erased by crc functions
+    // Grab the dynablock address in x5, as it will not be overwritten by CRC functions
     int delta = -(dyn->native_size + sizeof(void*));
     LDRx_literal(x5, delta);
     // move away xEMU to the stack, x6 is guest R9 on Box64EC

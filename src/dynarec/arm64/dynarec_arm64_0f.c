@@ -349,7 +349,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 INST_NAME("MOVLPS Ex, Gx");
                 GETGX(v0, 0);
                 addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                VST1_64(v0, 0, ed);  // better to use VST1 than VSTR_64, to avoid NEON->VFPU transfert I assume
+                VST1_64(v0, 0, ed);  // better to use VST1 than VSTR_64 to avoid NEON->VFPU transfer
                 SMWRITE2();
             }
             break;
@@ -1129,7 +1129,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             VFDIVQS(q1, v0, q1);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQS(d1, q1, q1);    // 0 => out is NAN
-                VBICQ(d1, d0, d1);      // forget it in any input was a NAN already
+                VBICQ(d1, d0, d1);      // ignore if any input was already a NaN
                 VSHLQ_32(d1, d1, 31);   // only keep the sign bit
                 VORRQ(q1, q1, d1);      // NAN -> -NAN
             }
@@ -1207,7 +1207,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             VFADDQS(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQS(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_32(v1, v1, 31);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQS(v0, v2, v2);   // 0 if src1 was NaN
@@ -1233,7 +1233,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             VFMULQS(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQS(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_32(v1, v1, 31);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQS(v0, v2, v2);   // 0 if src1 was NaN
@@ -1273,7 +1273,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             VFSUBQS(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQS(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_32(v1, v1, 31);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQS(v0, v2, v2);   // 0 if src1 was NaN
@@ -1287,8 +1287,8 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             nextop = F8;
             GETGX(v0, 1);
             GETEX(v1, 0, 0);
-            // FMIN/FMAX wll not copy the value if v0[x] is NaN
-            // but x86 will copy if either v0[x] or v1[x] is NaN, so lets force a copy if source is NaN
+            // FMIN/FMAX will not copy the value if v0[x] is NaN
+            // but x86 copies if either v0[x] or v1[x] is NaN, so force a copy if source is NaN
             q0 = fpu_get_scratch(dyn, ninst);
             VFCMGTQS(q0, v1, v0);   // 0 is NaN or v1 GT v0, so invert mask for copy
             VBIFQ(v0, v1, q0);
@@ -1310,7 +1310,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             VFDIVQS(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQS(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_32(v1, v1, 31);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQS(v0, v2, v2);   // 0 if src1 was NaN
@@ -1324,8 +1324,8 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             nextop = F8;
             GETGX(v0, 1);
             GETEX(v1, 0, 0);
-            // FMIN/FMAX wll not copy the value if v0[x] is NaN
-            // but x86 will copy if either v0[x] or v1[x] is NaN, or if values are equals, so lets force a copy if source is NaN
+            // FMIN/FMAX will not copy the value if v0[x] is NaN
+            // but x86 copies if either v0[x] or v1[x] is NaN, or if values are equal, so force a copy if source is NaN
             q0 = fpu_get_scratch(dyn, ninst);
             VFCMGTQS(q0, v0, v1);   // 0 is NaN or v0 GT v1, so invert mask for copy
             VBIFQ(v0, v1, q0);
@@ -2509,7 +2509,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         }
                         VFCMEQQS(v0, v0, v0);
                         VMVNQ(v0, v0);
-                        break;   // NaN (NaN is not equal to himself)
+                        break;   // NaN (NaN is not equal to itself)
                 case 4: VFCMEQQS(v0, v0, v1); VMVNQ(v0, v0); break;   // Not Equal (or unordered on ARM, not on X86...)
                 case 5: VFCMGTQS(v0, v1, v0); VMVNQ(v0, v0); break;   // Greater or equal or unordered
                 case 6: VFCMGEQS(v0, v1, v0); VMVNQ(v0, v0); break;   // Greater or unordered
@@ -2677,11 +2677,11 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     SMREAD();
                     addr = geted(dyn, addr, ninst, nextop, &wback, x1, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
                     if(rex.w && BOX64DRENV(dynarec_safeflags)>1) {
-                        // unaligned memory cause a GPF
+                        // unaligned memory causes a GPF
                         // commit df before branch, CALL_S in GPF path has FORCE_DFNONE
                         CHECK_DFNONE(0);
                         TSTx_mask(wback, 1, 0, 3);
-                        B_MARK2(cEQ);   // alligned, continue...
+                        B_MARK2(cEQ);   // aligned, continue...
                         STORE_XEMU_CALL(xRIP);
                         CALL_S(const_native_gpf, -1);
                         LOAD_XEMU_CALL(xRIP);
@@ -2797,7 +2797,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             MOVI_8(v1, 0x80);   // load mask
             VAND(q1, v1, q0);
             USHL_8(q1, q1, v0); // shift
-            UADDLV_8(q1, q1);   // accumalte
+            UADDLV_8(q1, q1);   // accumulate
             VMOVBto(gd, q1, 0);
             break;
         case 0xD8:
@@ -2905,7 +2905,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETEM(v1, 0);
             q0 = fpu_get_scratch(dyn, ninst);
             VUMULL_16(q0, v0, v1);
-            UQSHRN_16(v0, q0, 16);  // saturation will never happens as only 16bits remain and fits in 16bits
+            UQSHRN_16(v0, q0, 16);  // saturation will never happen as only 16 bits remain and fit in 16 bits
             break;
         case 0xE5:
             INST_NAME("PMULHW Gm,Em");
@@ -3056,7 +3056,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             d0 = fpu_get_scratch(dyn, ninst);
             d1 = fpu_get_scratch(dyn, ninst);
             UABDL_8(d0, q0, q1);    // 8bits absolute difference in 16bits
-            UADDLVQ_16(d1, d0); // sum accros vector on the 16bits value inside a 32bits scalar
+            UADDLVQ_16(d1, d0); // sum 16-bit values across vector into a 32-bit scalar
             UXTL_32(d1, d1);    // 32bits -> 64bits
             VMOV(q0, d1);
             break;
@@ -3067,7 +3067,7 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             GETEM(q1, 0);
             d0 = fpu_get_scratch(dyn, ninst);
             d1 = fpu_get_scratch(dyn, ninst);
-            VSSHR_8(d1, q1, 7); // d1 = byte slection mask
+            VSSHR_8(d1, q1, 7); // d1 = byte selection mask
             VLDR64_U12(d0, xRDI, 0);
             VBIT(d0, q0, d1);
             VSTR64_U12(d0, xRDI, 0);

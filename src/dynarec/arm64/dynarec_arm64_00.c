@@ -1678,7 +1678,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 INST_NAME("LEA Gd, Ed");
                 rex.seg = 0;    // to be safe
                 addr = geted(dyn, addr, ninst, nextop, &ed, gd, &fixedaddress, NULL, 0, 0, rex, NULL, 0, 0);
-                if(gd!=ed) {    // it's sometimes used as a 3 bytes NOP
+                if(gd!=ed) {    // sometimes used as a 3-byte NOP
                     if(rex.w && rex.is67) {
                         MOVw_REG(gd, ed);
                     } else {
@@ -1686,7 +1686,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     }
                 }
                 else if(!rex.w && !rex.is32bits) {
-                    MOVw_REG(gd, gd);   //truncate the higher 32bits as asked
+                    MOVw_REG(gd, gd);   // truncate the upper 32 bits as requested
                 }
             }
             break;
@@ -2023,7 +2023,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 IF_UNALIGNED(ip) {
                     MESSAGE(LOG_DEBUG, "\tUnaligned path");
                     // special optim for large RCX value on forward case only
-                    // but because it's unaligned path, check if a byte per byt is needed, and do 4-bytes per 4-bytes only instead
+                    // on the unaligned path, check if byte-by-byte is needed; otherwise do 4 bytes at a time
                     if(BOX64DRENV(dynarec_safeflags)) {
                         SUBx_REG(x2, xRDI, xRSI);
                         CMPSx_U12(x2, 4);
@@ -2573,7 +2573,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 IF_UNALIGNED(ip) {
                     MESSAGE(LOG_DEBUG, "\tUnaligned path");
                     // special optim for large RCX value on forward case only
-                    // but because it's unaligned path, check if a byte per byt is needed, and do 4-bytes per 4-bytes only instead
+                    // on the unaligned path, check if byte-by-byte is needed; otherwise do 4 bytes at a time
                     ANDw_mask(x1, xRDI, 0, 1);    //mask = 3
                     CBNZw_MARK(x1);
                     UXTBw(x3, xRAX);    // prepare x3
@@ -3366,7 +3366,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             INST_NAME("RETN");
             //SETFLAGS(X_ALL, SF_SET_NODF);    // Hack, set all flags (to an unknown state...)
             if(BOX64DRENV(dynarec_safeflags)) {
-                READFLAGS(X_PEND);  // lets play safe here too
+                READFLAGS(X_PEND);  // play it safe here too
             }
             BARRIER(BARRIER_FLOAT);
             i32 = F16;
@@ -3552,7 +3552,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             BARRIER(BARRIER_FLOAT);
             if(rex.w) {POP2(xRIP, x3);} else {POP2_32(xRIP, x3);}
             TBZ_MARK(x3, 0);
-            TBZ_MARK(x3, 1);    //GP if CS is incorect
+            TBZ_MARK(x3, 1);    // GP if CS is incorrect
             STRH_U12(x3, xEmu, offsetof(x64emu_t, segs[_CS]));
             if(u16<0x1000)
                 ADDz_U12(xRSP, xRSP, u16);
@@ -3575,7 +3575,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             BARRIER(BARRIER_FLOAT);
             if(rex.w) {POP2(xRIP, x3);} else {POP2_32(xRIP, x3);}
             TBZ_MARK(x3, 0);
-            TBZ_MARK(x3, 1);    //GP if CS is incorect
+            TBZ_MARK(x3, 1);    // GP if CS is incorrect
             STRH_U12(x3, xEmu, offsetof(x64emu_t, segs[_CS]));
             ret_to_next(dyn, ip, ninst, rex);
             MARK;
@@ -3671,9 +3671,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             #else
             if(box64_wine && (u8==0x2E || u8==0x2D || u8==0x2C || u8==0x29)) {
                 INST_NAME("INT 29/2c/2d/2e");
-                // lets do nothing
+                // do nothing
                 MESSAGE(LOG_INFO, "INT 29/2c/2d/2e Windows interruption\n");
-                GETIP(ip);  // priviledged instruction, IP not updated
+                GETIP(ip);  // privileged instruction, IP not updated
                 STORE_XEMU_CALL(xRIP);
                 MOV32w(x1, u8);
                 CALL_S(const_native_int, -1);
@@ -3726,7 +3726,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 if(rex.is32bits && u8==0x04) {
                     GETIP(addr);
                 } else {
-                    GETIP(ip);  // priviledged instruction, IP not updated
+                    GETIP(ip);  // privileged instruction, IP not updated
                 }
                 STORE_XEMU_CALL(xRIP);
                 MOV32w(x1,u8);
@@ -4442,7 +4442,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             #endif
             switch(tmp) {
                 case 3:
-                    SETFLAGS(X_ALL, SF_SET_NODF);    // Hack to set flags to "dont'care" state
+                    SETFLAGS(X_ALL, SF_SET_NODF);    // Hack to set flags in "don't care" state
                     if(dyn->last_ip && (addr-dyn->last_ip<0x1000)) {
                         ADDx_U12(x2, xRIP, addr-dyn->last_ip);
                     } else if(dyn->last_ip && (dyn->last_ip-addr<0x1000)) {
@@ -4455,7 +4455,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                         }
                     }
                     PUSH1(x2);
-                    SKIPTEST(x1);    // disable test as this hack dos 2 instructions for 1
+                    SKIPTEST(x1);    // disable test as this hack does 2 instructions in 1
                     // calling a native function
                     SMEND();
                     sse_purge07cache(dyn, ninst, x3);
@@ -4489,9 +4489,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             ADDx_U12(xRSP, xRSP, dyn->insts[ninst].retn);
                         }
                         LDRw_U12(w1, xEmu, offsetof(x64emu_t, quit));
-                        CBZw_NEXT(w1);  // not quitting, so lets continue
+                        CBZw_NEXT(w1);  // not quitting, so continue
                         MARK;
-                        LOAD_XEMU_REM();    // load remaining register, has they have changed
+                        LOAD_XEMU_REM();    // load remaining registers, as they may have changed
                         jump_to_epilog(dyn, 0, xRIP, ninst);
                         dyn->last_ip = addr;
                     }
@@ -4509,7 +4509,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     if ((BOX64DRENV(dynarec_safeflags) > 1) || (ninst && dyn->insts[ninst - 1].x64.set_flags)) {
                         READFLAGS(X_PEND);  // that's suspicious
                     } else {
-                        SETFLAGS(X_ALL, SF_SET_NODF);    // Hack to set flags to "dont'care" state
+                        SETFLAGS(X_ALL, SF_SET_NODF);    // Hack to set flags in "don't care" state
                     }
                     // regular call
                     if(dyn->need_reloc) {
@@ -4649,7 +4649,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             }
             GETIP(ip);
             STORE_XEMU_CALL(xRIP);
-            CALL_S(const_native_priv, -1);  // is that a privileged opcodes or an int 1??
+            CALL_S(const_native_priv, -1);  // is this a privileged opcode or an int 1?
             LOAD_XEMU_CALL(xRIP);
             jump_to_epilog(dyn, 0, xRIP, ninst);
             *need_epilog = 0;
@@ -4957,7 +4957,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                            && dyn->insts[ninst-1].x64.addr
                            && *(uint8_t*)(dyn->insts[ninst-1].x64.addr)==0xB8
                            && *(uint32_t*)(dyn->insts[ninst-1].x64.addr+1)==0) {
-                            // hack for some protection that check a divide by zero actualy trigger a divide by zero exception
+                            // Hack for protections that check whether a divide-by-zero actually triggers a divide-by-zero exception
                             MESSAGE(LOG_INFO, "Divide by 0 hack\n");
                             GETIP(ip);
                             STORE_XEMU_CALL(xRIP);
@@ -5011,7 +5011,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             MSUBx(xRDX, x2, ed, xRAX);
                             MOVx_REG(xRAX, x2);
                         } else {
-                            GETEDH(x1, 0);  // get edd changed addr, so cannot be called 2 times for same op...
+                            GETEDH(x1, 0);  // GETED modifies addr, so it cannot be called twice for the same op...
                             if(BOX64ENV(dynarec_div0)) {
                                 CBNZx_MARK3(ed);
                                 GETIP_(ip);
@@ -5096,7 +5096,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             MSUBx(xRDX, x2, ed, xRAX);
                             MOVx_REG(xRAX, x2);
                         } else {
-                            GETEDH(x1, 0);  // get ed changed addr, so cannot be called 2 times for same op...
+                            GETEDH(x1, 0);  // GETED modifies addr, so it cannot be called twice for the same op...
                             if(BOX64ENV(dynarec_div0)) {
                                 CBNZx_MARK3(ed);
                                 GETIP_(ip);
@@ -5212,7 +5212,7 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     PASS2IF ((BOX64DRENV(dynarec_safeflags) > 1) || ((ninst && dyn->insts[ninst - 1].x64.set_flags) || ((ninst > 1) && dyn->insts[ninst - 2].x64.set_flags)), 1) {
                         READFLAGS(X_PEND);          // that's suspicious
                     } else {
-                        SETFLAGS(X_ALL, SF_SET_NODF);    //Hack to put flag in "don't care" state
+                        SETFLAGS(X_ALL, SF_SET_NODF);    // Hack to set flags in "don't care" state
                     }
                     GETEDz(0);
                     if (BOX64DRENV(dynarec_callret) && BOX64DRENV(dynarec_bigblock) > 1) {

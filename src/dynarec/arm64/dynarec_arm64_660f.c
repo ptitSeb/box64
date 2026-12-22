@@ -52,7 +52,7 @@ uintptr_t dynarec64_pcmpstr(dynarec_arm_t* dyn, uintptr_t addr, int ninst, rex_t
             //16bits
             VCMEQQ_16(q0, v0, v1);   // equal => mask regs
             XTN_8(q0, q0);          // 8 bits mask, in lower 64bits
-            // transform that a mask in x1
+            // transform that into a mask in x1
             q1 = fpu_get_scratch(dyn, ninst);
             VSHL_8(q0, q0, 7);  // keep only bit 0x80
             TABLE64C(x1, const_8b_m7_m6_m5_m4_m3_m2_m1_0);
@@ -63,7 +63,7 @@ uintptr_t dynarec64_pcmpstr(dynarec_arm_t* dyn, uintptr_t addr, int ninst, rex_t
         } else {
             //8 bits
             VCMEQQ_8(q0, v0, v1);   // equal => mask regs
-            // transform that a mask in x1
+            // transform that into a mask in x1
             q1 = fpu_get_scratch(dyn, ninst);
             d0 = fpu_get_scratch(dyn, ninst);
             VSHL_8(d0, q0, 7);  // keep only bit 0x80
@@ -493,7 +493,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             INST_NAME("MOVLPD Gx, Eq");
             nextop = F8;
             if(MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -506,7 +506,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             INST_NAME("MOVLPD Eq, Gx");
             nextop = F8;
             if(MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -549,7 +549,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(v0, 1);
             if(MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -562,7 +562,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(v0, 0);
             if(MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -1645,12 +1645,12 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                                 break;
                             case 0b00000001:
                                 d0 = fpu_get_scratch(dyn, ninst);
-                                VEXTQ_8(d0, q0, q0, 8); // Swap Up/Lower 64bits parts
+                                VEXTQ_8(d0, q0, q0, 8); // Swap upper and lower 64-bit parts
                                 PMULL_128(q0, d0, q1);
                                 break;
                             case 0b00010000:
                                 d0 = fpu_get_scratch(dyn, ninst);
-                                VEXTQ_8(d0, q0, q0, 8); // Swap Up/Lower 64bits parts
+                                VEXTQ_8(d0, q0, q0, 8); // Swap upper and lower 64-bit parts
                                 PMULL2_128(q0, d0, q1);
                                 break;
                         }
@@ -1781,7 +1781,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             VFADDQD(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQD(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQD(v0, v2, v2);   // 0 if src1 was NaN
@@ -1808,7 +1808,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             VFMULQD(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQD(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQD(v0, v2, v2);   // 0 if src1 was NaN
@@ -1877,7 +1877,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             VFSUBQD(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQD(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQD(v0, v2, v2);   // 0 if src1 was NaN
@@ -1892,8 +1892,8 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(v0, 1);
             GETEX(v1, 0, 0);
-            // FMIN/FMAX wll not copy the value if v0[x] is NaN
-            // but x86 will copy if either v0[x] or v1[x] is NaN, so lets force a copy if source is NaN
+            // FMIN/FMAX will not copy the value if v0[x] is NaN
+            // but x86 copies if either v0[x] or v1[x] is NaN, so force a copy if source is NaN
             q0 = fpu_get_scratch(dyn, ninst);
             VFCMGTQD(q0, v1, v0);   // 0 is NaN or v1 GT v0, so invert mask for copy
             VBIFQ(v0, v1, q0);
@@ -1915,7 +1915,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             VFDIVQD(q1, q1, q0);
             if(!BOX64ENV(dynarec_fastnan)) {
                 VFCMEQQD(v1, q1, q1);    // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
                 VFCMEQQD(v0, v2, v2);   // 0 if src1 was NaN
@@ -1930,8 +1930,8 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETGX(v0, 1);
             GETEX(v1, 0, 0);
-            // FMIN/FMAX wll not copy the value if v0[x] is NaN
-            // but x86 will copy if either v0[x] or v1[x] is NaN, or if values are equals, so lets force a copy if source is NaN
+            // FMIN/FMAX will not copy the value if v0[x] is NaN
+            // but x86 copies if either v0[x] or v1[x] is NaN, or if values are equal, so force a copy if source is NaN
             q0 = fpu_get_scratch(dyn, ninst);
             VFCMGTQD(q0, v0, v1);   // 0 is NaN or v0 GT v1, so invert mask for copy
             VBIFQ(v0, v1, q0);
@@ -2111,18 +2111,18 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             u8 = F8;
             GETGX_empty(v0);
             switch(u8) {
-            case 0x4E: // Swap Up/Lower 64bits parts
+            case 0x4E: // Swap upper and lower 64-bit parts
                 if(!MODREG)
                     VLDR128_U12(v1, wback, 0);
                 VEXTQ_8(v0, v1, v1, 8);
                 break;
-            case 0x00: // duplicate lower 32bits to all spot
+            case 0x00: // duplicate lower 32 bits to all lanes
                 if(MODREG)
                     VDUPQ_32(v0, v1, 0);
                 else
                     VLDQ1R_32(v0, wback);
                 break;
-            case 0x55: // duplicate slot 1 to all spot
+            case 0x55: // duplicate slot 1 to all lanes
                 if(MODREG)
                     VDUPQ_32(v0, v1, 1);
                 else {
@@ -2130,7 +2130,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     VLDQ1R_32(v0, x2);
                 }
                 break;
-            case 0xAA: // duplicate slot 2 to all spot
+            case 0xAA: // duplicate slot 2 to all lanes
                 if(MODREG)
                     VDUPQ_32(v0, v1, 2);
                 else {
@@ -2138,7 +2138,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     VLDQ1R_32(v0, x2);
                 }
                 break;
-            case 0xFF: // duplicate slot 3 to all spot
+            case 0xFF: // duplicate slot 3 to all lanes
                 if(MODREG)
                     VDUPQ_32(v0, v1, 3);
                 else {
@@ -2146,13 +2146,13 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                     VLDQ1R_32(v0, x2);
                 }
                 break;
-            case 0x44: // duplicate slot 0/1 to all spot
+            case 0x44: // duplicate slots 0/1 to all lanes
                 if(MODREG)
                     VDUPQ_64(v0, v1, 0);
                 else
                     VLDQ1R_64(v0, wback);
                 break;
-            case 0xEE: // duplicate slot 2/3 to all spot
+            case 0xEE: // duplicate slots 2/3 to all lanes
                 if(MODREG)
                     VDUPQ_64(v0, v1, 1);
                 else {
@@ -2416,7 +2416,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 VORRQ(d0, d1, d0);      // d0 = QNaN(src1)
                 VBIFQ(q1, d0, v1);      // where src1 NaN: replace with QNaN(src1)
                 VFCMEQQD(v1, q1, q1);   // 0 => out is NAN
-                VBICQ(v1, v0, v1);      // forget it in any input was a NAN already
+                VBICQ(v1, v0, v1);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q1, q1, v1);      // NAN -> -NAN
             }
@@ -2446,7 +2446,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                 VORRQ(v0, d1, v0);      // v0 = QNaN(src1)
                 VBIFQ(q0, v0, d0);      // where src1 NaN: replace with QNaN(src1)
                 VFCMEQQD(v0, q0, q0);   // 0 => out is NAN
-                VBICQ(v1, v1, v0);      // forget it in any input was a NAN already
+                VBICQ(v1, v1, v0);      // ignore if any input was already a NaN
                 VSHLQ_64(v1, v1, 63);   // only keep the sign bit
                 VORRQ(q0, q0, v1);      // NAN -> -NAN
             }
@@ -3012,7 +3012,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
                         }
                         VFCMEQQD(v0, v0, v0);
                         VMVNQ(v0, v0);
-                        break;   // NaN (NaN is not equal to himself)
+                        break;   // NaN (NaN is not equal to itself)
                 case 4: VFCMEQQD(v0, v0, v1); VMVNQ(v0, v0); break;   // Not Equal (or unordered on ARM, not on X86...)
                 case 5: VFCMGTQD(v0, v1, v0); VMVNQ(v0, v0); break;   // Greater or equal or unordered
                 case 6: VFCMGEQD(v0, v1, v0); VMVNQ(v0, v0); break;   // Greater or unordered
