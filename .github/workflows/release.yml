@@ -14,7 +14,8 @@ on:
       - "**/*.h"
       - "**/*.S"
       - "**/*.py"
-      - "CMakeLists.txt"
+      - "**/*.cmake"
+      - "**/CMakeLists.txt"
       - "**/*.yml"
       - "**/*.def"
   pull_request:
@@ -93,6 +94,31 @@ jobs:
           - platform: ARM64EC
             os: ubuntu-22.04-arm
 
+          - platform: WOW64
+            type: WoA
+            os: ubuntu-22.04-arm
+            build_target: wowbox64
+
+          - platform: ARM64EC
+            type: WoA
+            os: ubuntu-22.04-arm
+            build_target: box64ec
+
+          - platform: ARM64
+            type: LibBox64
+            os: ubuntu-22.04-arm
+            build_target: libbox64
+
+          - platform: RISCV
+            type: LibBox64
+            os: ubuntu-24.04
+            build_target: libbox64
+
+          - platform: LARCH64
+            type: LibBox64
+            os: ubuntu-latest
+            build_target: libbox64
+
     runs-on: ${{ matrix.os }}
     steps:
       - name: "Checkout Box64 Repository"
@@ -157,7 +183,6 @@ jobs:
               sudo apt-get -y install gcc-powerpc64le-linux-gnu
               ;;
             ANDROID|TERMUX)
-              sudo apt-get -y install p7zip
               wget -q https://dl.google.com/android/repository/android-ndk-r26b-linux.zip
               unzip -qq android-ndk-r26b-linux.zip
               PLATFORM_MACRO="-DANDROID=1 -DARM_DYNAREC=1 -DBAD_SIGNAL=1"
@@ -190,6 +215,7 @@ jobs:
           esac
 
           if [[ "${{ matrix.platform }}" == "TERMUX" ]]; then
+            sudo apt-get -y install p7zip
             wget https://packages.termux.dev/apt/termux-main/pool/main/liba/libandroid-sysv-semaphore/libandroid-sysv-semaphore_0.1-1_aarch64.deb
             7z x libandroid-sysv-semaphore_0.1-1_aarch64.deb
             tar -xf data.tar.xz
@@ -213,14 +239,14 @@ jobs:
 
       - name: "Cache XuanTie QEMU"
         id: cache-xuantie-qemu
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV'
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/xuantie_qemu_install
           key: ${{ runner.os }}-${{ matrix.os }}-3f0cc2d6069e6872954a117f867f23787377387f-xuantie-qemu
 
       - name: "Checkout XuanTie QEMU"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
         uses: actions/checkout@v4
         with:
           repository: ksco/qemu
@@ -228,7 +254,7 @@ jobs:
           ref: 3f0cc2d6069e6872954a117f867f23787377387f
 
       - name: "Build XuanTie QEMU for XTheadVector"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
         run: |
           cd xuantie_qemu
           ./configure --prefix=$GITHUB_WORKSPACE/xuantie_qemu_install --target-list=riscv64-linux-user --disable-system --disable-werror
@@ -246,6 +272,8 @@ jobs:
 
       - name: "Build Box64"
         if: steps.affected.outputs.skip != 'true'
+        env:
+          BUILD_TARGET: ${{ matrix.build_target }}
         run: |
           if [[ -n "$MINGW_COMPILER_PATH" ]]; then
             export PATH="$PATH:$MINGW_COMPILER_PATH"
@@ -258,18 +286,24 @@ jobs:
             -DHAVE_TRACE=${{ env.BOX64_HAVE_TRACE }} \
             -DZYDIS3=${{ env.BOX64_ZYDIS3 }} \
             -DSTATICBUILD=${{ env.BOX64_STATICBUILD }} \
+            -DWOA=${{ matrix.type == 'WoA' }} \
+            -DLIBBOX64=${{ matrix.type == 'LibBox64' }} \
             -DCI=${{ matrix.platform != 'ANDROID' }}
-          cmake --build build -j"$(nproc)"
+          build_args=()
+          if [[ -n "$BUILD_TARGET" ]]; then
+            build_args+=(--target "$BUILD_TARGET")
+          fi
+          cmake --build build -j"$(nproc)" "${build_args[@]}"
 
       - name: "Install QEMU user emulators"
-        if: steps.affected.outputs.skip != 'true' && contains(fromJSON('["RISCV", "LARCH64", "PPC64LE", "ANDROID", "TERMUX"]'), matrix.platform)
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && contains(fromJSON('["RISCV", "LARCH64", "PPC64LE", "ANDROID", "TERMUX"]'), matrix.platform)
         run: |
           mkdir qemu10
           wget -O- -q https://archive.archlinux.org/packages/q/qemu-user-static/qemu-user-static-10.0.0-7-x86_64.pkg.tar.zst | tar -I zstd -C qemu10 -xf -
           sudo cp qemu10/usr/bin/* /usr/bin/
 
       - name: "Test Box64"
-        if: steps.affected.outputs.skip != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target
         run: |
           cd build
           export CTEST_OPTIONS="-j$(nproc) --timeout 300 --output-on-failure --repeat until-pass:20"
@@ -336,11 +370,10 @@ jobs:
               ;;
           esac
 
-      - name: "Get Box64 version info"
-        if: steps.affected.outputs.skip != 'true' && (matrix.platform == 'ANDROID' || matrix.platform == 'ANDROID_GLIBC')
+      - name: "Get Box64 commit"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
         run: |
           echo "SHORT_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          echo "BOX64_VERSION=$(grep -E 'BOX64_(MAJOR|MINOR|REVISION)' src/box64version.h | awk '{print $3}' | paste -sd .)" >> "$GITHUB_ENV"
 
       - name: "Package WCP file for Winlator"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
@@ -364,23 +397,6 @@ jobs:
           patchelf --set-rpath /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 ./box64
           tar -I 'zstd --ultra -22' -cf box64-latest.wcp box64 manifest.json
 
-      - name: "Package Rat File for MiceWine"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
-        run: |
-          cd build
-
-          mkdir -p files/usr/bin
-
-          cp box64 files/usr/bin
-
-          echo "name=Box64 (CI Build)" > pkg-header
-          echo "category=Box64" >> pkg-header
-          echo "version=${BOX64_VERSION}-${SHORT_COMMIT}" >> pkg-header
-          echo "architecture=aarch64" >> pkg-header
-          echo "vkDriverLib=" >> pkg-header
-
-          7z -tzip -mx=5 a box64-latest.rat files pkg-header
-
       - name: "Upload WCP file"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
         uses: actions/upload-artifact@v4
@@ -388,16 +404,18 @@ jobs:
           name: box64-latest-${{ matrix.type }}-wcp
           path: build/box64-latest.wcp
 
-      - name: "Upload Rat File"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
-        uses: actions/upload-artifact@v4
-        with:
-          name: box64-MiceWine-${{ matrix.type }}
-          path: build/box64-latest.rat
-
       - name: "Upload WowBox64 file"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'WOW64'
         uses: actions/upload-artifact@v4
         with:
           name: wowbox64-${{ matrix.type }}
           path: build/wowbox64-prefix/src/wowbox64-build/wowbox64.dll
+          if-no-files-found: error
+
+      - name: "Upload Box64EC file"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ARM64EC'
+        uses: actions/upload-artifact@v4
+        with:
+          name: box64ec-${{ matrix.type }}
+          path: build/box64ec-prefix/src/box64ec-build/box64ec.dll
+          if-no-files-found: error
