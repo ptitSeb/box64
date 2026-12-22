@@ -14,7 +14,8 @@ on:
       - "**/*.h"
       - "**/*.S"
       - "**/*.py"
-      - "CMakeLists.txt"
+      - "**/*.cmake"
+      - "**/CMakeLists.txt"
       - "**/*.yml"
       - "**/*.def"
   pull_request:
@@ -92,6 +93,31 @@ jobs:
 
           - platform: ARM64EC
             os: ubuntu-22.04-arm
+
+          - platform: WOW64
+            type: WoA
+            os: ubuntu-22.04-arm
+            build_target: wowbox64
+
+          - platform: ARM64EC
+            type: WoA
+            os: ubuntu-22.04-arm
+            build_target: box64ec
+
+          - platform: ARM64
+            type: LibBox64
+            os: ubuntu-22.04-arm
+            build_target: libbox64
+
+          - platform: RISCV
+            type: LibBox64
+            os: ubuntu-24.04
+            build_target: libbox64
+
+          - platform: LARCH64
+            type: LibBox64
+            os: ubuntu-latest
+            build_target: libbox64
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -213,14 +239,14 @@ jobs:
 
       - name: "Cache XuanTie QEMU"
         id: cache-xuantie-qemu
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV'
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/xuantie_qemu_install
           key: ${{ runner.os }}-${{ matrix.os }}-3f0cc2d6069e6872954a117f867f23787377387f-xuantie-qemu
 
       - name: "Checkout XuanTie QEMU"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
         uses: actions/checkout@v4
         with:
           repository: ksco/qemu
@@ -228,7 +254,7 @@ jobs:
           ref: 3f0cc2d6069e6872954a117f867f23787377387f
 
       - name: "Build XuanTie QEMU for XTheadVector"
-        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && matrix.platform == 'RISCV' && steps.cache-xuantie-qemu.outputs.cache-hit != 'true'
         run: |
           cd xuantie_qemu
           ./configure --prefix=$GITHUB_WORKSPACE/xuantie_qemu_install --target-list=riscv64-linux-user --disable-system --disable-werror
@@ -246,6 +272,8 @@ jobs:
 
       - name: "Build Box64"
         if: steps.affected.outputs.skip != 'true'
+        env:
+          BUILD_TARGET: ${{ matrix.build_target }}
         run: |
           if [[ -n "$MINGW_COMPILER_PATH" ]]; then
             export PATH="$PATH:$MINGW_COMPILER_PATH"
@@ -258,18 +286,24 @@ jobs:
             -DHAVE_TRACE=${{ env.BOX64_HAVE_TRACE }} \
             -DZYDIS3=${{ env.BOX64_ZYDIS3 }} \
             -DSTATICBUILD=${{ env.BOX64_STATICBUILD }} \
+            -DWOA=${{ matrix.type == 'WoA' }} \
+            -DLIBBOX64=${{ matrix.type == 'LibBox64' }} \
             -DCI=${{ matrix.platform != 'ANDROID' }}
-          cmake --build build -j"$(nproc)"
+          build_args=()
+          if [[ -n "$BUILD_TARGET" ]]; then
+            build_args+=(--target "$BUILD_TARGET")
+          fi
+          cmake --build build -j"$(nproc)" "${build_args[@]}"
 
       - name: "Install QEMU user emulators"
-        if: steps.affected.outputs.skip != 'true' && contains(fromJSON('["RISCV", "LARCH64", "PPC64LE", "ANDROID", "TERMUX"]'), matrix.platform)
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target && contains(fromJSON('["RISCV", "LARCH64", "PPC64LE", "ANDROID", "TERMUX"]'), matrix.platform)
         run: |
           mkdir qemu10
           wget -O- -q https://archive.archlinux.org/packages/q/qemu-user-static/qemu-user-static-10.0.0-7-x86_64.pkg.tar.zst | tar -I zstd -C qemu10 -xf -
           sudo cp qemu10/usr/bin/* /usr/bin/
 
       - name: "Test Box64"
-        if: steps.affected.outputs.skip != 'true'
+        if: steps.affected.outputs.skip != 'true' && !matrix.build_target
         run: |
           cd build
           export CTEST_OPTIONS="-j$(nproc) --timeout 300 --output-on-failure --repeat until-pass:20"
@@ -401,3 +435,12 @@ jobs:
         with:
           name: wowbox64-${{ matrix.type }}
           path: build/wowbox64-prefix/src/wowbox64-build/wowbox64.dll
+          if-no-files-found: error
+
+      - name: "Upload Box64EC file"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ARM64EC'
+        uses: actions/upload-artifact@v4
+        with:
+          name: box64ec-${{ matrix.type }}
+          path: build/box64ec-prefix/src/box64ec-build/box64ec.dll
+          if-no-files-found: error
