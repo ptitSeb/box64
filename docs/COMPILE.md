@@ -1,11 +1,11 @@
 Compiling/Installing
 ----
 
-If you don't want to compile box64 yourself and prefer to use third-party pre-build version, go to the [end of the document](#pre-built-packages) for alternatives.
+If you don't want to compile box64 yourself and prefer to use a third-party pre-built version, go to the [end of the document](#pre-built-packages) for alternatives.
 
 You can also generate your own package using the [instructions below](https://github.com/ptitSeb/box64/blob/main/docs/COMPILE.md#debian-packaging).
 
-Additional installation steps may be necessary when copying only the box64 executable file without running make install in cross-build environments. See [Cross-Compiling](https://github.com/ptitSeb/box64/blob/main/docs/COMPILE.md#Cross-Compiling)
+Additional installation steps may be necessary when copying only the box64 executable file without running `make install` in cross-build environments. See [Cross-Compiling](#cross-compiling).
 
 ## Per-platform compiling instructions
 
@@ -22,12 +22,12 @@ If it's the first install, you also need:
 ```
 sudo systemctl restart systemd-binfmt
 ```
-- You can use `make -j1`, `make -j2` with less jobs to prevent running out of memory
+- You can use `make -j1` or `make -j2` with fewer jobs to prevent running out of memory.
 - You can also add `-DBAD_SIGNAL=ON` to the cmake command if you are on a Linux Kernel mixed with Android, like on RK3588.
 
 ### Note about Box32
 
-Box32 is enabled by default, allowing 32bits process to be run with Box64. You can disable it by adding `-DBOX32=OFF` to the cmake command. Binfmt integration on 32bits binaries is also enabled by default. You can disable it by adding `-DBOX32_BINFMT=OFF` to the cmake command.
+Box32 is enabled by default, allowing 32-bit processes to be run with Box64. You can disable it by adding `-DBOX32=OFF` to the cmake command. Binfmt integration for 32-bit binaries is also enabled by default. You can disable it by adding `-DBOX32_BINFMT=OFF` to the cmake command.
 
 ### Box64EC and WOWBox64 for Wine on Linux
 
@@ -111,7 +111,7 @@ WOWBox64 needs pure x86 system DLLs. The x86 switch disables hybrid (CHPE) DLLs 
 
 ### Note about binfmt_misc on Android
 
-[binfmt_misc](https://en.wikipedia.org/wiki/Binfmt_misc) is a capability of the Linux kernel which allows arbitrary executable file formats to be recognized and passed to certain user space applications such as Box64 usually used with systemd but systems like Android can't run/use systemd so you will need to register Box64 manually, this will also work inside a CHRoot.
+[binfmt_misc](https://en.wikipedia.org/wiki/Binfmt_misc) is a capability of the Linux kernel that allows arbitrary executable file formats to be recognized and passed to certain user-space applications such as Box64. It is usually configured with systemd, but systems like Android cannot run systemd, so you will need to register Box64 manually; this will also work inside a chroot.
 ```
 sudo mount -t binfmt_misc none /proc/sys/fs/binfmt_misc
 sudo echo ':box64:M::\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00:\xff\xff\xff\xff\xff\xff\xff\x00\x00\x00\x00\xff\xff\xff\xff\xff\xfe\xff\xff\xff:/usr/local/bin/box64:' | sudo tee /proc/sys/fs/binfmt_misc/register
@@ -275,7 +275,7 @@ On a 64bit OS:
 
 #### for M1
 
-Only test on Asahi with Fedora, using the default "16K page" kernel
+Only tested on Asahi with Fedora, using the default "16K page" kernel.
 
 ```
 -D M1=1 -D CMAKE_BUILD_TYPE=RelWithDebInfo
@@ -315,7 +315,7 @@ On a 64bit OS:
 
 #### for Termux
 
-You must have ARM64 machine to build box64.
+You must have an ARM64 machine to build box64.
 
 ##### in CHRoot/PRoot
 
@@ -325,7 +325,7 @@ You must have ARM64 machine to build box64.
 
 ##### in Termux (Native)
 
-Note: Box64 in native termux is experimental and won't run linux binaries!
+Note: Box64 in native Termux is experimental and won't run Linux binaries!
 
 You also need `libandroid-sysv-semaphore` and `libandroid-spawn` libraries.
 
@@ -372,7 +372,7 @@ You can use `-DSAVE_MEM=ON` to build Box64 with memory-saving optimizations. Thi
 
 #### Build outside of a git repo
 
-Box64 uses git SHA1 to show last commit in version number, use `-DNOGIT=1` option when building outside of a git repo (for example, downloading a release source code zip from github).
+Box64 uses the git SHA1 to show the last commit in the version number; use `-DNOGIT=1` when building outside of a git repo (for example, when downloading a release source code zip from GitHub).
 
 #### Use faster linker
 
@@ -380,7 +380,7 @@ Add `-DWITH_MOLD=1` option when GNU ld is extremely slow. Then run `mold -run ma
 
 #### Build a statically linked box64
 
-You can now build box64 statically linked, with `-DSTATICBUILD` to use inside of a x86_64 chroot. Note that this version of box64 will only have the minimal wrapped libs, such as libc, libm and libpthread. Other libs (like libGL or libvulkan, SDL2, etc...) will use x86_64 versions. A static build is intended to be used in a docker image, or in a headless server. It is highly experimental, but feedback is always welcome.
+You can now build box64 statically linked with `-DSTATICBUILD` to use inside an x86_64 chroot. Note that this version of box64 will only have the minimal wrapped libs, such as libc, libm, and libpthread. Other libs (like libGL, libvulkan, SDL2, etc.) will use x86_64 versions. A static build is intended to be used in a Docker image or on a headless server. It is highly experimental, but feedback is always welcome.
 
 
 #### Build with musl
@@ -448,7 +448,7 @@ sudo apt install box64-generic-arm -y
 ## Cross-Compiling
 ----
 ### Set Up the Cross-Compiler
-For example, to compile Box64 for RISC-V on an x86 machine, you can get prebuilt GNU toolchain from the [riscv-gnu-toolchain](https://github.com/riscv-collab/riscv-gnu-toolchain/releases)
+For example, to compile Box64 for RISC-V on an x86 machine, you can get a prebuilt GNU toolchain from [riscv-gnu-toolchain](https://github.com/riscv-collab/riscv-gnu-toolchain/releases).
 
 ### Run CMake with Cross-Compilation Options
 Follow the per-platform compilation instructions to configure the CMake options for your target architecture.
@@ -457,7 +457,7 @@ In particular, you must specify the cross-compiler. For example:
 -DCMAKE_C_COMPILER=riscv64-unknown-linux-gnu-gcc  # Or whichever cross-compiler you use
 ```
 
-Be aware of potential glibc capability errors when choosing a cross-compiler.
+Be aware of potential glibc compatibility errors when choosing a cross-compiler.
 To avoid this, run `ldd --version` on your target machine to check its glibc version.
 
 ### Running tests with QEMU (optional)
@@ -465,7 +465,7 @@ To do a quick check, run:
 ```
 qemu-riscv64 -L path/to/your/riscv64/sysroot box64 --help
 ```
-You can run `dirname $(find -name libc.so.6)` to determine whether sysroot is provided by the prebuilt GNU toolchain or not.
+You can run `dirname $(find -name libc.so.6)` to determine whether a sysroot is provided by the prebuilt GNU toolchain or not.
 
 To run CTest-based tests under QEMU:
 ```
