@@ -323,7 +323,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             INST_NAME("RETN");
             // SETFLAGS(X_ALL, SF_SET_NODF);    // Hack, set all flags (to an unknown state...)
             if (BOX64DRENV(dynarec_safeflags)) {
-                READFLAGS(X_PEND); // lets play safe here too
+                READFLAGS(X_PEND); // play it safe here too
             }
             BARRIER(BARRIER_FLOAT);
             u16 = F16;
@@ -625,9 +625,9 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             NOTEST(x1);
             if (box64_wine && (u8 == 0x2D || u8 == 0x2C || u8 == 0x29)) {
                 INST_NAME("INT 29/2c/2d");
-                // lets do nothing
+                // do nothing
                 MESSAGE(LOG_INFO, "INT 29/2c/2d Windows interruption\n");
-                GETIP(ip, x7); // priviledged instruction, IP not updated
+                GETIP(ip, x7); // privileged instruction, IP not updated
                 STORE_XEMU_CALL(x3);
                 MOV32w(x1, u8);
                 CALL(const_native_int, -1, x1, 0);
@@ -668,7 +668,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 } else {
                     SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags in "don't care" state
                 }
-                GETIP(ip, x7); // priviledged instruction, IP not updated
+                GETIP(ip, x7); // privileged instruction, IP not updated
                 STORE_XEMU_CALL(x3);
                 CALL(const_native_priv, -1, 0, 0);
                 LOAD_XEMU_CALL();
@@ -1244,7 +1244,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
 #endif
             switch (tmp) {
                 case 3:
-                    SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags to "dont'care" state
+                    SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags in "don't care" state
                     SKIPTEST(x1);
                     BARRIER(BARRIER_FULL);
                     if (dyn->last_ip && (addr - dyn->last_ip < 0x800)) {
@@ -1310,7 +1310,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     if ((BOX64DRENV(dynarec_safeflags) > 1) || (ninst && dyn->insts[ninst - 1].x64.set_flags)) {
                         READFLAGS(X_PEND); // that's suspicious
                     } else {
-                        SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags to "dont'care" state
+                        SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags in "don't care" state
                     }
                     // regular call
                     GETRETADDR(addr, x2, x3);
@@ -1719,7 +1719,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             && dyn->insts[ninst - 1].x64.addr
                             && *(uint8_t*)(dyn->insts[ninst - 1].x64.addr) == 0xB8
                             && *(uint32_t*)(dyn->insts[ninst - 1].x64.addr + 1) == 0) {
-                            // hack for some protection that check a divide by zero actually trigger a divide by zero exception
+                            // Hack for protections that check whether a divide-by-zero actually triggers a divide-by-zero exception
                             MESSAGE(LOG_INFO, "Divide by 0 hack\n");
                             GETIP(ip, x7);
                             STORE_XEMU_CALL(x3);
@@ -1768,7 +1768,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             REMU(xRDX, xRAX, ed);
                             MV(xRAX, x2);
                         } else {
-                            GETEDH(x4, x1, 0); // get edd changed addr, so cannot be called 2 times for same op...
+                            GETEDH(x4, x1, 0); // GETED modifies addr, so it cannot be called twice for the same op...
                             if (BOX64ENV(dynarec_div0)) {
                                 BNE_MARK3(ed, xZR);
                                 GETIP_(ip, x7);
@@ -1843,7 +1843,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             REM(xRDX, xRAX, ed);
                             MV(xRAX, x2);
                         } else {
-                            GETEDH(x4, x1, 0); // get edd changed addr, so cannot be called 2 times for same op...
+                            GETEDH(x4, x1, 0); // GETED modifies addr, so it cannot be called twice for the same op...
                             if (BOX64ENV(dynarec_div0)) {
                                 BNEZ_MARKLOCK(ed);
                                 GETIP_(ip, x7);
@@ -1940,7 +1940,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                     PASS2IF ((BOX64DRENV(dynarec_safeflags) > 1) || ((ninst && dyn->insts[ninst - 1].x64.set_flags) || ((ninst > 1) && dyn->insts[ninst - 2].x64.set_flags)), 1) {
                         READFLAGS(X_PEND); // that's suspicious
                     } else {
-                        SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to put flag in "don't care" state
+                        SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags in "don't care" state
                     }
                     GETEDz(0);
                     if (BOX64DRENV(dynarec_callret) && BOX64DRENV(dynarec_bigblock) > 1) {
@@ -1999,7 +1999,7 @@ uintptr_t dynarec64_00_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         PASS2IF ((BOX64DRENV(dynarec_safeflags) > 1) || ((ninst && dyn->insts[ninst - 1].x64.set_flags) || ((ninst > 1) && dyn->insts[ninst - 2].x64.set_flags)), 1) {
                             READFLAGS(X_PEND); // that's suspicious
                         } else {
-                            SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to put flag in "don't care" state
+                            SETFLAGS(X_ALL, SF_SET_NODF, NAT_FLAGS_NOFUSION); // Hack to set flags in "don't care" state
                         }
                         SMREAD();
                         addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, NULL, 0, 0);

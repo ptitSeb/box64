@@ -75,7 +75,7 @@ void fpu_reset_scratch(dynarec_rv64_t* dyn)
     dyn->e.fpu_scratch = 0;
     dyn->e.vpu_scratch = 0;
 }
-// Get a x87 double reg
+// Get an x87 double reg
 int fpu_get_reg_x87(dynarec_rv64_t* dyn, int t, int n)
 {
     int i = X870;
@@ -87,7 +87,7 @@ int fpu_get_reg_x87(dynarec_rv64_t* dyn, int t, int n)
     dyn->e.news |= (1 << i);
     return EXTREG(i); // return a Dx
 }
-// Free a FPU reg
+// Free an FPU reg
 void extcache_free_reg(dynarec_rv64_t* dyn, int reg)
 {
     int idx = EXTIDX(reg);
@@ -244,7 +244,7 @@ static void extcache_promote_double_combined(dynarec_rv64_t* dyn, int ninst, int
             if (dyn->insts[ninst].x87precision) dyn->need_x87check = 2;
             if (!dyn->insts[ninst].e.barrier)
                 extcache_promote_double_internal(dyn, ninst - 1, maxinst, a - dyn->insts[ninst].e.stack_push);
-            // go forward is combined is not pop'd
+            // Go forward if combined is not popped
             if (a - dyn->insts[ninst].e.stack_pop >= 0)
                 if (!dyn->insts[ninst + 1].e.barrier)
                     extcache_promote_double_forward(dyn, ninst + 1, maxinst, a - dyn->insts[ninst].e.stack_pop);
@@ -256,7 +256,7 @@ static void extcache_promote_double_internal(dynarec_rv64_t* dyn, int ninst, int
     if (dyn->insts[ninst + 1].e.barrier)
         return;
     while (ninst >= 0) {
-        a += dyn->insts[ninst].e.stack_pop; // adjust Stack depth: add pop'd ST (going backward)
+        a += dyn->insts[ninst].e.stack_pop; // Adjust stack depth: add popped ST (going backward)
         int i = extcache_get_st_f_i64(dyn, ninst, a);
         // if(dyn->need_dump) dynarec_log(LOG_NONE, "extcache_promote_double_internal, ninst=%d, a=%d st=%d:%d, i=%d\n", ninst, a, dyn->insts[ninst].e.stack, dyn->insts[ninst].e.stack_next, i);
         if (i < 0) return;
@@ -303,7 +303,7 @@ static void extcache_promote_double_forward(dynarec_rv64_t* dyn, int ninst, int 
             // if(dyn->need_dump) dynarec_log(LOG_NONE, "extcache_promote_double_forward, ninst=%d combined %d/%d vs %d with st %d\n", ninst, dyn->insts[ninst].e.combined1 ,dyn->insts[ninst].e.combined2, a, dyn->insts[ninst].e.stack);
             extcache_promote_double_combined(dyn, ninst, maxinst, a);
         }
-        a -= dyn->insts[ninst].e.stack_pop; // adjust Stack depth: remove pop'd ST (going forward)
+        a -= dyn->insts[ninst].e.stack_pop; // Adjust stack depth: remove popped ST (going forward)
         if (dyn->insts[ninst].x64.has_next && !dyn->insts[ninst].e.barrier)
             ++ninst;
         else
@@ -377,10 +377,10 @@ int fpuCacheNeedsTransform(dynarec_rv64_t* dyn, int ninst)
     if (i2 < 0)
         return 1;
     if ((dyn->insts[i2].x64.barrier & BARRIER_FLOAT))
-        // if the barrier as already been apply, no transform needed
+        // If the barrier has already been applied, no transform is needed
         return ((dyn->insts[ninst].x64.barrier & BARRIER_FLOAT)) ? 0 : (isCacheEmpty(dyn, ninst) ? 0 : 1);
     int ret = 0;
-    // Check if ninst can be compatible to i2
+    // Check if ninst is compatible with i2
     if (dyn->e.stack_next != dyn->insts[i2].e.stack - dyn->insts[i2].e.stack_push) {
         return 1;
     }
@@ -795,7 +795,7 @@ void print_opcode(dynarec_native_t* dyn, int ninst, uint32_t opcode)
     dynarec_log_prefix(0, LOG_NONE, "\t%08x\t%s\n", opcode, rv64_print(opcode, (uintptr_t)dyn->block));
 }
 
-// x87 stuffs
+// x87 helpers
 static void x87_reset(extcache_t* e)
 {
     for (int i = 0; i < 8; ++i)

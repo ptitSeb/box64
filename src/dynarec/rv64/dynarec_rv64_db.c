@@ -212,10 +212,10 @@ uintptr_t dynarec64_DB(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 addr = geted(dyn, addr, ninst, nextop, &ed, x1, x2, &fixedaddress, rex, NULL, 8, 0);
                 if ((PK(0) == 0xDB && ((PK(1) >> 3) & 7) == 7) || (!rex.is32bits && PK(0) >= 0x40 && PK(0) <= 0x4f && PK(1) == 0xDB && ((PK(2) >> 3) & 7) == 7)) {
                     NOTEST(x5);
-                    // the FLD is immediatly followed by an FSTP
+                    // FLD is immediately followed by an FSTP
                     LD(x5, ed, fixedaddress + 0);
                     LH(x6, ed, fixedaddress + 8);
-                    // no persistant scratch register, so unrool both instruction here...
+                    // no persistent scratch register, so unroll both instructions here...
                     MESSAGE(LOG_DUMP, "\tHack: FSTP tbyte\n");
                     nextop = F8; // 0xDB or rex
                     if (!rex.is32bits && nextop >= 0x40 && nextop <= 0x4f) {

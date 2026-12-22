@@ -72,7 +72,7 @@ typedef struct arch_arch_s
     SUPER()
     #undef GO
     uint16_t unaligned:1;
-    uint16_t seq:10;    // how many instruction on the same values
+    uint16_t seq:10;    // how many instructions share the same values
     int16_t rsp;        // pending rsp offset at the end of this instruction
     uint16_t up32;      // GPRs with pending 32-bit zero-up at the end of this instruction
 } arch_arch_t;
@@ -210,7 +210,7 @@ size_t get_size_arch(dynarec_rv64_t* dyn)
         }
     }
     if(nseq==1 && !last)
-        return 0;   //empty, no flags, no nothing
+        return 0;   // Empty: no flags, nothing saved
     return sz;
 }
 

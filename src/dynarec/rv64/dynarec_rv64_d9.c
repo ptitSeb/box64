@@ -169,7 +169,7 @@ uintptr_t dynarec64_D9(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                     v1 = dyn->e.x87reg[i1];
                     FMVXD(x2, v1);
                 }
-                // get exponant in x1
+                // get exponent in x1
                 SRLI(x1, x2, 20 + 32);
                 ANDI(x1, x1, 0x7ff); // 0x7ff
                 BNEZ_MARK(x1);       // not zero or denormal

@@ -69,7 +69,7 @@ void emit_add32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
             SRLI(s3, s3, rex.w ? 62 : 30);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -164,7 +164,7 @@ void emit_add32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
             SRLI(s3, s3, rex.w ? 62 : 30);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -218,7 +218,7 @@ void emit_add16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
             SRLI(s3, s3, 14);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -271,7 +271,7 @@ void emit_add8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
             SRLI(s3, s3, 6);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -329,7 +329,7 @@ void emit_add8c(dynarec_rv64_t* dyn, int ninst, int s1, int c, int s2, int s3, i
             SRLI(s3, s3, 6);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -636,7 +636,7 @@ void emit_inc8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4)
             SRLI(s3, s3, 6);
             SRLI(s2, s3, 1);
             XOR(s3, s3, s2);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s4);
         }
     }
@@ -689,7 +689,7 @@ void emit_dec8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4)
             SRLI(s3, s3, 6);
             SRLI(s2, s3, 1);
             XOR(s3, s3, s2);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s4);
         }
     }
@@ -740,7 +740,7 @@ void emit_inc32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
             SRLI(s3, s3, rex.w ? 62 : 30);
             SRLI(s2, s3, 1);
             XOR(s3, s3, s2);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s4);
         }
     }
@@ -797,7 +797,7 @@ void emit_dec32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
             SRLI(s3, s3, rex.w ? 62 : 30);
             SRLI(s2, s3, 1);
             XOR(s3, s3, s2);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s4);
         }
     }
@@ -853,7 +853,7 @@ void emit_inc16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
             SRLI(s3, s3, 14);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -907,7 +907,7 @@ void emit_dec16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
             SRLI(s3, s3, 14);
             SRLI(s2, s3, 1);
             XOR(s3, s3, s2);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -1006,7 +1006,7 @@ void emit_adc8(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, i
             SRLI(s3, s3, 6);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -1392,7 +1392,7 @@ void emit_adc16(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int s4, 
             SRLI(s3, s3, 14);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }
@@ -1497,7 +1497,7 @@ void emit_adc32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
             SRLI(s3, s3, rex.w ? 62 : 30);
             SRLI(s4, s3, 1);
             XOR(s3, s3, s4);
-            ANDI(s3, s3, 1); // OF: xor of two MSB's of cc
+            ANDI(s3, s3, 1); // OF: xor of two MSBs of cc
             SET_FLAGS_NEZ(s3, F_OF2, s5);
         }
     }

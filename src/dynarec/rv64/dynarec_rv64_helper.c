@@ -43,7 +43,7 @@ static void rv64_mov_emit_word(void* p, uint32_t insn)
     EMIT(insn);
 }
 
-/* setup r2 to address pointed by ED, also fixaddress is an optionnal delta in the range [-absmax, +absmax], with delta&mask==0 to be added to ed for LDR/STR */
+/* Set up r2 to the address pointed to by ED; fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */
 uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int* l, int i12, int delta)
 {
     MAYUSE(dyn);
@@ -567,7 +567,7 @@ void ret_to_next(dynarec_rv64_t* dyn, uintptr_t ip, int ninst, rex_t rex)
             doLeaveBlock(dyn, ninst, x4, x5, x7);
         BNE(x6, xRIP, 2 * 4); // is it the right address?
         BR(xRA);
-        // not the correct return address, regular jump, but purge the stack first, it's unsync now...
+        // Not the correct return address: do a regular jump, but purge the stack first since it is out of sync
         LD(xSP, xEmu, offsetof(x64emu_t, xSPSave));
         ADDI(xSP, xSP, -16);
     }
@@ -742,10 +742,10 @@ void call_n(dynarec_rv64_t* dyn, int ninst, void* fnc, int w, uintptr_t retaddr)
         }
     }
     // native call
-    TABLE64_(x3, *(uintptr_t*)fnc); // using x16 as scratch regs for call address
+    TABLE64_(x3, *(uintptr_t*)fnc); // Using x16 as scratch reg for call address
     // Note that if need_reloc is active, the TABLE64 will trigger cancel block,
-    // because native function might be very different on a next run: different function address, different brick, different everything basicaly
-    // and we don't have a relocation mecanism here, it's too complex
+    // because native functions might differ on the next run: different function address, different brick, different everything basically
+    // and we don't have a relocation mechanism here, it's too complex
     CSRRWI(xZR, 0, 0x002);
     JALR(xRA, x3);
     simd_sync_rounding(dyn, ninst, x2, x3);
@@ -839,7 +839,7 @@ int extcache_st_coherency(dynarec_rv64_t* dyn, int ninst, int a, int b)
 }
 
 // On step 1, Float/Double for ST is actually computed and back-propagated
-// On step 2-3, the value is just read for inst[...].n.neocache[..]
+// On steps 2-3, the value is just read from inst[...].e.extcache[..]
 // the reg returned is *2 for FLOAT
 int x87_do_push(dynarec_rv64_t* dyn, int ninst, int s1, int t)
 {
@@ -934,7 +934,7 @@ void x87_do_pop(dynarec_rv64_t* dyn, int ninst, int s1)
         ++dyn->e.poped;
         if (dyn->e.pushed)
             --dyn->e.pushed;
-        // move all regs in cache, poping ST0
+        // Move all regs in cache, popping ST0
         internal_x87_dopop(dyn);
     } while (internal_x87_dofree(dyn));
 }
@@ -1030,7 +1030,7 @@ void x87_purgecache(dynarec_rv64_t* dyn, int ninst, int next, int s1, int s2, in
         dyn->e.stack_next = 0;
         dyn->e.tags = 0;
 #if STEP < 2
-        // refresh the cached valued, in case it's a purge outside a instruction
+        // Refresh the cached value, in case this is a purge outside an instruction
         dyn->insts[ninst].e.barrier = 1;
         dyn->e.pushed = 0;
         dyn->e.poped = 0;
@@ -1438,7 +1438,7 @@ int x87_setround(dynarec_rv64_t* dyn, int ninst, int s1, int s2)
     J(8);
     ADDI(s1, xZR, 1);
     // transform done (is there a faster way?)
-    FSRM(s1, s1); // exange RM with current
+    FSRM(s1, s1); // exchange RM with current
     return s1;
 }
 
@@ -1476,7 +1476,7 @@ static int isx87Empty(dynarec_rv64_t* dyn)
     return 1;
 }
 
-// forget ext register for a MMX reg, does nothing if the regs is not loaded
+// Forget ext register for an MMX reg; does nothing if the reg is not loaded
 void mmx_forget_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a)
 {
     mmx_flush_reg_preserve_vtype(dyn, ninst, s1, a);
@@ -1569,7 +1569,7 @@ static void mmx_transfer_reg(dynarec_rv64_t* dyn, int ninst, int s1, int a)
     return;
 }
 
-// get float register for a MMX reg, create the entry if needed
+// Get float register for an MMX reg, creating the entry if needed
 int mmx_get_reg(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     if (!dyn->e.x87stack && isx87Empty(dyn))
@@ -1588,7 +1588,7 @@ int mmx_get_reg(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a)
     return dyn->e.mmxcache[a].reg;
 }
 
-// get vector register for a MMX reg, create the entry if needed
+// Get vector register for an MMX reg, creating the entry if needed
 int mmx_get_reg_vector(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     if (!dyn->e.x87stack && isx87Empty(dyn))
@@ -1611,7 +1611,7 @@ int mmx_get_reg_vector(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, i
     return dyn->e.mmxcache[a].reg;
 }
 
-// get float register for a MMX reg, but don't try to synch it if it needed to be created
+// Get float register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     if (!dyn->e.x87stack && isx87Empty(dyn))
@@ -1627,7 +1627,7 @@ int mmx_get_reg_empty(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, in
     return dyn->e.mmxcache[a].reg = fpu_get_reg_emm(dyn, EXT_CACHE_MM, a);
 }
 
-// get vector register for a MMX reg, but don't try to synch it if it needed to be created
+// Get vector register for an MMX reg, without syncing it if it had to be created
 int mmx_get_reg_empty_vector(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3, int a)
 {
     if (!dyn->e.x87stack && isx87Empty(dyn))
@@ -1704,7 +1704,7 @@ static void mmx_reflectcache(dynarec_rv64_t* dyn, int ninst, int s1)
 
 void fpu_pushcache(dynarec_rv64_t* dyn, int ninst, int s1, int not07)
 {
-    // for float registers, we might lost f0..f7, f10..f17 and f28..f31, that means
+    // For float registers, we might lose f0..f7, f10..f17, and f28..f31, which means
     // for extcache, we're saving 0..7 (SSE), 18..23 (MMX).
     int start = not07 ? 8 : 0;
     int n = 0;
@@ -2141,7 +2141,7 @@ static void fp_cache_transform(dynarec_rv64_t* dyn, int ninst, int s1, int s2, i
                 if ((j = findCacheSlot(dyn, ninst, cache_i2.extcache[i].t, cache_i2.extcache[i].n, &cache)) == -1)
                     loadCache(dyn, ninst, stack_cnt, s1, s2, s3, &s1_val, &s2_val, &s3_top, &cache, i, cache_i2.extcache[i].t, cache_i2.extcache[i].n);
                 else {
-                    // it's here, lets swap if needed
+                    // It's here; swap if needed
                     if (j != i)
                         swapCache(dyn, ninst, s1, i, j, &cache);
                 }
@@ -2212,7 +2212,7 @@ static void flagsCacheTransform(dynarec_rv64_t* dyn, int ninst, int s1)
     int jmp = dyn->insts[ninst].x64.jmp_insts;
     if (jmp < 0)
         return;
-    if (dyn->insts[ninst].f_exit == dyn->insts[jmp].f_entry) // flags will be fully known, nothing we can do more
+    if (dyn->insts[ninst].f_exit == dyn->insts[jmp].f_entry) // Flags are fully known; nothing more to do
         return;
     if (dyn->insts[jmp].df_notneeded && !(dyn->insts[jmp].f_entry == status_none && dyn->insts[ninst].f_exit != status_none))
         return;
@@ -2480,7 +2480,7 @@ void fpu_reset_cache(dynarec_rv64_t* dyn, int ninst, int reset_n)
 #endif // HAVE_TRACE
 }
 
-// propagate ST stack state, especial stack pop that are deferred
+// Propagate ST stack state, especially deferred stack pops
 void fpu_propagate_stack(dynarec_rv64_t* dyn, int ninst)
 {
     if (dyn->e.stack_pop) {

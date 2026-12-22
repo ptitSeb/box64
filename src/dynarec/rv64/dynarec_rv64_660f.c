@@ -73,7 +73,7 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             nextop = F8;
             GETGX();
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -87,7 +87,7 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             nextop = F8;
             GETGX();
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -122,7 +122,7 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             nextop = F8;
             GETGX();
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -136,7 +136,7 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             nextop = F8;
             GETGX();
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }

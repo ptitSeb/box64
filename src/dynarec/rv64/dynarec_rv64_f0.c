@@ -564,7 +564,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     nextop = F8;
                                     addr = geted(dyn, addr, ninst, nextop, &wback, x1, x2, &fixedaddress, rex, LOCK_LOCK, 0, 0);
                                     ANDI(xFlags, xFlags, ~(1 << F_ZF));
-                                    // there is no atomic move on 16bytes, so implement it with mutex
+                                    // there is no atomic 16-byte move, so implement it with a mutex
                                     LD(x7, xEmu, offsetof(x64emu_t, context));
                                     MOV32w(x3, offsetof(box64context_t, mutex_16b));
                                     ADD(x7, x7, x3);
@@ -633,7 +633,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 MARK;
                 SLLI(x3, x3, 3);
                 ANDI(x1, wback, ~3); // aligning address (into scratch, wback may be a live guest reg)
-                SLL(x2, x2, x3);     // x2 = extented Gb
+                SLL(x2, x2, x3);     // x2 = extended Gb
                 MARK2;
                 ADDI(x4, xZR, 0xff); // x4 = byte mask (recomputed on SC retry: x4/x5 are clobbered in the loop)
                 SLL(x4, x4, x3);
@@ -643,7 +643,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 AND(x6, x6, x5);    // x6 = clear Ed.b[dest]
                 ADDW(x5, x7, x2);
                 ANDI(x4, xFlags, 1 << F_CF);
-                SLL(x4, x4, x3);  // extented
+                SLL(x4, x4, x3);  // extended
                 ADDW(x5, x5, x4); // x5 = adc
                 ADDI(x4, xZR, 0xff);
                 SLL(x4, x4, x3);

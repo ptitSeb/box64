@@ -86,7 +86,7 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             SET_ELEMENT_WIDTH(x1, VECTOR_SEW64);
             GETGX_vector(v0, 1, VECTOR_SEW64);
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -180,7 +180,7 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             SET_ELEMENT_WIDTH(x1, VECTOR_SEW64);
             GETGX_vector(v0, 1, VECTOR_SEW64);
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
@@ -197,7 +197,7 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             SET_ELEMENT_WIDTH(x1, VECTOR_SEW64);
             GETGX_vector(v0, 1, VECTOR_SEW64);
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }

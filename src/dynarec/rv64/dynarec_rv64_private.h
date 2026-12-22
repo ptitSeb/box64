@@ -76,14 +76,14 @@ typedef struct extcache_s {
     int8_t              stack_push;
     uint8_t             combined1;
     uint8_t             combined2;
-    uint8_t             swapped;        // the combined reg were swapped
+    uint8_t             swapped;        // the combined regs were swapped
     uint8_t             barrier;        // is there a barrier at instruction epilog?
     uint8_t             pushed;         // positive pushed value (to check for overflow)
-    uint8_t             poped;          // positive poped value (to check for underflow)
+    uint8_t             poped;          // positive popped value (to check for underflow)
     uint32_t            news;           // bitmask, new physical cache slots for this instruction
     ext_cache_t         olds[24];       // cache descriptors changed or removed by this instruction
     // fpu cache
-    int8_t              x87cache[8];    // cache status for the 8 x87 register behind the fpu stack
+    int8_t              x87cache[8];    // cache status for the 8 x87 registers behind the FPU stack
     int8_t              x87reg[8];      // reg used for x87cache entry
     int16_t             tags;           // similar to fpu_tags
     mmx_cache_t         mmxcache[8];    // cache status for the 8 MMX registers
@@ -92,7 +92,7 @@ typedef struct extcache_s {
     sse_cache_t         ssecache[16];   // cache status for the 16 SSE(2) registers
     int8_t              fpuused[32];    // all double reg from fpu, used by x87, mmx, sse and avx
     int8_t              x87stack;       // cache stack counter
-    int8_t              mmxcount;       // number of mmx register used (not both mmx and x87 at the same time)
+    int8_t              mmxcount;       // number of MMX registers used (MMX and x87 are mutually exclusive)
     int8_t              fpu_scratch;    // scalar FP scratch counter
     uint16_t            vpu_scratch;    // RVV scratch registers v1-v15 in use
 } extcache_t;
@@ -162,8 +162,8 @@ typedef struct instruction_rv64_s {
     uint16_t            nat_next_inst;
     uint32_t            nat_flags_live; // host GPR operands live at this instruction's entry
     flagcache_t         f_exit;     // flags status at end of instruction
-    extcache_t          e;          // extcache at end of instruction (but before poping)
-    flagcache_t         f_entry;    // flags status before the instruction begin
+    extcache_t          e;          // extcache at end of instruction (before popping)
+    flagcache_t         f_entry;    // flags status before the instruction begins
     uint64_t            simd_zero_gen, simd_zero_kill, simd_zero_in;
     uint64_t            simd_read, simd_defs; // regional architectural effects
     uint64_t            simd_live;  // incoming regions read before definition
@@ -191,13 +191,13 @@ typedef struct dynarec_rv64_s {
     int32_t             cap;
     uintptr_t           start;      // start of the block
     uintptr_t           end;        // maximum end of the block (only used in pass0)
-    uint32_t            isize;      // size in byte of x64 instructions included
-    uint32_t            prefixsize; // size in byte of the prefix of the block
+    uint32_t            isize;      // size in bytes of x64 instructions included
+    uint32_t            prefixsize; // size in bytes of the prefix of the block
     void*               block;      // memory pointer where next instruction is emitted
     uintptr_t           native_start;  // start of the riscv code
     size_t              native_size;   // size of emitted riscv code
     uintptr_t           last_ip;    // last set IP in RIP (or NULL if unclean state) TODO: move to a cache something
-    uint64_t*           table64;   // table of 64bits value
+    uint64_t*           table64;   // table of 64-bit values
     int                 table64size;// size of table (will be appended at end of executable code)
     int                 table64cap;
     uintptr_t           tablestart;
@@ -212,12 +212,12 @@ typedef struct dynarec_rv64_s {
     int                 jmp_cap;
     struct dynarec_workspace_s* workspace;
     int                 peeking_flags;
-    int*                predecessor;// single array of all predecessor
+    int*                predecessor;// single array of all predecessors
     dynablock_t*        dynablock;
     instsize_t*         instsize;
     size_t              insts_size; // size of the instruction size array (calculated)
     int                 callret_size;   // size of the array
-    callret_t*          callrets;   // array of callret return, with NOP / UDF depending if the block is clean or dirty
+    callret_t*          callrets;   // array of callret returns, with NOP / UDF depending on whether the block is clean or dirty
     uint8_t             smwrite;    // for strongmem model emulation
     uintptr_t           forward;    // address of the last end of code while testing forward
     uintptr_t           forward_to; // address of the next jump to (to check if everything is ok)
@@ -239,7 +239,7 @@ typedef struct dynarec_rv64_s {
     box64env_t*         env;
 } dynarec_rv64_t;
 
-// v0 is hardware wired to vector mask register, which should be always reserved
+// v0 is hardwired as the vector mask register, so it should always be reserved
 // convert idx (0..23) to reg index
 #define EXTREG(A) (((A) < 16) ? (16 + (A)) : ((A) - 8))
 // convert reg index (8..31) to idx (0..23)
@@ -265,8 +265,8 @@ int get_first_jump(dynarec_rv64_t *dyn, int next);
 int get_first_jump_addr(dynarec_rv64_t *dyn, uintptr_t next);
 int is_nops(dynarec_rv64_t *dyn, uintptr_t addr, int n);
 
-int isTable64(dynarec_rv64_t *dyn, uint64_t val); // return 1 if val already in Table64
-int Table64(dynarec_rv64_t *dyn, uint64_t val, int pass);  // add a value to table64 (if needed) and gives back the imm19 to use in LDR_literal
+int isTable64(dynarec_rv64_t *dyn, uint64_t val); // Return 1 if val is already in Table64
+int Table64(dynarec_rv64_t *dyn, uint64_t val, int pass);  // Add a value to table64 (if needed) and return the imm19 to use in LDR_literal
 
 void CreateJmpNext(void* addr, void* next);
 

@@ -90,7 +90,7 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip,
             INST_NAME("VMOVLPD Gx, Vx, Eq");
             nextop = F8;
             if (MODREG) {
-                // access register instead of memory is bad opcode!
+                // accessing a register instead of memory is an invalid opcode!
                 DEFAULT;
                 return addr;
             }
