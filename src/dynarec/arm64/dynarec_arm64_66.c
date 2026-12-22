@@ -671,7 +671,7 @@ uintptr_t dynarec64_66(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0x8B:
             INST_NAME("MOV Gw, Ew");
             nextop = F8;
-            GETGD;  // don't need GETGW neither
+            GETGD;  // don't need GETGW either
             if(MODREG) {
                 ed = TO_NAT((nextop & 7) + (rex.b << 3));
                 if(ed!=gd) {
@@ -781,7 +781,7 @@ uintptr_t dynarec64_66(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
         case 0x99:
             INST_NAME("CWD");
             SXTHw(x1, xRAX);    // sign extend ax to x1
-            BFXILx(xRDX, x1, 16, 16);   // insert high 16bits of x1 as low DX
+            BFXILx(xRDX, x1, 16, 16);   // insert upper 16 bits of x1 into low DX
             break;
         case 0x9C:
             INST_NAME("PUSHF");

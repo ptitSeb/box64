@@ -110,7 +110,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MARK;   // unaligned! also, not enough
                     LDRxw_U12(x1, wback, 0);
                     LDAXRB(x4, wback);
-                    SUBxw_UXTB(x4, x4, x1); // substract with the byte only
+                    SUBxw_UXTB(x4, x4, x1); // subtract using the byte only
                     CBNZw_MARK(x4); // jump if different
                     ADDxw_REG(x4, x1, gd);
                     STLXRB(x3, x4, wback);
@@ -196,7 +196,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             SETFLAGS(X_CF, SF_SUBSET);
                         }
                         GETGD;
-                        // Will fetch only 1 byte, to avoid alignment issue
+                        // Fetch only 1 byte to avoid alignment issues
                         ANDw_mask(x2, gd, 0, 0b00010);  //mask=0x000000007
                         addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 0);
                         ASRxw(x1, gd, 3); // r1 = (gd>>3)
@@ -369,7 +369,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             SETFLAGS(X_CF, SF_SUBSET);
                         }
                         GETGD;
-                        // Will fetch only 1 byte, to avoid alignment issue
+                        // Fetch only 1 byte to avoid alignment issues
                         ANDw_mask(x2, gd, 0, 0b00010);  //mask=0x000000007
                         addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 0);
                         ASRxw(x1, gd, 3); // r1 = (gd>>3)
@@ -422,7 +422,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             } else {
                                 SETFLAGS(X_CF, SF_SUBSET);
                             }
-                            // Will fetch only 1 byte, to avoid alignment issue
+                            // Fetch only 1 byte to avoid alignment issues
                             addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 1);
                             u8 = F8;
                             if(u8>>3) {
@@ -545,7 +545,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             SETFLAGS(X_CF, SF_SUBSET);
                         }
                         GETGD;
-                        // Will fetch only 1 byte, to avoid alignment issue
+                        // Fetch only 1 byte to avoid alignment issues
                         ANDw_mask(x2, gd, 0, 0b00010);  //mask=0x000000007
                         addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 0);
                         ASRxw(x1, gd, 3); // r1 = (gd>>3)
@@ -780,7 +780,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             if (!aligned) {
                                 MARK2;
                                 if(rex.w && BOX64DRENV(dynarec_safeflags)>1) {
-                                    // unaligned memory cause a GPF
+                                    // unaligned memory causes a GPF
                                     STORE_XEMU_CALL(xRIP);
                                     CALL_S(const_native_gpf, -1);
                                     LOAD_XEMU_CALL(xRIP);
