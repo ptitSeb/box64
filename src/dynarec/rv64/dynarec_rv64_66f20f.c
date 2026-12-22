@@ -50,7 +50,7 @@ uintptr_t dynarec64_66F20F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, in
     static const int8_t round_round[] = { RD_RNE, RD_RDN, RD_RUP, RD_RTZ };
 
     switch (opcode) {
-        case 0x38: // these are some more SSSE4.2+ opcodes
+        case 0x38: // these are some more SSE4.2+ opcodes
             opcode = F8;
             switch (opcode) {
                 case 0xF1:
