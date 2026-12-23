@@ -29,7 +29,7 @@ prepare() {
 		_piversion=3	
 	else
 		# This RPI is not supported or this device is not a pi.
-		# We should cancel then the build.
+		# We should then cancel the build.
 		echo -e "\033[01m\033[01;31m==> ERROR:\033[00;01m Your device is not supported! This script is for RPi model 4/3 (2/1/0 isn't supported).\033[00m"
 		exit 1
 	fi
