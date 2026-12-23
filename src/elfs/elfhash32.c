@@ -21,10 +21,12 @@
 static int SymbolMatch(elfheader_t* h, uint32_t i, int ver, const char* vername, int local, int veropt)
 {
     int version = h->VerSym?((Elf32_Half*)((uintptr_t)h->VerSym+h->delta))[i]:-1;
+    if(ver==-1)
+        return version==-1 || !(version&0x8000);
     if(version!=-1) version &=0x7fff;
     const char* symvername = GetSymbolVersion(h, version);
     Elf32_Half flags = GetSymbolVersionFlag(h, version);
-    if(ver==-1 || version==-1)
+    if(version==-1)
         return 1;
     if(version==0 && !local)
         return 0;
