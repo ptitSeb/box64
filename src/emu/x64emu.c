@@ -1682,7 +1682,11 @@ void free_tlsdatasize(void* p)
     if(!p)
         return;
     tlsdatasize_t *data = (tlsdatasize_t*)p;
-    actual_free(data->ptr);
+    if(data->mapping_size) {
+        box_munmap(data->ptr, data->mapping_size);
+        freeProtection((uintptr_t)data->ptr, data->mapping_size);
+    } else
+        actual_free(data->ptr);
     actual_free(p);
 }
 
