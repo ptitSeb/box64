@@ -862,6 +862,7 @@
 #() lFpbp_L -> lFpBL
 #() LEpBp_i -> LEpBi
 #() LFpbp_i -> LFpBi
+#() pEEpBp_ -> pEEpB
 #() pFuXbl_ -> pFuXB
 #() pFpibp_ -> pFpiB
 #() pFpubl_ -> pFpuB
@@ -2113,6 +2114,7 @@
 #() vFXiLLpiipi -> vFXiLLpiipi
 #() vFXLiiipiii -> vFXLiiipiii
 #() iFEpuippupp -> iFEpuippupp
+#() iEEpupuuuuu -> iEEpupuuuuu
 #() iFEXLLLiipi -> iFEXLLLiipi
 #() iFiuuuppppu -> iFiuuuppppu
 #() iFuiiuuiiip -> iFuiiuuiiip
@@ -2251,6 +2253,7 @@
 #!defined(HAVE_LD80BITS) KEKK -> KEKK
 #!defined(HAVE_LD80BITS) KFKp -> KFKp
 #!defined(HAVE_LD80BITS) KEKp -> KEKp
+#!defined(HAVE_LD80BITS) KEpBp_ -> KEpB
 #!defined(HAVE_LD80BITS) KEpBp_a -> KEpBa
 #defined(WINLATOR_GLIBC) pEipi -> pEipi
 #!defined(WINLATOR_GLIBC) pEEipi -> pEEipi
@@ -2617,6 +2620,9 @@ wrappedlibc:
   - gmtime_r
   - localtime_r
 - SEpp:
+- KEpBp_:
+  - strtold
+- pEpBp_:
 - iErLL_BLL_:
 - iEiBUUUULLLLLLLLLLLLLL_:
   - __getrusage64
@@ -2791,6 +2797,7 @@ wrappedlibc:
 - iEpLiLppp:
 - iFpuippupp:
   - gethostbyaddr_r
+- iEpupuuuuu:
 wrappedlibcups:
 - iFp:
   - cupsGetDests

@@ -1715,6 +1715,7 @@ GOW(strerror_r, tEipL)
 // strfmon_l    // Weak
 // strfry
 GO(strftime, LEpLpriiiiiiiiilt_)
+GOM(strfromf128, iEEpupuuuuu)   //%% the __float128 is 16-byte aligned on the stack, after a padding
 GO(__strftime_l, LEpLpriiiiiiiiilt_a)
 GOW(strftime_l, LEpLpriiiiiiiiilt_a)
 GO(__strlcpy_chk, LEppLL)
@@ -1755,6 +1756,7 @@ GO(__strtod_l, dEpBp_a)
 GOW(strtod_l, dEpBp_a)
 GO(strtof, fEpBp_)
 GO(__strtof_internal, fEpBp_p)
+GOS(strtof128, pEEpBp_)    //%% return a __float128, so its address is on the stack, as a shadow 1st element
 GO(__strtof_l, fEpBp_a)
 //GOW(strtof_l, fEppu)
 //GO(strtoimax, IEppi)
@@ -1769,7 +1771,7 @@ GOM(strtol, lEpBp_i)    //%%,noE
 GO(__strtold_l, DEpBp_a)
 GOW(strtold_l, DEpBp_a)
 #else
-//GO(strtold, KEpp)
+GO2(strtold, KEpBp_, strtod)
 //GO2(__strtold_internal, KEppi, __strtod_internal)
 GO2(__strtold_l, KEpBp_a, __strtod_l)
 GOW2(strtold_l, KEpBp_a, strtod_l)

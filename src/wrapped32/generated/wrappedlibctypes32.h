@@ -67,6 +67,8 @@ typedef void* (*pEpi_t)(void*, int32_t);
 typedef void* (*pEpL_t)(void*, uintptr_t);
 typedef void* (*pEpp_t)(void*, void*);
 typedef void* (*SEpp_t)(void*, void*);
+typedef double (*KEpBp__t)(void*, struct_p_t*);
+typedef void* (*pEpBp__t)(void*, struct_p_t*);
 typedef int32_t (*iErLL_BLL__t)(struct_LL_t*, struct_LL_t*);
 typedef int32_t (*iEiBUUUULLLLLLLLLLLLLL__t)(int32_t, struct_UUUULLLLLLLLLLLLLL_t*);
 typedef void (*vEipp_t)(int32_t, void*, void*);
@@ -162,6 +164,7 @@ typedef int32_t (*iFpippupp_t)(void*, int32_t, void*, void*, uint32_t, void*, vo
 typedef int32_t (*iEpippppp_t)(void*, int32_t, void*, void*, void*, void*, void*);
 typedef int32_t (*iEpLiLppp_t)(void*, uintptr_t, int32_t, uintptr_t, void*, void*, void*);
 typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t, void*, void*);
+typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 #define SUPER() ADDED_FUNCTIONS() \
 	GO(__cxa_pure_virtual, vFv_t) \
@@ -250,6 +253,7 @@ typedef int32_t (*iFpuippupp_t)(void*, uint32_t, int32_t, void*, void*, uint32_t
 	GO(getservbyname, pEpp_t) \
 	GO(gmtime_r, pEpp_t) \
 	GO(localtime_r, pEpp_t) \
+	GO(strtold, KEpBp__t) \
 	GO(__getrusage64, iEiBUUUULLLLLLLLLLLLLL__t) \
 	GO(vsyslog, vEipp_t) \
 	GO(syslog, vEipV_t) \

@@ -39,6 +39,7 @@
 #include <sys/uio.h>
 #include <grp.h>
 #include <sys/sysinfo.h>
+#include <float.h>
 #include <sys/time.h>
 #include <regex.h>
 #include <sys/prctl.h>
@@ -1711,6 +1712,32 @@ EXPORT int32_t my32_ftw(x64emu_t* emu, void* pathname, void* B, int32_t nopenfd)
 EXPORT int32_t my32_nftw(x64emu_t* emu, void* pathname, void* B, int32_t nopenfd, int32_t flags)
 {
     return nftw(pathname, findnftwFct(B), nopenfd, flags);
+}
+
+// i386 __float128 is the host long double on aarch64, riscv64 and loongarch64
+EXPORT void* my32_strtof128(x64emu_t* emu, void* p, void* s, char** endp)
+{
+#if LDBL_MANT_DIG == 113
+    long double v = strtold(s, endp);
+#else
+    _Float128 v = strtof128(s, endp);
+#endif
+    memcpy(p, &v, 16);
+    return p;
+}
+
+EXPORT int my32_strfromf128(x64emu_t* emu, void* s, uint32_t n, void* fmt, uint32_t pad, uint32_t v0, uint32_t v1, uint32_t v2, uint32_t v3)
+{
+    uint32_t v[4] = { v0, v1, v2, v3 };
+#if LDBL_MANT_DIG == 113
+    long double f;
+    memcpy(&f, v, 16);
+    return strfroml(s, n, fmt, f);
+#else
+    _Float128 f;
+    memcpy(&f, v, 16);
+    return strfromf128(s, n, fmt, f);
+#endif
 }
 
 EXPORT void* my32_ldiv(x64emu_t* emu, void* p, int32_t num, int32_t den)
