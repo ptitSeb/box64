@@ -433,7 +433,7 @@ GOM(fstat64, iEip)  //%%,noE
 GOM(__fstat64_time64, iFEip)
 GOM(fstatat, iEEippi)
 GOM(fstatat64, iEEippi)
-GO2(__fstatat64_time64, iEippi, fstatat)
+GOM(__fstatat64_time64, iEEippi)
 GOWM(fstatfs, iEip) //%%,noE
 GOWM(fstatfs64, iEip)    //%%,noE
 GOM(fstatvfs, iEEip)
@@ -456,7 +456,7 @@ GOM(ftw, iEEppi)         //%%
 GOM(ftw64, iEEppi)       //%%
 GOW(funlockfile, vFS)
 GOM(futimens, iEEip)
-GO2(__futimens64, iEip, futimens)
+GOM(__futimens64, iEEip)
 GOWM(futimes, iEEip)
 //GO(futimesat, iEippp)
 // fwide

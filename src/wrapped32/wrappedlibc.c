@@ -620,6 +620,16 @@ EXPORT int my32_fstatat64(x64emu_t* emu, int fd, void* name, void* buff, int fla
     return ret;
 }
 
+EXPORT int my32___fstatat64_time64(x64emu_t* emu, int fd, void* name, void* buff, int flags)
+{
+    struct stat s = {0};
+    struct stat* p = buff?&s:NULL;
+    int ret = fstatat(fd, name, p, flags);
+    if(buff)
+        UnalignStat64_32_t64(&s, buff);
+    return ret;
+}
+
 EXPORT int my32___stat64_time64(x64emu_t* emu, void* f, void* r)
 {
     struct stat s = {0};
@@ -3343,6 +3353,19 @@ EXPORT int my32_futimens(x64emu_t* emu, int fd, uint32_t* times)
         tm[0].tv_nsec = times[1];
         tm[1].tv_sec = times[2];
         tm[1].tv_nsec = times[3];
+    }
+    return futimens(fd, times ? tm : NULL);
+}
+
+EXPORT int my32___futimens64(x64emu_t* emu, int fd, int64_t* times)
+{
+    // the 32-bit timespec64 tv_nsec is 32 bits followed by padding the caller may leave uninitialized
+    struct timespec tm[2];
+    if (times) {
+        tm[0].tv_sec = times[0];
+        tm[0].tv_nsec = (int32_t)times[1];
+        tm[1].tv_sec = times[2];
+        tm[1].tv_nsec = (int32_t)times[3];
     }
     return futimens(fd, times ? tm : NULL);
 }
