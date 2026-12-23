@@ -83,6 +83,17 @@ Keep all human-first contribution rules above intact. When assisting a human con
 - `src/elfs/`, `src/librarian/`, `src/libtools/`, `src/os/`, `src/tools/` — ELF loader, library resolution, signal/memory/OS shims, and env/rcfile parsing (`src/include/env.h` `ENVSUPER()` X-macros + `src/tools/env.c`).
 - `wine/` — WowBox64 (`wow64/`) and Box64EC (`box64ec/`) builds; `libbox64/` — library interface; `tests/` & `tests32/` — `ctest` suites.
 
+### DynaRec & Interpreter Invariants
+
+- **4-pass DynaRec pipeline (`src/dynarec/dynarec_native.c`, `STEP == 0..3`):**
+  - Pass 0: x64 instruction addresses, jump targets, and block bounds
+  - Pass 1: float/SIMD cache optimizations and flag liveness analysis
+  - Pass 2: native instruction sizing and branch/jump offset calculation
+  - Pass 3: final native code emission into the dynablock buffer
+  - Keep control flow and instruction counts identical between Pass 2 sizing and Pass 3 emission.
+- **Register & flag contracts:** Always check `src/dynarec/<arch>/<arch>_mapping.h` (`arm64_mapping.h`, `rv64_mapping.h`, `la64_mapping.h`, `ppc64le_mapping.h`) for pinned guest registers, `x64emu_t*`, flags register, and scratch registers. Use each backend's cache and lazy-flag helpers (e.g., `sse_get_reg`/`ymm_get_reg`, `SETFLAGS`/`READFLAGS`) instead of clobbering raw host registers.
+- **Interpreter ↔ DynaRec parity:** Unimplemented DynaRec opcodes (`DEFAULT`) fall back to `src/emu/x64run*.c`. Treat the interpreter as the reference implementation when changing instruction semantics, and verify DynaRec changes against it with `BOX64_DYNAREC_TEST=1`.
+
 ### Generated Files (Do Not Hand-Edit)
 
 - `src/wrapped/generated/` → regenerate with `python3 rebuild_wrappers.py`
