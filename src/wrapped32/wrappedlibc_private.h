@@ -183,7 +183,7 @@ GO(creat64, iEpu)
 // create_module    // Weak
 GO(ctermid, tEp)
 GOM(ctime, pErl_)   //%noE
-GO2(__ctime64, pEp, ctime)
+GO2(__ctime64, pEp, my32_ctime)
 GO(ctime_r, pErl_p)
 DATAM(__ctype_b, 4)
 GOM(__ctype_b_loc, pEEv)
@@ -433,7 +433,7 @@ GOM(fstat64, iEip)  //%%,noE
 GOM(__fstat64_time64, iFEip)
 GOM(fstatat, iEEippi)
 GOM(fstatat64, iEEippi)
-GO2(__fstatat64_time64, iEippi, fstatat)
+GOM(__fstatat64_time64, iEEippi)
 GOWM(fstatfs, iEip) //%%,noE
 GOWM(fstatfs64, iEip)    //%%,noE
 GOM(fstatvfs, iEEip)
@@ -456,7 +456,7 @@ GOM(ftw, iEEppi)         //%%
 GOM(ftw64, iEEppi)       //%%
 GOW(funlockfile, vFS)
 GOM(futimens, iEEip)
-GO2(__futimens64, iEip, futimens)
+GOM(__futimens64, iEEip)
 GOWM(futimes, iEEip)
 //GO(futimesat, iEippp)
 // fwide
@@ -1161,7 +1161,7 @@ GO(mkstemp, iEp)
 GO(mkstemp64, iEp)
 //GO(mktemp, pEp)
 GO(mktime, LEbiiiiiiiiilt_)
-GO2(__mktime64, LEp, mktime)
+GO2(__mktime64, IEbiiiiiiiiilt_, mktime)
 GO(mlock, iEpL)
 GO(mlockall, iEi)
 GOM(mmap, pEEpLiiil)    //%%
@@ -1715,6 +1715,7 @@ GOW(strerror_r, tEipL)
 // strfmon_l    // Weak
 // strfry
 GO(strftime, LEpLpriiiiiiiiilt_)
+GOM(strfromf128, iEEpupuuuuu)   //%% the __float128 is 16-byte aligned on the stack, after a padding
 GO(__strftime_l, LEpLpriiiiiiiiilt_a)
 GOW(strftime_l, LEpLpriiiiiiiiilt_a)
 GO(__strlcpy_chk, LEppLL)
@@ -1755,6 +1756,7 @@ GO(__strtod_l, dEpBp_a)
 GOW(strtod_l, dEpBp_a)
 GO(strtof, fEpBp_)
 GO(__strtof_internal, fEpBp_p)
+GOS(strtof128, pEEpBp_)    //%% return a __float128, so its address is on the stack, as a shadow 1st element
 GO(__strtof_l, fEpBp_a)
 //GOW(strtof_l, fEppu)
 //GO(strtoimax, IEppi)
@@ -1769,7 +1771,7 @@ GOM(strtol, lEpBp_i)    //%%,noE
 GO(__strtold_l, DEpBp_a)
 GOW(strtold_l, DEpBp_a)
 #else
-//GO(strtold, KEpp)
+GO2(strtold, KEpBp_, strtod)
 //GO2(__strtold_internal, KEppi, __strtod_internal)
 GO2(__strtold_l, KEpBp_a, __strtod_l)
 GOW2(strtold_l, KEpBp_a, strtod_l)

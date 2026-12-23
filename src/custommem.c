@@ -3693,7 +3693,7 @@ EXPORT void* box_mmap(void *addr, size_t length, int prot, int flags, int fd, ss
         ret = InternalMmap(old_addr, length, prot, new_flags, fd, offset);
     #if !defined(NOALIGN)
     if((ret!=MAP_FAILED) && (flags&MAP_32BIT) &&
-      (((uintptr_t)ret>0xffffffffLL) || ((box64_wine) && ((uintptr_t)ret&0xffff) && (ret!=addr)))) {
+      (((uintptr_t)ret>0xffffffffLL) || (box64_is32bits && ((uintptr_t)ret+length>0xc0000000LL)) || ((box64_wine) && ((uintptr_t)ret&0xffff) && (ret!=addr)))) {
         int olderr = errno;
         InternalMunmap(ret, length);
         loadProtectionFromMap();    // reload map, because something went wrong previously

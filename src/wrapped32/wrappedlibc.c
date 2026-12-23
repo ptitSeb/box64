@@ -39,6 +39,7 @@
 #include <sys/uio.h>
 #include <grp.h>
 #include <sys/sysinfo.h>
+#include <float.h>
 #include <sys/time.h>
 #include <regex.h>
 #include <sys/prctl.h>
@@ -617,6 +618,16 @@ EXPORT int my32_fstatat64(x64emu_t* emu, int fd, void* name, void* buff, int fla
     int ret = fstatat(fd, name, p, flags);
     if(buff)
         UnalignStat64_32(&s, buff);
+    return ret;
+}
+
+EXPORT int my32___fstatat64_time64(x64emu_t* emu, int fd, void* name, void* buff, int flags)
+{
+    struct stat s = {0};
+    struct stat* p = buff?&s:NULL;
+    int ret = fstatat(fd, name, p, flags);
+    if(buff)
+        UnalignStat64_32_t64(&s, buff);
     return ret;
 }
 
@@ -1701,6 +1712,32 @@ EXPORT int32_t my32_ftw(x64emu_t* emu, void* pathname, void* B, int32_t nopenfd)
 EXPORT int32_t my32_nftw(x64emu_t* emu, void* pathname, void* B, int32_t nopenfd, int32_t flags)
 {
     return nftw(pathname, findnftwFct(B), nopenfd, flags);
+}
+
+// i386 __float128 is the host long double on aarch64, riscv64 and loongarch64
+EXPORT void* my32_strtof128(x64emu_t* emu, void* p, void* s, char** endp)
+{
+#if LDBL_MANT_DIG == 113
+    long double v = strtold(s, endp);
+#else
+    _Float128 v = strtof128(s, endp);
+#endif
+    memcpy(p, &v, 16);
+    return p;
+}
+
+EXPORT int my32_strfromf128(x64emu_t* emu, void* s, uint32_t n, void* fmt, uint32_t pad, uint32_t v0, uint32_t v1, uint32_t v2, uint32_t v3)
+{
+    uint32_t v[4] = { v0, v1, v2, v3 };
+#if LDBL_MANT_DIG == 113
+    long double f;
+    memcpy(&f, v, 16);
+    return strfroml(s, n, fmt, f);
+#else
+    _Float128 f;
+    memcpy(&f, v, 16);
+    return strfromf128(s, n, fmt, f);
+#endif
 }
 
 EXPORT void* my32_ldiv(x64emu_t* emu, void* p, int32_t num, int32_t den)
@@ -3343,6 +3380,19 @@ EXPORT int my32_futimens(x64emu_t* emu, int fd, uint32_t* times)
         tm[0].tv_nsec = times[1];
         tm[1].tv_sec = times[2];
         tm[1].tv_nsec = times[3];
+    }
+    return futimens(fd, times ? tm : NULL);
+}
+
+EXPORT int my32___futimens64(x64emu_t* emu, int fd, int64_t* times)
+{
+    // the 32-bit timespec64 tv_nsec is 32 bits followed by padding the caller may leave uninitialized
+    struct timespec tm[2];
+    if (times) {
+        tm[0].tv_sec = times[0];
+        tm[0].tv_nsec = (int32_t)times[1];
+        tm[1].tv_sec = times[2];
+        tm[1].tv_nsec = (int32_t)times[3];
     }
     return futimens(fd, times ? tm : NULL);
 }
