@@ -353,6 +353,11 @@ static void* resizeTLSData(box64context_t *context, void* oldptr)
             tlsdatasize_t *data = setupTLSData(context);
             // copy the relevent old part, in case something changed
             memcpy((void*)((uintptr_t)data->data-oldata->tlssize), (void*)((uintptr_t)oldata->data-oldata->tlssize), oldata->tlssize);
+            // keep the stack and pointer guards, the program might have changed them
+            if(box64_is32bits)
+                memcpy((void*)((uintptr_t)data->data+0x14), (void*)((uintptr_t)oldata->data+0x14), 8);
+            else
+                memcpy((void*)((uintptr_t)data->data+0x28), (void*)((uintptr_t)oldata->data+0x28), 16);
             // all done, update new size, free old pointer and exit
             mutex_unlock(&context->mutex_tls);
             free_tlsdatasize(oldptr);
