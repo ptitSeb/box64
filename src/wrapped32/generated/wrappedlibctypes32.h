@@ -30,7 +30,6 @@ typedef intptr_t (*lEi_t)(int32_t);
 typedef intptr_t (*lEp_t)(void*);
 typedef intptr_t (*lES_t)(void*);
 typedef uintptr_t (*LEL_t)(uintptr_t);
-typedef uintptr_t (*LEp_t)(void*);
 typedef void* (*pEv_t)(void);
 typedef void* (*pFv_t)(void);
 typedef void* (*pEu_t)(uint32_t);
@@ -43,6 +42,7 @@ typedef void* (*pES_t)(void*);
 typedef char* (*tEp_t)(void*);
 typedef int32_t (*iEbp__t)(struct_p_t*);
 typedef void* (*pErl__t)(struct_l_t*);
+typedef int64_t (*IEbiiiiiiiiilt__t)(struct_iiiiiiiiilt_t*);
 typedef intptr_t (*lEriiiiiiiiilt__t)(struct_iiiiiiiiilt_t*);
 typedef void* (*pEriiiiiiiiilt__t)(struct_iiiiiiiiilt_t*);
 typedef void (*vEip_t)(int32_t, void*);
@@ -188,7 +188,6 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(sysconf, lEi_t) \
 	GO(atol, lEp_t) \
 	GO(ftell, lES_t) \
-	GO(__mktime64, LEp_t) \
 	GO(__ctype_b_loc, pEv_t) \
 	GO(__ctype_tolower_loc, pEv_t) \
 	GO(__ctype_toupper_loc, pEv_t) \
@@ -218,6 +217,7 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(__secure_getenv, tEp_t) \
 	GO(getifaddrs, iEbp__t) \
 	GO(ctime, pErl__t) \
+	GO(__mktime64, IEbiiiiiiiiilt__t) \
 	GO(asctime, pEriiiiiiiiilt__t) \
 	GO(__res_iclose, vEpi_t) \
 	GO(_obstack_newchunk, vEpi_t) \

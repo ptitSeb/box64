@@ -200,6 +200,7 @@ void vFbuuipWCCp__32(x64emu_t *emu, uintptr_t fnc);
 void vFbppuuuuup__32(x64emu_t *emu, uintptr_t fnc);
 void uFbppuuuuup__32(x64emu_t *emu, uintptr_t fnc);
 void vFbWWpWpWpWp__32(x64emu_t *emu, uintptr_t fnc);
+void IEbiiiiiiiiilt__32(x64emu_t *emu, uintptr_t fnc);
 void LEbiiiiiiiiilt__32(x64emu_t *emu, uintptr_t fnc);
 void pEriiiiiiiiilt__32(x64emu_t *emu, uintptr_t fnc);
 void iFbppuiiiiiiiiipp__32(x64emu_t *emu, uintptr_t fnc);

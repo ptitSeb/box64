@@ -183,7 +183,7 @@ GO(creat64, iEpu)
 // create_module    // Weak
 GO(ctermid, tEp)
 GOM(ctime, pErl_)   //%noE
-GO2(__ctime64, pEp, ctime)
+GO2(__ctime64, pEp, my32_ctime)
 GO(ctime_r, pErl_p)
 DATAM(__ctype_b, 4)
 GOM(__ctype_b_loc, pEEv)
@@ -1161,7 +1161,7 @@ GO(mkstemp, iEp)
 GO(mkstemp64, iEp)
 //GO(mktemp, pEp)
 GO(mktime, LEbiiiiiiiiilt_)
-GO2(__mktime64, LEp, mktime)
+GO2(__mktime64, IEbiiiiiiiiilt_, mktime)
 GO(mlock, iEpL)
 GO(mlockall, iEi)
 GOM(mmap, pEEpLiiil)    //%%

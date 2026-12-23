@@ -158,6 +158,7 @@
 #() vFbppuuuuup_ -> vFB
 #() uFbppuuuuup_ -> uFB
 #() vFbWWpWpWpWp_ -> vFB
+#() IEbiiiiiiiiilt_ -> IEB
 #() LEbiiiiiiiiilt_ -> LEB
 #() pEriiiiiiiiilt_ -> pEB
 #() iFbppuiiiiiiiiipp_ -> iFB
@@ -2518,8 +2519,6 @@ wrappedlibc:
 - lES:
   - ftell
 - LEL:
-- LEp:
-  - __mktime64
 - pEv:
   - __ctype_b_loc
   - __ctype_tolower_loc
@@ -2561,6 +2560,8 @@ wrappedlibc:
   - getifaddrs
 - pErl_:
   - ctime
+- IEbiiiiiiiiilt_:
+  - __mktime64
 - lEriiiiiiiiilt_:
 - pEriiiiiiiiilt_:
   - asctime
