@@ -32,12 +32,12 @@
 int fpu_get_scratch(dynarec_rv64_t* dyn)
 {
     if (dyn->e.fpu_scratch < 7) return SCRATCH0 + dyn->e.fpu_scratch++;
-    abort();
+    __builtin_trap();
 }
 
 static int rvv_scratch_group_width(int lmul)
 {
-    if (lmul < VECTOR_LMUL1 || lmul > VECTOR_LMUL8) abort();
+    if (lmul < VECTOR_LMUL1 || lmul > VECTOR_LMUL8) __builtin_trap();
     return 1 << lmul;
 }
 
@@ -49,7 +49,7 @@ static int rvv_scratch_free(const dynarec_rv64_t* dyn, int base, int width)
 
 static int rvv_reserve_scratch(dynarec_rv64_t* dyn, int base, int width)
 {
-    if (base < 1 || base + width > 16 || (base & (width - 1)) || !rvv_scratch_free(dyn, base, width)) abort();
+    if (base < 1 || base + width > 16 || (base & (width - 1)) || !rvv_scratch_free(dyn, base, width)) __builtin_trap();
     uint16_t group = (uint16_t)(((1u << width) - 1) << base);
     dyn->e.vpu_scratch |= group;
     return base;
@@ -59,7 +59,7 @@ int vpu_get_scratch(dynarec_rv64_t* dyn)
 {
     for (int reg = 1; reg < 16; ++reg)
         if (rvv_scratch_free(dyn, reg, 1)) return rvv_reserve_scratch(dyn, reg, 1);
-    abort();
+    __builtin_trap();
 }
 
 int vpu_get_scratch_lmul(dynarec_rv64_t* dyn, int lmul)
@@ -67,7 +67,7 @@ int vpu_get_scratch_lmul(dynarec_rv64_t* dyn, int lmul)
     int width = rvv_scratch_group_width(lmul);
     for (int reg = width; reg + width <= 16; reg += width)
         if (rvv_scratch_free(dyn, reg, width)) return rvv_reserve_scratch(dyn, reg, width);
-    abort();
+    __builtin_trap();
 }
 
 void fpu_reset_scratch(dynarec_rv64_t* dyn)
