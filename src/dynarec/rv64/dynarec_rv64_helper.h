@@ -775,16 +775,16 @@
     }
 
 // Get EM as vector, might use x1, x2 and x3; requires SEW64
-#define GETEM_vector(a, D)                                                                  \
-    if (MODREG) {                                                                           \
-        a = mmx_get_reg_vector(dyn, ninst, x1, x2, x3, (nextop & 7));                       \
-    } else {                                                                                \
-        SMREAD();                                                                           \
-        addr = geted(dyn, addr, ninst, nextop, &ed, a, x3, &fixedaddress, rex, NULL, 1, D); \
-        int fp_ = fpu_get_scratch(dyn);                                                     \
-        a = vpu_get_scratch(dyn);                                                           \
-        FLD(fp_, ed, fixedaddress);                                                         \
-        VFMV_S_F(a, fp_);                                                                   \
+#define GETEM_vector(a, D)                                                                   \
+    if (MODREG) {                                                                            \
+        a = mmx_get_reg_vector(dyn, ninst, x1, x2, x3, (nextop & 7));                        \
+    } else {                                                                                 \
+        SMREAD();                                                                            \
+        addr = geted(dyn, addr, ninst, nextop, &ed, x2, x3, &fixedaddress, rex, NULL, 1, D); \
+        int fp_ = fpu_get_scratch(dyn);                                                      \
+        a = vpu_get_scratch(dyn);                                                            \
+        FLD(fp_, ed, fixedaddress);                                                          \
+        VFMV_S_F(a, fp_);                                                                    \
     }
 
 // Put Back EM if it was a memory and not an mm register; requires SEW64
