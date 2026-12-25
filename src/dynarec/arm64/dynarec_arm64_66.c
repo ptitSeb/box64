@@ -741,14 +741,17 @@ uintptr_t dynarec64_66(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             switch((nextop>>3)&7) {
                 case 0:
                     INST_NAME("POP Ew");
-                    POP1_16(x1);
                     if (MODREG) {
+                        POP1_16(x1);
                         wback = TO_NAT((nextop & 7) + (rex.b << 3));
                         BFIz(wback, x1, 0, 16);
                     } else {
                         SMREAD();
-                        addr = geted(dyn, addr, ninst, nextop, &wback, x2, &fixedaddress, &unscaled, 0xfff<<1, 1, rex, NULL, 0, 0);
-                        STH(x1, wback, fixedaddress);
+                        LDRH_U12(x2, xRSP, 0);
+                        addr = geted_pop(dyn, addr, ninst, nextop, &wback, &fixedaddress, &unscaled, rex, 2);
+                        STH(x2, wback, fixedaddress);
+                        ADDz_U12(xRSP, xRSP, 2);
+                        SMWRITE();
                     }
                     break;
                 default:
@@ -894,14 +897,16 @@ uintptr_t dynarec64_66(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                 }
                 TBNZ_MARK2(xFlags, F_DF);
                 MARK;   // Part with DF==0
-                LDRH_S9_postindex(x1, xRSI, 2);
+                LDRH_U12(x1, xRSI, 0);
                 STRH_S9_postindex(x1, xRDI, 2);
+                ADDx_U12(xRSI, xRSI, 2);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
                 B_NEXT_nocond;
                 MARK2;  // Part with DF==1
-                LDRH_S9_postindex(x1, xRSI, -2);
+                LDRH_U12(x1, xRSI, 0);
                 STRH_S9_postindex(x1, xRDI, -2);
+                SUBx_U12(xRSI, xRSI, 2);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK2(xRCX);
                 // done

@@ -25,7 +25,6 @@
 
 extern int fillblock_active;
 extern void* current_helper;
-void adjustregs(x64emu_t* emu, void* pc);
 extern void arm64_epilog(void);
 
 // x64 addresses of opcodes that wrote into their own block: the next blocks stop before them
@@ -77,7 +76,6 @@ static void handle_smc_write(EXCEPTION_RECORD* record, ARM64_NT_CONTEXT* arm_con
              * write is then done again from the next block */
             jit_arm_context_to_emu(arm_context, emu);
             R_RIP = x64pc;
-            adjustregs(emu, (void*)(uintptr_t)arm_context->Pc);
             adjust_arch(db, emu, arm_context, x64pc);
             if (own) {
                 int ret;
@@ -138,7 +136,6 @@ static void handle_dirty_callret(ARM64_NT_CONTEXT* arm_context, x64emu_t* emu, d
     jit_arm_context_to_emu(arm_context, emu);
     R_RIP = x64pc;
     if (type) {
-        adjustregs(emu, (void*)pc);
         if (db->arch_size)
             adjust_arch(db, emu, arm_context, x64pc);
     }
@@ -382,16 +379,8 @@ void WINAPI ResetToConsistentState(EXCEPTION_RECORD* record, CONTEXT* context,
         uintptr_t x64pc = getX64Address(db, arm_context->Pc);
         jit_arm_context_to_emu(arm_context, emu);
         R_RIP = x64pc ? x64pc : arm_context->X27;
-        if (x64pc) {
-            /* adjustregs undoes the RSP/RSI update of a POP m or MOVS stopped after it, but a
-             * faulting read and the UDF traps (suspend, invalid opcode) all come before that update */
-            int read_fault = (record->ExceptionCode == STATUS_ACCESS_VIOLATION || record->ExceptionCode == STATUS_GUARD_PAGE_VIOLATION ||
-                              record->ExceptionCode == STATUS_IN_PAGE_ERROR || record->ExceptionCode == STATUS_STACK_OVERFLOW) &&
-                             record->NumberParameters >= 2 && record->ExceptionInformation[0] == 0;
-            if (!read_fault && record->ExceptionCode != STATUS_ILLEGAL_INSTRUCTION)
-                adjustregs(emu, (void*)(uintptr_t)arm_context->Pc);
+        if (x64pc)
             adjust_arch(db, emu, arm_context, x64pc);
-        }
         if (record->ExceptionCode == STATUS_ILLEGAL_INSTRUCTION) {
             if (*(uint32_t*)(uintptr_t)arm_context->Pc == BOX64EC_JIT_SUSPEND_OPCODE) {
                 Box64EC_ResetAbandonedEmuRun(state, emu);

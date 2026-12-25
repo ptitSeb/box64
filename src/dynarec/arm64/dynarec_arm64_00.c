@@ -1724,11 +1724,18 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     INST_NAME("POP Ed");
                     SMREAD();
                     if(MODREG) {
-                        POP1z(TO_NAT((nextop & 7) + (rex.b << 3)));
+                        ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                        if (ed == xRSP) {
+                            LDRz_U12(ed, xRSP, 0);
+                        } else {
+                            POP1z(ed);
+                        }
                     } else {
-                        POP1z(x2); // so this can handle POP [ESP] and maybe some variant too
-                        addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<(2+rex.is32bits), (1<<(2+rex.is32bits))-1, rex, NULL, 0, 0);
+                        const int size = rex.is32bits ? 4 : 8;
+                        LDRz_U12(x2, xRSP, 0);
+                        addr = geted_pop(dyn, addr, ninst, nextop, &ed, &fixedaddress, &unscaled, rex, size);
                         STz(x2, ed, fixedaddress);
+                        ADDz_U12(xRSP, xRSP, size);
                         SMWRITE();
                     }
                     break;
@@ -2036,8 +2043,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111110, 0b111101); // mask=0xfffffffffffffffc, so ~3LL
                     CBZx_MARK(x1);  // xRCX<4
-                    LDRw_S9_postindex(x1, xRSI, 4);
+                    LDRw_U12(x1, xRSI, 0);
                     STRw_S9_postindex(x1, xRDI, 4);
+                    ADDx_U12(xRSI, xRSI, 4);
                     SUBx_U12(xRCX, xRCX, 4);
                     CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
@@ -2052,15 +2060,17 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     MAYUSE(word_loop);
                     ANDx_mask(x1, xRCX, 1, 0b111101, 0b111100); // mask=0xfffffffffffffff8, so ~7LL
                     CBZx_MARK(x1);  // xRCX<8
-                    LDRx_S9_postindex(x1, xRSI, 8);
+                    LDRx_U12(x1, xRSI, 0);
                     STRx_S9_postindex(x1, xRDI, 8);
+                    ADDx_U12(xRSI, xRSI, 8);
                     SUBx_U12(xRCX, xRCX, 8);
                     CBNZx(xRCX, word_loop - dyn->native_size);
                     CBZx_MARKLOCK(xRCX);
                 }
                 MARK;   // Part with DF==0
-                LDRB_S9_postindex(x1, xRSI, 1);
+                LDRB_U12(x1, xRSI, 0);
                 STRB_S9_postindex(x1, xRDI, 1);
+                ADDx_U12(xRSI, xRSI, 1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK(xRCX);
                 B_MARKLOCK_nocond;
@@ -2112,8 +2122,9 @@ uintptr_t dynarec64_00(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                     B(GETMARKF2 - dyn->native_size);
                 }
                 MARK2;  // Part with DF==1
-                LDRB_S9_postindex(x1, xRSI, -1);
+                LDRB_U12(x1, xRSI, 0);
                 STRB_S9_postindex(x1, xRDI, -1);
+                SUBx_U12(xRSI, xRSI, 1);
                 SUBx_U12(xRCX, xRCX, 1);
                 CBNZx_MARK2(xRCX);
                 MARKLOCK;
