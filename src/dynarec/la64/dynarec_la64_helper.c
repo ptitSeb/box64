@@ -1828,9 +1828,32 @@ static void avx_reflectcache(dynarec_la64_t* dyn, int ninst, int s1)
     }
 }
 
+static void spill_x87_mmx(dynarec_la64_t* dyn, int ninst, int restore)
+{
+    int count = 0;
+    for (int reg = 16; reg < 24; ++reg)
+        count += dyn->lsx.fpuused[reg];
+    if (!count) return;
+
+    int size = 8 * ((count + 1) & ~1);
+    if (!restore) ADDI_D(xSP, xSP, -size);
+    int offset = 0;
+    for (int reg = 16; reg < 24; ++reg) {
+        if (!dyn->lsx.fpuused[reg]) continue;
+        if (restore) {
+            FLD_D(reg, xSP, offset);
+        } else {
+            FST_D(reg, xSP, offset);
+        }
+        offset += 8;
+    }
+    if (restore) ADDI_D(xSP, xSP, size);
+}
+
 void fpu_pushcache(dynarec_la64_t* dyn, int ninst, int s1, int not07)
 {
     sse_merge_all(dyn, ninst);
+    spill_x87_mmx(dyn, ninst, 0);
     int start = not07 ? 8 : 0;
     int n = 0;
 
@@ -1857,6 +1880,7 @@ void fpu_pushcache(dynarec_la64_t* dyn, int ninst, int s1, int not07)
 
 void fpu_popcache(dynarec_la64_t* dyn, int ninst, int s1, int not07)
 {
+    spill_x87_mmx(dyn, ninst, 1);
     int start = not07 ? 8 : 0;
     int n = 0;
 
