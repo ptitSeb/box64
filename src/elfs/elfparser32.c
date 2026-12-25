@@ -409,12 +409,12 @@ const char* GetParentSymbolVersion32(elfheader_t* h, int index)
 
 const char* GetSymbolVersion32(elfheader_t* h, int version)
 {
-    version&=0x7fff;    // remove bit15 that switch between hidden/public
-    if(!h->VerNeed._32 || (version<2))
+    if(version<0)
         return NULL;
-    /*if(version==1)
-        return "*";*/
-    Elf32_Verneed *ver = (Elf32_Verneed*)((uintptr_t)h->VerNeed._32 + h->delta);
+    version &= ELF_VERSYM_INDEX;
+    if(version<2)
+        return NULL;
+    Elf32_Verneed *ver = h->VerNeed._32 ? (Elf32_Verneed*)((uintptr_t)h->VerNeed._32 + h->delta) : NULL;
     while(ver) {
         Elf32_Vernaux *aux = (Elf32_Vernaux*)((uintptr_t)ver + ver->vn_aux);
         for(int j=0; j<ver->vn_cnt; ++j) {

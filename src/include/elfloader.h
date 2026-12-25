@@ -83,6 +83,11 @@ void PatchLoadedDynamicSection(elfheader_t* h);
 
 int ElfCheckIfUseTCMallocMinimal(elfheader_t* h);   // return 1 if tcmalloc is used
 
+enum {
+    ELF_VERSION_DEFAULT = -3,             // public lookup by name, e.g. dlsym
+    ELF_VERSION_UNVERSIONED_RELOC = -4,   // relocation without a named version
+};
+
 const char* GetSymbolVersion(elfheader_t* h, int version);
 const char* GetParentSymbolVersion(elfheader_t* h, int index);
 const char* VersionedName(const char* name, int ver, const char* vername);

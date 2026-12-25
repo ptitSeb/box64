@@ -166,7 +166,7 @@ static uintptr_t ga_resolve_guest(const char* name)
     if(!my_context || !my_context->maplib)
         return 0;
     lockLibLoader();
-    found = GetGlobalSymbolStartEnd(my_context->maplib, name, &start, &end, (void*)1, -1, NULL, 0, &elfsym);
+    found = GetGlobalSymbolStartEnd(my_context->maplib, name, &start, &end, (void*)1, ELF_VERSION_DEFAULT, NULL, 0, &elfsym);
     unlockLibLoader();
     if(!found || !start || !elfsym)
         return 0;

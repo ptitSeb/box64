@@ -18,27 +18,31 @@
 #include "elfload_dump.h"
 #include "elfloader_private.h"
 
-static int SymbolMatch(elfheader_t* h, uint32_t i, int ver, const char* vername, int local, int veropt)
+static elf_symbol_match_t SymbolMatch(elfheader_t* h, uint32_t i, int ver, const char* vername, int local, int veropt)
 {
     int version = h->VerSym?((Elf32_Half*)((uintptr_t)h->VerSym+h->delta))[i]:-1;
-    if(version!=-1) version &=0x7fff;
+    if (ver == ELF_VERSION_DEFAULT || ver == ELF_VERSION_UNVERSIONED_RELOC) {
+        const Elf32_Sym* sym = &h->DynSym._32[i];
+        return MatchUnversionedSymbol(version, ver, local, sym->st_shndx, sym->st_other);
+    }
+    if(version!=-1) version &= ELF_VERSYM_INDEX;
     const char* symvername = GetSymbolVersion(h, version);
     Elf32_Half flags = GetSymbolVersionFlag(h, version);
     if(ver==-1 || version==-1)
-        return 1;
+        return SYMBOL_MATCH;
     if(version==0 && !local)
-        return 0;
+        return SYMBOL_NO_MATCH;
     if(version<2 && ver>1 && veropt)
-        return 1;
+        return SYMBOL_MATCH;
     if(ver==0 && version<2)
-        return 1;
+        return SYMBOL_MATCH;
     if(ver==1 && version<2)
-        return 1;
+        return SYMBOL_MATCH;
     if(ver<2 && version>1 && flags==0)  // flag is not WEAK, so global works
-        return 1;
+        return SYMBOL_MATCH;
     if(ver<2 || !symvername)
-        return 0;
-    return strcmp(vername, symvername)?0:1;
+        return SYMBOL_NO_MATCH;
+    return strcmp(vername, symvername) ? SYMBOL_NO_MATCH : SYMBOL_MATCH;
 }
 
 uint16_t GetParentSymbolVersionFlag32(elfheader_t* h, int index)
@@ -85,14 +89,20 @@ static Elf32_Sym* old_elf_lookup(elfheader_t* h, const char* symname, int ver, c
     const uint32_t *chains = &buckets[nbuckets];
     // get hash from symname to lookup
     const uint32_t hash = old_elf_hash(symname);
+    Elf32_Sym* fallback = NULL;
+    unsigned int fallback_count = 0;
     // Search for it
     for (uint32_t i = buckets[hash % nbuckets]; i; i = chains[i]) {
         const char* name = h->DynStr + h->DynSym._32[i].st_name;
-        if (!strcmp(symname, name) && SymbolMatch(h, i, ver, vername, local, veropt)) {
-            return &h->DynSym._32[i];
+        if (!strcmp(symname, name)) {
+            elf_symbol_match_t match = SymbolMatch(h, i, ver, vername, local, veropt);
+            if (match == SYMBOL_MATCH)
+                return &h->DynSym._32[i];
+            if (match == SYMBOL_VERSION_FALLBACK && ++fallback_count == 1)
+                fallback = &h->DynSym._32[i];
         }
     }
-    return NULL;
+    return fallback_count == 1 ? fallback : NULL;
 }
 
 
@@ -141,16 +151,23 @@ static Elf32_Sym* new_elf_lookup(elfheader_t* h, const char* symname, int ver, c
     uint32_t symidx = buckets[hash%nbuckets];
     if (symidx < symoffset)
         return NULL;
+    Elf32_Sym* fallback = NULL;
+    unsigned int fallback_count = 0;
     while(1) {
         const char* name = h->DynStr + h->DynSym._32[symidx].st_name;
         const uint32_t symhash = chains[symidx-symoffset];
-        if ((hash|1) == (symhash|1) && !strcmp(name, symname) && SymbolMatch(h, symidx, ver, vername, local, veropt)) {
-            return &h->DynSym._32[symidx];
+        if ((hash|1) == (symhash|1) && !strcmp(name, symname)) {
+            elf_symbol_match_t match = SymbolMatch(h, symidx, ver, vername, local, veropt);
+            if (match == SYMBOL_MATCH)
+                return &h->DynSym._32[symidx];
+            if (match == SYMBOL_VERSION_FALLBACK && ++fallback_count == 1)
+                fallback = &h->DynSym._32[symidx];
         }
         if(symhash&1)
-            return NULL;
+            break;
         symidx++;
     }
+    return fallback_count == 1 ? fallback : NULL;
 }
 
 static void new_elf_hash_dump(elfheader_t* h)

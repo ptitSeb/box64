@@ -71,7 +71,7 @@ static Elf32_Sym* ElfLocateSymbol(elfheader_t* head, uintptr_t *offs, uintptr_t 
 {
     Elf32_Sym* sym = ElfLookup32(head, symname, *ver, *vername, local, *veropt);
     if(!sym) return NULL;
-    if(head->VerSym && !*veropt) {
+    if(head->VerSym && !*veropt && *ver != ELF_VERSION_DEFAULT && *ver != ELF_VERSION_UNVERSIONED_RELOC) {
         int idx = ((uintptr_t)sym - (uintptr_t)head->DynSym._32)/sizeof(Elf32_Sym);
         int version = ((Elf32_Half*)((uintptr_t)head->VerSym+head->delta))[idx];
         if(version!=-1) version &=0x7fff;
@@ -489,8 +489,7 @@ static int RelocateElfREL(lib_t *maplib, lib_t *local_maplib, int bindnow, int d
         size_t size = sym->st_size;
         elfheader_t* sym_elf = NULL;
         elfheader_t* last_elf = NULL;
-        int version = head->VerSym?((Elf32_Half*)((uintptr_t)head->VerSym+head->delta))[ELF32_R_SYM(rel[i].r_info)]:-1;
-        if(version!=-1) version &=0x7fff;
+        int version = ElfRelocationVersion(head, ELF32_R_SYM(rel[i].r_info), bind);
         const char* vername = GetSymbolVersion(head, version);
         Elf32_Half flags = GetSymbolVersionFlag(head, version);
         int veropt = flags?0:1;
@@ -974,8 +973,7 @@ EXPORT void PltResolver32(x64emu_t* emu)
     Elf32_Sym *sym = &h->DynSym._32[ELF32_R_SYM(rel->r_info)];
     int bind = ELF32_ST_BIND(sym->st_info);
     const char* symname = SymName32(h, sym);
-    int version = h->VerSym?((Elf32_Half*)((uintptr_t)h->VerSym+h->delta))[ELF32_R_SYM(rel->r_info)]:-1;
-    if(version!=-1) version &= 0x7fff;
+    int version = ElfRelocationVersion(h, ELF32_R_SYM(rel->r_info), bind);
     const char* vername = GetSymbolVersion(h, version);
     Elf32_Half flags = GetSymbolVersionFlag(h, version);
     int veropt = flags?0:1;
