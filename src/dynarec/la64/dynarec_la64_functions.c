@@ -1270,7 +1270,7 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
     size_t materialized_size = (size_t)n * sizeof(uint64_t);
     size_t work_size = (size_t)n * sizeof(int);
     size_t list_size = (size_t)n * sizeof(uint8_t);
-    void* buffer = calloc(1, live_size + materialized_size + work_size + list_size);
+    void* buffer = box_calloc(1, live_size + materialized_size + work_size + list_size);
     if (!buffer)
         return;
     uint64_t* live_in = (uint64_t*)buffer;
@@ -1376,7 +1376,7 @@ void updateUpperLiveness(dynarec_la64_t* dyn)
         }
     }
 
-    free(buffer);
+    box_free(buffer);
 }
 
 void updateRspMerge(dynarec_la64_t* dyn, int is32bits)
