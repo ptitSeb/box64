@@ -9,6 +9,7 @@
 #include "box64context.h"
 #include "symbols.h"
 #include "dictionnary.h"
+#include "elfloader.h"
 
 typedef struct onesymbol_s {
     uintptr_t   offs;
@@ -125,7 +126,7 @@ static versymbol_t* MatchVersion(versymbols_t* s, int ver, const char* vername, 
         if(!ret) ret = FindVersionGlobal(s, size);
         return ret;
     }
-    if(ver==-1) {
+    if(ver==-1 || ver==ELF_VERSION_UNVERSIONED_RELOC || ver==ELF_VERSION_DEFAULT) {
         if(local) ret = FindVersionLocal(s, size);
         if(!ret) ret = FindNoVersion(s, size);
         if(!ret) ret = FindVersionGlobal(s, size);

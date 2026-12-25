@@ -377,6 +377,19 @@ int my_dlsym_lib(library_t* lib, const char* rsymbol, uintptr_t *start, uintptr_
     return ret;
 }
 
+static int dlsym_global(const char* name, uintptr_t* start, uintptr_t* end, int version, const char* vername)
+{
+    // RTLD_DEFAULT and dlopen(NULL) search the executable before preloads
+    if(my_context->preload) {
+        elfheader_t* executable = my_context->elfs[0];
+        int veropt = 0;
+        if(ElfGetGlobalSymbolStartEnd(executable, start, end, name, &version, &vername, 0, &veropt)
+        || ElfGetWeakSymbolStartEnd(executable, start, end, name, &version, &vername, 0, &veropt))
+            return 1;
+    }
+    return GetGlobalSymbolStartEnd(my_context->maplib, name, start, end, NULL, version, vername, 0, NULL);
+}
+
 static void* my_dlsym_internal_unlocked(x64emu_t* emu, void *handle, void *symbol, int version, const char* vername)
 {
     (void)emu;
@@ -388,18 +401,6 @@ static void* my_dlsym_internal_unlocked(x64emu_t* emu, void *handle, void *symbo
     if(box64_is32bits && handle==(void*)0xffffffff)
         handle = (void*)~0LL;
     CLEARERR;
-    if(handle==NULL) {
-        // special case, look globably
-        if(GetGlobalSymbolStartEnd(my_context->maplib, rsymbol, &start, &end, NULL, version, vername, 0, NULL)) {
-            printf_dlsym_prefix(0, LOG_NEVER, "%p\n", (void*)start);
-            pthread_mutex_unlock(&mutex);
-            return (void*)start;
-        }
-        SET_ERROR("Symbol \"%s\" not found in %p)\n", rsymbol, handle);
-        printf_dlsym_prefix(0, LOG_NEVER, "%p\n", NULL);
-        pthread_mutex_unlock(&mutex);
-        return NULL;
-    }
     if(handle==(void*)~0LL) {
         // special case, look globably after self in the lm chain (RTLD_NEXT)
         uintptr_t ret_addr = 0;
@@ -415,7 +416,7 @@ static void* my_dlsym_internal_unlocked(x64emu_t* emu, void *handle, void *symbo
             pthread_mutex_unlock(&mutex);
             return (void*)start;
         }
-        if(version==-1)
+        if(version==ELF_VERSION_DEFAULT)
             SET_ERROR("Symbol \"%s\" not found in %p)\n", rsymbol, handle);
         else
             SET_ERROR("Symbol \"%s@%s\" not found in %p)\n", rsymbol, vername, handle);
@@ -423,51 +424,29 @@ static void* my_dlsym_internal_unlocked(x64emu_t* emu, void *handle, void *symbo
         pthread_mutex_unlock(&mutex);
         return NULL;
     }
-    size_t nlib = dl_handle_index(dl, handle);
-    if(nlib>=dl->lib_sz) {
-        SET_ERROR("Bad handle %p)\n", handle);
-        printf_dlsym_prefix(0, LOG_NEVER, "%p\n", NULL);
-        pthread_mutex_unlock(&mutex);
-        return NULL;
-    }
-    if(!dl->dllibs[nlib].count || !dl->dllibs[nlib].full) {
-        SET_ERROR("Bad handle %p (already closed))\n", handle);
+    library_t* lib = handle ? dl_get_library(handle) : NULL;
+    if(lib==(library_t*)-1LL) {
         printf_dlsym_prefix(0, LOG_NEVER, "%p\n", (void*)NULL);
         pthread_mutex_unlock(&mutex);
         return NULL;
     }
-    if(dl->dllibs[nlib].lib) {
-        if(my_dlsym_lib(dl->dllibs[nlib].lib, rsymbol, &start, &end, version, vername)==0) {
+    if(lib) {
+        if(my_dlsym_lib(lib, rsymbol, &start, &end, version, vername)==0) {
             // not found
-            if(version==-1)
-                printf_dlsym_prefix(0, LOG_NEVER, "%p\nCall to dlsym(%s, \"%s\") Symbol not found\n", NULL, GetNameLib(dl->dllibs[nlib].lib), rsymbol);
+            if(version==ELF_VERSION_DEFAULT)
+                printf_dlsym_prefix(0, LOG_NEVER, "%p\nCall to dlsym(%s, \"%s\") Symbol not found\n", NULL, GetNameLib(lib), rsymbol);
             else
-                printf_dlsym_prefix(0, LOG_NEVER, "%p\nCall to dlvsym(%s, \"%s\", \"%s\") Symbol not found\n", NULL, GetNameLib(dl->dllibs[nlib].lib), rsymbol, vername?vername:"NULL");
+                printf_dlsym_prefix(0, LOG_NEVER, "%p\nCall to dlvsym(%s, \"%s\", \"%s\") Symbol not found\n", NULL, GetNameLib(lib), rsymbol, vername?vername:"NULL");
             printf_log_prefix(0, LOG_DEBUG, " Symbol not found\n");
-            if(version==-1)
-                SET_ERROR("Symbol \"%s\" not found in %p(%s)", rsymbol, handle, GetNameLib(dl->dllibs[nlib].lib));
+            if(version==ELF_VERSION_DEFAULT)
+                SET_ERROR("Symbol \"%s\" not found in %p(%s)", rsymbol, handle, GetNameLib(lib));
             else
-                SET_ERROR("Symbol \"%s@%s\" not found in %p(%s)", rsymbol, vername, handle, GetNameLib(dl->dllibs[nlib].lib));
+                SET_ERROR("Symbol \"%s@%s\" not found in %p(%s)", rsymbol, vername, handle, GetNameLib(lib));
             pthread_mutex_unlock(&mutex);
             return NULL;
         }
-    } else {
-        // for "self" dlopen
-        //  => look globably
-        //look in main elf first
-        int found = 0;
-        if(ElfGetSymTabStartEnd(my_context->elfs[0], &start, &end, rsymbol))
-            found = 1;
-        if(!found && GetGlobalSymbolStartEnd(my_context->maplib, rsymbol, &start, &end, NULL, -1, NULL, 0, NULL)) 
-            found = 1;
-        if(!found && GetSymTabStartEnd(my_context->maplib, rsymbol, &start, &end))
-            found = 1;
-        if(found) {
-            printf_dlsym_prefix(0, LOG_NEVER, "%p\n", (void*)start);
-            pthread_mutex_unlock(&mutex);
-            return (void*)start;
-        }
-        if(version==-1)
+    } else if(!dlsym_global(rsymbol, &start, &end, version, vername)) {
+        if(version==ELF_VERSION_DEFAULT)
             SET_ERROR("Symbol \"%s\" not found in %p)\n", rsymbol, handle);
         else
             SET_ERROR("Symbol \"%s@%s\" not found in %p)\n", rsymbol, vername, handle);
@@ -489,7 +468,7 @@ void* my_dlsym_internal(x64emu_t* emu, void *handle, void *symbol, int version, 
 void* my_dlsym(x64emu_t* emu, void *handle, void *symbol)
 {
     printf_dlsym(LOG_DEBUG, "%04d|Call to dlsym(%p, \"%s\")%s", GetTID(), handle, symbol, BOX64ENV(dlsym_error)?"":"\n");
-    void* ret = my_dlsym_internal(emu, handle, symbol, -1, NULL);
+    void* ret = my_dlsym_internal(emu, handle, symbol, ELF_VERSION_DEFAULT, NULL);
     #if 0
     char* symb = symbol;
     static char* previous = NULL;
@@ -511,7 +490,7 @@ void* my_dlsym(x64emu_t* emu, void *handle, void *symbol)
 
 void* my_dlvsym(x64emu_t* emu, void *handle, void *symbol, const char *vername)
 {
-    int version = (vername)?2:-1;
+    int version = vername ? 2 : ELF_VERSION_DEFAULT;
     printf_dlsym(LOG_DEBUG, "Call to dlvsym(%p, \"%s\", %s)%s", handle, symbol, vername?vername:"(nil)", BOX64ENV(dlsym_error)?"":"\n");
     return my_dlsym_internal(emu, handle, symbol, version, vername);
 }

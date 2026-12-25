@@ -215,6 +215,45 @@ elfheader_t* ParseElfHeader64(FILE* f, const char* name, int exec);
 const char* BindSym(int bind);
 const char* BindSymFriendly(int bind);
 
+#define ELF_VERSYM_HIDDEN 0x8000
+#define ELF_VERSYM_INDEX 0x7fff
+#define ELF_VERSYM_FIRST_VERSION 2
+
+static inline int ElfRelocationVersion(elfheader_t* h, uint32_t symidx, int bind)
+{
+    const uint16_t* versions = h->VerSym ? (const uint16_t*)((uintptr_t)h->VerSym + h->delta) : NULL;
+    int version = versions ? (versions[symidx] & ELF_VERSYM_INDEX) : -1;
+    if (bind != STB_LOCAL && version <= VER_NDX_GLOBAL)
+        return ELF_VERSION_UNVERSIONED_RELOC;
+    return version;
+}
+
+typedef enum {
+    SYMBOL_NO_MATCH,
+    SYMBOL_MATCH,
+    SYMBOL_VERSION_FALLBACK,
+} elf_symbol_match_t;
+
+static inline elf_symbol_match_t MatchUnversionedSymbol(int version, int ver, int local, unsigned int shndx, unsigned int other)
+{
+    unsigned int visibility = ELF64_ST_VISIBILITY(other);
+    if (shndx == SHN_UNDEF)
+        return SYMBOL_NO_MATCH;
+    if ((!local || ver == ELF_VERSION_DEFAULT) && (visibility == STV_HIDDEN || visibility == STV_INTERNAL))
+        return SYMBOL_NO_MATCH;
+    if (version == -1)
+        return SYMBOL_MATCH;
+
+    int index = version & ELF_VERSYM_INDEX;
+    if (index == VER_NDX_LOCAL)
+        return SYMBOL_NO_MATCH;
+    if (ver == ELF_VERSION_UNVERSIONED_RELOC && index == ELF_VERSYM_FIRST_VERSION)
+        return SYMBOL_MATCH;
+    if (version & ELF_VERSYM_HIDDEN)
+        return SYMBOL_NO_MATCH;
+    return (index == VER_NDX_GLOBAL) ? SYMBOL_MATCH : SYMBOL_VERSION_FALLBACK;
+}
+
 uint16_t GetSymbolVersionFlag(elfheader_t* h, int index);
 
 uint32_t old_elf_hash(const char* name);

@@ -646,8 +646,7 @@ static int RelocateElfRELA(lib_t *maplib, lib_t *local_maplib, int bindnow, int 
         size_t size = sym->st_size;
         elfheader_t* sym_elf = NULL;
         elfheader_t* last_elf = NULL;
-        int version = head->VerSym?((Elf64_Half*)((uintptr_t)head->VerSym+head->delta))[ELF64_R_SYM(rela[i].r_info)]:-1;
-        if(version!=-1) version &=0x7fff;
+        int version = ElfRelocationVersion(head, ELF64_R_SYM(rela[i].r_info), bind);
         const char* vername = GetSymbolVersion(head, version);
         Elf64_Half flags = GetSymbolVersionFlag(head, version);
         int veropt = flags?0:1;
@@ -2003,7 +2002,7 @@ static Elf64_Sym* ElfLocateSymbol(elfheader_t* head, uintptr_t *offs, uintptr_t 
 {
     Elf64_Sym* sym = ElfLookup64(head, symname, *ver, *vername, local, *veropt);
     if(!sym) return NULL;
-    if(head->VerSym && !*veropt) {
+    if(head->VerSym && !*veropt && *ver != ELF_VERSION_DEFAULT && *ver != ELF_VERSION_UNVERSIONED_RELOC) {
         int idx = ((uintptr_t)sym - (uintptr_t)head->DynSym._64)/sizeof(Elf64_Sym);
         int version = ((Elf64_Half*)((uintptr_t)head->VerSym+head->delta))[idx];
         if(version!=-1) version &=0x7fff;
@@ -2224,8 +2223,7 @@ EXPORT void PltResolver64(x64emu_t* emu)
     Elf64_Sym *sym = &h->DynSym._64[ELF64_R_SYM(rel->r_info)];
     int bind = ELF64_ST_BIND(sym->st_info);
     const char* symname = SymName64(h, sym);
-    int version = h->VerSym?((Elf64_Half*)((uintptr_t)h->VerSym+h->delta))[ELF64_R_SYM(rel->r_info)]:-1;
-    if(version!=-1) version &= 0x7fff;
+    int version = ElfRelocationVersion(h, ELF64_R_SYM(rel->r_info), bind);
     const char* vername = GetSymbolVersion(h, version);
     Elf64_Half flags = GetSymbolVersionFlag(h, version);
     int veropt = flags?0:1;
