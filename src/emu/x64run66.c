@@ -377,9 +377,15 @@ uintptr_t Run66(x64emu_t *emu, rex_t rex, uintptr_t addr, int *step)
         break;
     case 0x8F:                              /* POP Ew */
         nextop = F8;
-        tmp16u = Pop16(emu);    // to handle pop [RSP] stuffs
+        tmp16u = Pop16(emu);    // Compute the destination using the post-POP SP.
         GETEW(0);
-        EW->word[0] = tmp16u;
+        if (MODREG) {
+            EW->word[0] = tmp16u;
+        } else {
+            R_RSP -= 2;
+            EW->word[0] = tmp16u;
+            R_RSP += 2;
+        }
         break;
     case 0x90:                      /* NOP or XCHG R8d, AX*/
     case 0x91:
