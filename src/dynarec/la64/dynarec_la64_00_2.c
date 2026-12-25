@@ -612,16 +612,11 @@ uintptr_t dynarec64_00_2(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         MARKREGdz(ed);
                         POP1z(ed);
                     } else {
-                        POP1z(x2); // so this can handle POP [ESP] and maybe some variant too
-                        addr = geted(dyn, addr, ninst, nextop, &ed, x3, x1, &fixedaddress, rex, NULL, 1, 0);
-                        if (ed == xRSP) {
-                            SDz(x2, ed, fixedaddress);
-                        } else {
-                            // complicated to just allow a segfault that can be recovered correctly
-                            ADDIz(xRSP, xRSP, rex.is32bits ? -4 : -8);
-                            SDz(x2, ed, fixedaddress);
-                            ADDIz(xRSP, xRSP, rex.is32bits ? 4 : 8);
-                        }
+                        const int size = rex.is32bits ? 4 : 8;
+                        LDz(x2, xRSP, 0);
+                        addr = geted_pop(dyn, addr, ninst, nextop, &ed, &fixedaddress, rex, size);
+                        SDz(x2, ed, fixedaddress);
+                        ADDIz(xRSP, xRSP, size);
                         SMWRITE();
                     }
                     break;
