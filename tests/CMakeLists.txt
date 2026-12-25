@@ -93,6 +93,8 @@ if((LARCH64 OR ARM_DYNAREC OR RV64_DYNAREC) AND NOT ANDROID)
     set_tests_properties(nativeCallSignalContext_nocosim PROPERTIES TIMEOUT 10)
 endif()
 
+box64_add_test(fisttp_m64_boundary_interpreter 40 ENV "BOX64_DYNAREC=0" DISABLED_ON_ANDROID)
+
 if(BOX32)
     box64_add_test(bootSyscall_32bits 01 32BIT)
     box64_add_test(bootSyscallC_32bits 02 32BIT)
