@@ -784,14 +784,18 @@ uintptr_t dynarec64_66(dynarec_la64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
             switch ((nextop >> 3) & 7) {
                 case 0:
                     INST_NAME("POP Ew");
-                    POP1_16(x1);
+                    MARKREGsdz(xRSP);
+                    SMREAD();
                     if (MODREG) {
+                        POP1_16(x1);
                         wback = TO_NAT((nextop & 7) + (rex.b << 3));
                         BSTRINS_D(wback, x1, 15, 0);
                     } else {
-                        SMREAD();
-                        addr = geted(dyn, addr, ninst, nextop, &wback, x2, x3, &fixedaddress, rex, NULL, 1, 0);
-                        ST_H(x1, wback, fixedaddress);
+                        LD_HU(x2, xRSP, 0);
+                        addr = geted_pop(dyn, addr, ninst, nextop, &wback, &fixedaddress, rex, 2);
+                        ST_H(x2, wback, fixedaddress);
+                        ADDIz(xRSP, xRSP, 2);
+                        SMWRITE();
                     }
                     break;
                 default:

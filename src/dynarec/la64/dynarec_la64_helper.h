@@ -1828,6 +1828,7 @@ static inline int comis_fuse_inverted(int condition)
 #define dynarec64_F0 STEPNAME(dynarec64_F0)
 
 #define geted               STEPNAME(geted)
+#define geted_pop           STEPNAME(geted_pop)
 #define geted16             STEPNAME(geted16)
 #define jump_to_epilog      STEPNAME(jump_to_epilog)
 #define jump_to_epilog_fast STEPNAME(jump_to_epilog_fast)
@@ -2003,6 +2004,7 @@ static inline int comis_fuse_inverted(int condition)
 
 /* setup r2 to address pointed by */
 uintptr_t geted(dynarec_la64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int* l, int i12, int delta);
+uintptr_t geted_pop(dynarec_la64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, int64_t* fixaddress, rex_t rex, int size);
 
 /* setup r2 to address pointed by */
 uintptr_t geted16(dynarec_la64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int i12);
