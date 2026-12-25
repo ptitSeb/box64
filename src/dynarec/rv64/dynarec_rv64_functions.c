@@ -957,7 +957,7 @@ int isUpper32Zero(dynarec_rv64_t* dyn, int ninst, int reg)
 static void simd_analyze_zeros(dynarec_rv64_t* dyn)
 {
     int n = dyn->size;
-    uint64_t* out = malloc(n * sizeof(*out));
+    uint64_t* out = box_malloc(n * sizeof(*out));
     if (!out) {
         for (int i = 0; i < n; ++i)
             dyn->insts[i].simd_zero_in = 0;
@@ -983,7 +983,7 @@ static void simd_analyze_zeros(dynarec_rv64_t* dyn)
             }
         }
     } while (changed);
-    free(out);
+    box_free(out);
 }
 
 static int simd_is_entry(const dynarec_rv64_t* dyn, int i)
@@ -1102,8 +1102,8 @@ static void simd_analyze_loop(dynarec_rv64_t* dyn, int header, simd_flow_t* flow
 
 static void simd_analyze_entries(dynarec_rv64_t* dyn)
 {
-    simd_flow_t* flow = calloc(dyn->size, sizeof(*flow));
-    int* work = malloc(dyn->size * sizeof(*work));
+    simd_flow_t* flow = box_calloc(dyn->size, sizeof(*flow));
+    int* work = box_malloc(dyn->size * sizeof(*work));
     for (int i = 0; i < dyn->size; ++i) {
         instruction_rv64_t* entry = &dyn->insts[i];
         entry->simd_entry = 0;
@@ -1129,8 +1129,8 @@ static void simd_analyze_entries(dynarec_rv64_t* dyn)
             entry->simd_carry &= 0x7777777777777777ULL;
         }
     }
-    free(work);
-    free(flow);
+    box_free(work);
+    box_free(flow);
 }
 
 void updateUpperLiveness(dynarec_rv64_t* dyn)
