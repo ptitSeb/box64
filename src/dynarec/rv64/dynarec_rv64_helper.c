@@ -44,7 +44,7 @@ static void rv64_mov_emit_word(void* p, uint32_t insn)
 }
 
 /* Set up r2 to the address pointed to by ED; fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */
-uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int* l, int i12, int delta)
+static uintptr_t geted_internal(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int* l, int i12, int delta, int stack_offset)
 {
     MAYUSE(dyn);
     MAYUSE(ninst);
@@ -68,7 +68,9 @@ uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, 
         maxval -= i12;
     int seg_done = 0;
     MAYUSE(scratch);
-    if (!(nextop & 0xC0)) {
+    if (stack_offset && (rex.is32bits || rex.is67))
+        i12 = 0; // Include the displacement in the 32-bit address calculation so it wraps.
+    if (!(nextop & 0xC0) && !stack_offset) {
         if ((nextop & 7) == 4) {
             uint8_t sib = F8;
             int sib_reg = ((sib >> 3) & 7) + (rex.x << 3);
@@ -196,7 +198,7 @@ uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, 
             ret = TO_NAT((nextop & 7) + (rex.b << 3));
         }
     } else {
-        int64_t i64;
+        int64_t i64 = stack_offset;
         uint8_t sib = 0;
         int sib_reg = 0;
         if ((nextop & 7) == 4) {
@@ -207,9 +209,9 @@ uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, 
         }
         int sib_reg2 = (sib & 0x07) + (rex.b << 3);
         if (nextop & 0x80)
-            i64 = F32S;
-        else
-            i64 = F8S;
+            i64 += F32S;
+        else if (nextop & 0x40)
+            i64 += F8S;
         if (i64 == 0 || ((i64 >= -2048) && (i64 <= maxval) && i12)) {
             *fixaddress = i64;
             if ((nextop & 7) == 4) {
@@ -294,11 +296,25 @@ uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, 
         SCRATCH_USAGE(1);
         grab_segdata(dyn, addr, ninst, scratch, rex.seg);
         // seg offset is 64bits, so no truncation here
-        ADDxREGy(hint, scratch, ret, hint);
+        if (stack_offset)
+            ADD(hint, scratch, ret);
+        else
+            ADDxREGy(hint, scratch, ret, hint);
         ret = hint;
     }
     *ed = ret;
     return addr;
+}
+
+uintptr_t geted(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int* l, int i12, int delta)
+{
+    return geted_internal(dyn, addr, ninst, nextop, ed, hint, scratch, fixaddress, rex, l, i12, delta, 0);
+}
+
+uintptr_t geted_pop(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, int64_t* fixaddress, rex_t rex, int size)
+{
+    const int uses_rsp = !(rex.is32bits && rex.is67) && (nextop & 7) == 4 && !rex.b && (PK(0) & 7) == 4;
+    return geted_internal(dyn, addr, ninst, nextop, ed, x3, x1, fixaddress, rex, NULL, 1, 0, uses_rsp ? size : 0);
 }
 
 uintptr_t geted16(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, uint8_t scratch, int64_t* fixaddress, rex_t rex, int i12)
