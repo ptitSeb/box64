@@ -625,7 +625,6 @@ void iEiil_32(x64emu_t *emu, uintptr_t fnc);
 void iEiip_32(x64emu_t *emu, uintptr_t fnc);
 void iFiip_32(x64emu_t *emu, uintptr_t fnc);
 void iEiiO_32(x64emu_t *emu, uintptr_t fnc);
-void iEiiN_32(x64emu_t *emu, uintptr_t fnc);
 void iEiII_32(x64emu_t *emu, uintptr_t fnc);
 void iFiui_32(x64emu_t *emu, uintptr_t fnc);
 void iEiuu_32(x64emu_t *emu, uintptr_t fnc);
