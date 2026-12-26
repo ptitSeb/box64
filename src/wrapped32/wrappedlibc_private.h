@@ -1784,7 +1784,7 @@ GO(__strtoll_internal, IEpBp_ii)
 GO(__strtoll_l, IEpBp_ia)
 GO2(__isoc23_strtoll_l, IEpBp_ia, __strtoll_l)
 GOW(strtoll_l, IEpBp_ia)
-GOW(strtoq, IEppi)  // is that ok?
+GOW(strtoq, IEpBp_i)
 GOM(strtoul, LEpBp_i)   //%%,noE
 GO2(__strtoul_internal, LEpBp_ii, my32_strtoul) //%%,noE
 GO(strtoull, UEpBp_i)
