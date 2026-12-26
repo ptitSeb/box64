@@ -653,7 +653,7 @@ GOM(globfree64, vEEp)           //%%
 // glob_pattern_p   // Weak
 GOM(gmtime, pEEp)
 GOM(__gmtime64, pEEp)
-GO2(__gmtime_r, pEpp, my32_gmtime_r)
+GO2(__gmtime_r, pEEpp, my32_gmtime_r)
 GOWM(gmtime_r, pEEpp)
 GO(gnu_dev_major, uEU)
 GO(gnu_dev_makedev, UEuu)
@@ -1631,7 +1631,7 @@ GOW(sigprocmask, iEipp)
 // sigrelse
 // sigreturn    // Weak
 GOM(sigset, pEEip) //%%
-GOM(__sigsetjmp, iEEp) //%%
+GOM(__sigsetjmp, iEEpi) //%%
 GOW(sigsetmask, iEi)
 // sigstack
 GOW(sigsuspend, iEp)
