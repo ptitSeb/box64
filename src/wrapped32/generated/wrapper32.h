@@ -306,7 +306,6 @@ void iEpL_32(x64emu_t *emu, uintptr_t fnc);
 void iFpL_32(x64emu_t *emu, uintptr_t fnc);
 void iEpp_32(x64emu_t *emu, uintptr_t fnc);
 void iFpp_32(x64emu_t *emu, uintptr_t fnc);
-void iEpV_32(x64emu_t *emu, uintptr_t fnc);
 void iEpO_32(x64emu_t *emu, uintptr_t fnc);
 void iEpS_32(x64emu_t *emu, uintptr_t fnc);
 void iFpS_32(x64emu_t *emu, uintptr_t fnc);
