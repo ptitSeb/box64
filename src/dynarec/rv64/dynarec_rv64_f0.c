@@ -393,7 +393,7 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                             INST_NAME("LOCK BTC Ed, Ib");
                                         SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
                                         SET_DFNONE();
-                                        addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
+                                        addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 1);
                                         u8 = F8;
                                         if (rex.w) u8 &= 63; else u8 &= 31;
                                         if (((nextop >> 3) & 7) == 4) {
