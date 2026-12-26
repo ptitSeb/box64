@@ -244,11 +244,11 @@ EXPORT int64_t my_llrintl(x64emu_t* emu, double val)
     }
     return (int64_t)llrint(val);
 }
-EXPORT double my_nexttoward(x64emu_t* emu, double val, double to)
+EXPORT double my_nexttoward(double val, double to)
 {
     return nexttoward(val, to);
 }
-EXPORT float my_nexttowardf(x64emu_t* emu, float val, double to)
+EXPORT float my_nexttowardf(float val, double to)
 {
     return nexttowardf(val, to);
 }
