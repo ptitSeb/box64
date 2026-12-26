@@ -4805,6 +4805,14 @@ EXPORT int my_posix_madvise(x64emu_t* emu, void* addr, size_t length, int advice
 {
     (void)emu;
     if(advice == POSIX_MADV_DONTNEED) return 0;
+    if(box64_pagesize > X86_PAGE_SIZE && length) {
+        uintptr_t start = (uintptr_t)addr;
+        if(length > (UINTPTR_MAX - start - (box64_pagesize - 1)))
+            return EINVAL;
+        uintptr_t host_start = ALIGN_DOWN(start);
+        uintptr_t host_end = ALIGN(start + length);
+        return posix_madvise((void*)host_start, host_end - host_start, advice);
+    }
     return posix_madvise(addr, length, advice);
 }
 

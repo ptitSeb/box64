@@ -1096,7 +1096,8 @@ GO(lsetxattr, iEpppLi)
 //GO(lutimes, iEpp)
 GOM(__lxstat, iEEipp)       //%%
 GOM(__lxstat64, iEEipp)     //%%
-GO(madvise, iEpLi)
+GO2(__madvise, iEEpLi, my_madvise)       //%%
+GOW2(madvise, iEEpLi, my_madvise)        //%%
 GOWM(makecontext, vEEppiV)   //%%
 GOW(mallinfo, pEv)
 GOM(malloc, pEL)            //%%,noE
@@ -1293,7 +1294,7 @@ GO(posix_fadvise, iEilli)
 GO(posix_fadvise64, iEiIIi)
 GO(posix_fallocate, iEill)
 GO(posix_fallocate64, iEiII)
-GO(posix_madvise, iEpLi)
+GO2(posix_madvise, iEEpLi, my_posix_madvise) //%%
 GOW(posix_memalign, iEBp_LL)
 // posix_openpt // Weak
 GOM(posix_spawn, iEEpppppp) //%%
