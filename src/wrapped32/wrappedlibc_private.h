@@ -322,7 +322,7 @@ GO(fclose, iES)
 GOW(fcloseall, iEv)
 GOM(fcntl, iEEiiN)   //%% this also use a vararg for 3rd argument
 GOM(__fcntl, iEEiiN) //%%
-GO2(__fcntl_time64, iEiiN, my_fcntl)
+GO2(__fcntl_time64, iEEiiN, my32_fcntl64)
 GOM(fcntl64, iEEiiN) //%%
 //GO(fcvt, pEdipp)
 //GO(fcvt_r, iEdipppL)
