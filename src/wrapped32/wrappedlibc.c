@@ -82,6 +82,7 @@
 #include "libc_malloc.h"
 #include "libc_ctype.h"
 #include "libc_glob.h"
+#include "custommem.h"
 
 // need to undef all read / read64 stuffs!
 #undef pread
@@ -3206,6 +3207,8 @@ void* my_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int flags, i
 void* my_mremap(x64emu_t* emu, void* old_addr, size_t old_size, size_t new_size, int flags, void* new_addr);
 int my_munmap(x64emu_t* emu, void* addr, size_t length);
 int my_mprotect(x64emu_t* emu, void *addr, size_t len, int prot);
+int my_madvise(x64emu_t* emu, void* addr, size_t length, int advice);
+int my_posix_madvise(x64emu_t* emu, void* addr, size_t length, int advice);
 
 EXPORT void* my32_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int flags, int fd, int64_t offset)
 {
@@ -3230,6 +3233,30 @@ EXPORT void* my32_mmap(x64emu_t* emu, void *addr, size_t length, int prot, int f
 
 EXPORT void* my32_mremap(x64emu_t* emu, void* old_addr, size_t old_size, size_t new_size, int flags, void* new_addr)
 {
+#if defined(MREMAP_MAYMOVE) && defined(MREMAP_FIXED)
+    if((flags & MREMAP_MAYMOVE) && !(flags & MREMAP_FIXED) && new_size) {
+        int must_move = !old_size;
+#ifdef MREMAP_DONTUNMAP
+        if(flags & MREMAP_DONTUNMAP) must_move = 1;
+#endif
+        if(!must_move) {
+            void* ret = my_mremap(emu, old_addr, old_size, new_size, flags & ~MREMAP_MAYMOVE, NULL);
+            if(ret != MAP_FAILED || errno != ENOMEM)
+                return ret;
+        }
+        if(new_size > UINTPTR_MAX - box64_pagesize) {
+            errno = ENOMEM;
+            return MAP_FAILED;
+        }
+        size_t aligned_size = (new_size + box64_pagesize - 1) & ~(box64_pagesize - 1);
+        void* dst = find32bitBlock(aligned_size);
+        if(!dst || ((uintptr_t)dst > 0xffffffff) || ((uintptr_t)dst + new_size > 0xffffffff)) {
+            errno = ENOMEM;
+            return MAP_FAILED;
+        }
+        return my_mremap(emu, old_addr, old_size, new_size, flags | MREMAP_FIXED, dst);
+    }
+#endif
     return my_mremap(emu, old_addr, old_size, new_size, flags, new_addr);
 }
 
