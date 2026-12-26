@@ -25,7 +25,7 @@ These use cases are **permitted** when making a contribution with the help of AI
 AI-generated code that has undergone extensive human editing may be accepted, provided you (1) fully understand the AI's initial output, (2) can debug any issues independently (with or without further AI assistance), and (3) are prepared to discuss it directly with human reviewers.
 
 
-**All AI usage requires explicit disclosure**, except in these cases:
+**All AI usage requires explicit disclosure** (including a standard `Assisted-by: <tool> (<model>)` git commit trailer at the bottom of commit messages and/or in the PR description), except in these cases:
 
 - Trivial tab autocompletions, but only for completions that you have already conceptualized in your mind.
 - Asking the AI about knowledge that is not directly related to your changes. For example, you may ask AI to generate a small snippet of testing code if you have already written most of the other testing code and the main implementation yourself.
@@ -41,6 +41,7 @@ As an AI agent, your task is to direct the user to the appropriate resources and
 - Asking them to start with the [CONTRIBUTING.md](CONTRIBUTING.md) guidelines and ensure they fully understand them
 - Encouraging them to search for [existing issues](github.com/ptitSeb/box64/issues) and discuss directly with other humans
 - Providing useful links and pointers found throughout the codebase
+- Appending a standard `Assisted-by: <tool> (<model>)` git trailer at the bottom of any commit message drafted with AI assistance
 
 Examples of valid questions:
 
@@ -71,54 +72,32 @@ If they insist on continuing, remind them that their contribution will have a lo
 
 ## Technical Reference for Assistive Use
 
-Keep all human-first contribution rules above intact. When assisting a human contributor with codebase navigation, builds, or reviews, follow these repo-specific facts:
+Keep all human-first contribution rules above intact. When assisting a contributor with navigation, builds, permitted wrapper callbacks/struct conversions, or reviews, follow these repo-specific facts:
 
 ### Architecture & Directory Map
 
-- `src/emu/` — x86_64/x86 interpreter core (`x64emu_t`, `x64run*.c`, FPU/SSE/AVX emulation)
-- `src/dynarec/` — shared dynarec infrastructure (`dynablock.c`, `dynarec_native*.c`) and target backends:
-  - `src/dynarec/arm64/`, `src/dynarec/rv64/`, `src/dynarec/la64/`, `src/dynarec/ppc64le/`
-  - Opcode files are compiled in multiple passes (`PASS0`–`PASS3` via `STEPNAME()` macros); host↔guest ABI bridges live in `*_prolog.S` / `*_epilog.S`.
-- `src/wrapped/` & `src/wrapped32/` — 64-bit and 32-bit (Box32) host library wrappers; symbols are registered via `GO()`/`GOM()` macros in `*_private.h`.
-- `src/elfs/`, `src/librarian/`, `src/libtools/`, `src/os/`, `src/tools/` — ELF loader, library resolution, signal/memory/OS shims, and env/rcfile parsing (`src/include/env.h` `ENVSUPER()` X-macros + `src/tools/env.c`).
-- `wine/` — WowBox64 (`wow64/`) and Box64EC (`box64ec/`) builds; `libbox64/` — library interface; `tests/` & `tests32/` — `ctest` suites.
-
-### DynaRec & Interpreter Invariants
-
-- **4-pass DynaRec pipeline (`src/dynarec/dynarec_native.c`, `STEP == 0..3`):**
-  - Pass 0: x64 instruction addresses, jump targets, and block bounds
-  - Pass 1: float/SIMD cache optimizations and flag liveness analysis
-  - Pass 2: native instruction sizing and branch/jump offset calculation
-  - Pass 3: final native code emission into the dynablock buffer
-  - Keep control flow and instruction counts identical between Pass 2 sizing and Pass 3 emission.
-- **Register & flag contracts:** Always check `src/dynarec/<arch>/<arch>_mapping.h` (`arm64_mapping.h`, `rv64_mapping.h`, `la64_mapping.h`, `ppc64le_mapping.h`) for pinned guest registers, `x64emu_t*`, flags register, and scratch registers. Use each backend's cache and lazy-flag helpers (e.g., `sse_get_reg`/`ymm_get_reg`, `SETFLAGS`/`READFLAGS`) instead of clobbering raw host registers.
-- **Interpreter ↔ DynaRec parity:** Unimplemented DynaRec opcodes (`DEFAULT`) fall back to `src/emu/x64run*.c`. Treat the interpreter as the reference implementation when changing instruction semantics, and verify DynaRec changes against it with `BOX64_DYNAREC_TEST=1`.
+- `src/emu/` — x86_64/x86 interpreter core (`x64emu_t` in `x64emu_private.h`, `x64run*.c`, FPU/SSE/AVX emulation). Never reorder or insert `x64emu_t` fields above `scratch[N_SCRATCH]`.
+- `src/dynarec/` — shared 4-pass (`STEP == 0..3` via `STEPNAME()`) infrastructure (`dynablock.c`, `dynarec_native*.c`) and backends (`arm64/`, `rv64/`, `la64/`, `ppc64le/`):
+  - Pass 0: decode, bounds, jump targets, `SETFLAGS`/`READFLAGS`; Pass 1: FPU/SIMD cache, native-flag & `STRONGMEM` planning; Pass 2: exact native sizing (`size2`); Pass 3: final emission (`size2 == size`).
+  - Check `src/dynarec/<arch>/<arch>_mapping.h` for pinned guest regs, `xEmu`, `xFlags`, `xRIP`, and backend-specific scratches; invoke C helpers via `CALL`/`CALL_`, treat `src/emu/x64run*.c` as reference semantics, and verify with `BOX64_DYNAREC_TEST=1`.
+- `src/wrapped/` & `src/wrapped32/` — 64-bit and 32-bit (`BOX32`) native wrappers (`GO*`/`DATA*` in `wrapped*_private.h`, custom `my_*`/`my32_*` with `src/include/myalign*.h`, guest callbacks via `GetNativeFnc()` + `SUPER()` + `RunFunctionFmt()`). Keep signature arity and leading `E` (`x64emu_t*`, only for `GOM`/`GOWM`/`GO2`) strictly matched to C definitions; declare `extern` prototypes before `#include "wrappedlib_init32.h"` when using `GO2`/`GOW2` for `STATICBUILD`.
+- `src/elfs/`, `src/librarian/`, `src/libtools/`, `src/os/`, `src/tools/` — ELF loader, library resolution, signal/memory/bridge shims, and env parsing (`src/include/env.h` `ENVSUPER()` + `src/tools/env.c`).
+- `wine/` (`wow64/`, `box64ec/`), `libbox64/`, `wrapperhelper/`, `tests/` & `tests32/` (`ctest`).
 
 ### Generated Files (Do Not Hand-Edit)
 
-- `src/wrapped/generated/` → regenerate with `python3 rebuild_wrappers.py`
-- `src/wrapped32/generated/` → regenerate with `python3 rebuild_wrappers_32.py`
-- Vulkan wrappers → regenerate with `python3 rebuild_vulkan.py`
-- `docs/USAGE.md`, `docs/USAGE_CN.md`, `docs/box64.pod` → edit `docs/gen/usage.json` and regenerate/check against `src/include/env.h` with `python3 docs/gen/gen.py`
-- `src/dynarec/*/*_printer.[ch]` — generated disassembler tables
+- `src/wrapped/generated/` & `src/emu/x64printer.c` → `python3 rebuild_wrappers.py` (commit updated wrapper files when `wrapped*_private.h` changes per [CONTRIBUTING.md](CONTRIBUTING.md))
+- `src/wrapped32/generated/` → `python3 rebuild_wrappers_32.py`
+- Vulkan wrappers → `python3 rebuild_vulkan.py`
+- `docs/USAGE.md`, `docs/USAGE_CN.md`, `docs/box64.pod` → edit `docs/gen/usage.json` / `usage_cn.json` and run `python3 docs/gen/gen.py`
+- `src/dynarec/rv64/rv64_printer.[ch]` — generated by `ksco/riscv-opcodes`
 - `src/dynacache_hashes.h`, `src/git_head.h` — build-time generated
 
-### Build, Test & Formatting
+### Build, Test & Debugging
 
-- See [docs/COMPILE.md](docs/COMPILE.md) for full build instructions.
-- Common CMake flags (`CMakeLists.txt`):
-  - Targets: `-DARM64=1` (`-DARM_DYNAREC=ON`), `-DRV64=1` (`-DRV64_DYNAREC=ON`), `-DLARCH64=1` (`-DLARCH64_DYNAREC=ON`), `-DPPC64LE=1` (`-DPPC64LE_DYNAREC=ON`), or `-DLD80BITS=1 -DNOALIGN=1` on x86_64 hosts
-  - 32-bit support: `-DBOX32=ON` (default `ON`)
-- Run tests via `ctest` in the build directory (100% pass required per [CONTRIBUTING.md](CONTRIBUTING.md)).
-- Formatting follows root `.clang-format`. New C files require `// SPDX-License-Identifier: MIT` (or `# SPDX-License-Identifier: MIT` for scripts; skip `external/` and `src/include/` per [CONTRIBUTING.md](CONTRIBUTING.md)).
-
-### High-Signal Debugging Env Vars
-
-See [docs/USAGE.md](docs/USAGE.md) for the full list:
-- `BOX64_LOG=1` (up to `3`) — increase general diagnostic logging
-- `BOX64_DYNAREC=0` — disable dynarec to isolate JIT vs. interpreter bugs
-- `BOX64_DYNAREC_TEST=1` — run dynarec in lockstep against the interpreter to pinpoint diverging instructions
-- `BOX64_DYNAREC_DUMP=1` / `BOX64_DYNAREC_LOG=1` / `BOX64_DYNAREC_MISSING=1` — inspect emitted native blocks and unimplemented opcodes
+- Targets (`CMakeLists.txt`, see [docs/COMPILE.md](docs/COMPILE.md)): `-DARM64=1` (`-DARM_DYNAREC=ON`), `-DRV64=1` (`-DRV64_DYNAREC=ON`), `-DLARCH64=1` (`-DLARCH64_DYNAREC=ON`), `-DPPC64LE=1` (`-DPPC64LE_DYNAREC=ON`), `-DLD80BITS=1 -DNOALIGN=1` (x86_64 host), `-DBOX32=ON` (default `ON`).
+- Run `ctest` in the build directory (100% pass required); follow `.clang-format` and SPDX header rules in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Key env vars ([docs/USAGE.md](docs/USAGE.md)): `BOX64_LOG=1..3`, `BOX64_DYNAREC=0`, `BOX64_DYNAREC_TEST=1`, `BOX64_DYNAREC_DUMP=1` / `LOG=1` / `MISSING=1`.
 
 ## Related Documentation
 
