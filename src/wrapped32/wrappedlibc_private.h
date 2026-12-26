@@ -300,7 +300,7 @@ GO(eventfd, iEui)
 //GO(eventfd_write, iEiU)
 GO2(execl, iEEpV, my32_execv)
 //GO2(execle, iEEpV, my32_execve)  // Nope! This one needs wrapping, because is char*, char*, ..., char*[]
-GO2(execlp, iEpV, my32_execvp)
+GO2(execlp, iEEpV, my32_execvp)
 GOWM(execv, iEEpp)      //%%
 GOM(execve, iEEppp)     //%% and this one too...
 GOWM(execvp, iEEpp)     //%%
