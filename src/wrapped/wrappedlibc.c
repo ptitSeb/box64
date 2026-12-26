@@ -4261,7 +4261,7 @@ EXPORT int my_readlinkat(x64emu_t* emu, int fd, void* path, void* buf, size_t bu
     if((fd==AT_FDCWD) && isProcSelf(path, "exe")) {
         strncpy(buf, my_context->fullpath, bufsize);
         size_t l = strlen(my_context->fullpath);
-        return (l>bufsize)?bufsize:(l+1);
+        return (l>bufsize)?bufsize:l;
     }
     return readlinkat(fd, path, buf, bufsize);
 }
