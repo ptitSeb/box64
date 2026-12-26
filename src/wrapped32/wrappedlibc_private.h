@@ -1882,7 +1882,7 @@ GOM(timegm, lEEriiiiiiiiilt_)   //%%
 // timelocal    // Weak
 GO(timerfd_create, iEii)
 //GO(timerfd_gettime, iEip)
-GO(timerfd_settime, iEiirLL_BLL_)
+GO(timerfd_settime, iEiirLLLL_BLLLL_)
 GOW(times, iEBllll_)
 DATAM(timezone, 4)
 DATAM(__timezone, 4)   // type B
