@@ -1795,7 +1795,7 @@ GO(__strtoull_l, UEpBp_ia)
 GO2(__isoc23_strtoull_l, UEpBp_ia, __strtoull_l)
 GOW(strtoull_l, UEpBp_ia)
 //GO(strtoumax, UEppi)
-GOW(strtouq, UEppi) // ok?
+GOW(strtouq, UEpBp_i)
 GOW(strverscmp, iEpp)
 // __strverscmp
 GO(strxfrm, uEppL)
