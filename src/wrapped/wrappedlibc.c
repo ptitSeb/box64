@@ -4805,7 +4805,14 @@ EXPORT int my_posix_madvise(x64emu_t* emu, void* addr, size_t length, int advice
 {
     (void)emu;
     if(advice == POSIX_MADV_DONTNEED) return 0;
-    return posix_madvise(addr, length, advice);
+    uintptr_t start = (uintptr_t)addr;
+    if(start & (X86_PAGE_SIZE - 1)) return EINVAL;
+    if(!length) return 0;
+    if(length > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) return EINVAL;
+    uintptr_t end = (start + length + X86_PAGE_SIZE - 1) & ~(X86_PAGE_SIZE - 1);
+    uintptr_t host_start = ALIGN_DOWN(start);
+    uintptr_t host_end = ALIGN(end);
+    return posix_madvise((void*)host_start, host_end - host_start, advice);
 }
 
 typedef struct mallinfo (*mallinfo_fnc)(void);
