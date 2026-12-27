@@ -108,6 +108,7 @@
 #() LFi
 #() LFu
 #() LFd
+#() LFl
 #() LFL
 #() LFp
 #() pFE
@@ -2298,6 +2299,7 @@
 #() LFpLLLp
 #() LFpLpuu
 #() LFpLpLi
+#() LFpLpLu
 #() LFpLpLp
 #() LFpLppu
 #() LFpLppL
@@ -3598,6 +3600,7 @@
 #() iFpLpppppp
 #() iFppillppp
 #() iFppipiipi
+#() iFppippipp
 #() iFppuiiuuu
 #() iFppuuuuuu
 #() iFppuuUpUu
@@ -3845,7 +3848,9 @@
 #() uFuulpiuiuf
 #() uFpuupuppuu
 #() uFpLiipLLLp
+#() uFppupipppp
 #() uFppLpLuppp
+#() uFpppupippp
 #() uFppppppppp
 #() uFbupuuuuup
 #() UFbCCCuwwup
