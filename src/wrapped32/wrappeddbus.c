@@ -574,25 +574,21 @@ EXPORT int my32_dbus_message_append_args(x64emu_t* emu, void* message, int arg, 
 }
 EXPORT int my32_dbus_message_append_args_valist(x64emu_t* emu, void* message, int arg, ptr_t* b) __attribute__((alias("my32_dbus_message_append_args")));
 
-#if 0
 EXPORT int my32_dbus_message_set_data(x64emu_t* emu, void* message, int32_t slot, void* data, void* free_func)
 {
     (void)emu;
     return my->dbus_message_set_data(message, slot, data, find_DBusFreeFunction_Fct(free_func));
 }
-#endif
 EXPORT int my32_dbus_pending_call_set_notify(x64emu_t* emu, void* pending, void* func, void* data, void* free_func)
 {
     (void)emu;
     return my->dbus_pending_call_set_notify(pending, findDBusPendingCallNotifyFunctionFct(func), data, find_DBusFreeFunction_Fct(free_func));
 }
-#if 0
 EXPORT int my32_dbus_pending_call_set_data(x64emu_t* emu, void* pending, int32_t slot, void* data, void* free_func)
 {
     (void)emu;
     return my->dbus_pending_call_set_data(pending, slot, data, find_DBusFreeFunction_Fct(free_func));
 }
-#endif
 EXPORT void my32_dbus_watch_set_data(x64emu_t* emu, void* watch, void* data, void* free_func)
 {
     (void)emu;
@@ -645,46 +641,53 @@ EXPORT int my32_dbus_connection_try_register_object_path(x64emu_t* emu, void* co
 
     return my->dbus_connection_try_register_object_path(connection, path, vtable?&vt:NULL, data, error);
 }
-#if 0
-EXPORT int my32_dbus_connection_register_fallback(x64emu_t* emu, void* connection, void* path, my_DBusObjectPathVTable_t* vtable, void* data)
+EXPORT int my32_dbus_connection_register_object_path(x64emu_t* emu, void* connection, void* path, my_DBusObjectPathVTable_32_t* vtable, void* data)
 {
     (void)emu;
     my_DBusObjectPathVTable_t vt = {0};
     if(vtable) {
-        vt.unregister_function = findDBusObjectPathUnregisterFunctionFct(vtable->unregister_function);
-        vt.message_function = findDBusObjectPathMessageFunctionFct(vtable->message_function);
-        vt.pad1 = finddbus_internal_padFct(vtable->pad1);
-        vt.pad2 = finddbus_internal_padFct(vtable->pad2);
-        vt.pad3 = finddbus_internal_padFct(vtable->pad3);
-        vt.pad4 = finddbus_internal_padFct(vtable->pad4);
+        vt.unregister_function = findDBusObjectPathUnregisterFunctionFct(from_ptrv(vtable->unregister_function));
+        vt.message_function = findDBusObjectPathMessageFunctionFct(from_ptrv(vtable->message_function));
+        vt.pad1 = finddbus_internal_padFct(from_ptrv(vtable->pad1));
+        vt.pad2 = finddbus_internal_padFct(from_ptrv(vtable->pad2));
+        vt.pad3 = finddbus_internal_padFct(from_ptrv(vtable->pad3));
+        vt.pad4 = finddbus_internal_padFct(from_ptrv(vtable->pad4));
+    }
+
+    return my->dbus_connection_register_object_path(connection, path, vtable?&vt:NULL, data);
+}
+EXPORT int my32_dbus_connection_register_fallback(x64emu_t* emu, void* connection, void* path, my_DBusObjectPathVTable_32_t* vtable, void* data)
+{
+    (void)emu;
+    my_DBusObjectPathVTable_t vt = {0};
+    if(vtable) {
+        vt.unregister_function = findDBusObjectPathUnregisterFunctionFct(from_ptrv(vtable->unregister_function));
+        vt.message_function = findDBusObjectPathMessageFunctionFct(from_ptrv(vtable->message_function));
+        vt.pad1 = finddbus_internal_padFct(from_ptrv(vtable->pad1));
+        vt.pad2 = finddbus_internal_padFct(from_ptrv(vtable->pad2));
+        vt.pad3 = finddbus_internal_padFct(from_ptrv(vtable->pad3));
+        vt.pad4 = finddbus_internal_padFct(from_ptrv(vtable->pad4));
     }
 
     return my->dbus_connection_register_fallback(connection, path, vtable?&vt:NULL, data);
 }
 
-EXPORT int my32_dbus_connection_set_data(x64emu_t* emu, void* connection, int slot, void* data, void* free_func)
-{
-    (void)emu;
-    return my->dbus_connection_set_data(connection, slot, data, find_DBusFreeFunction_Fct(free_func));
-}
-#endif
 EXPORT void my32_dbus_connection_set_wakeup_main_function(x64emu_t* emu, void* connection, void* wakeup, void* data, void* free_func)
 {
     (void)emu;
     my->dbus_connection_set_wakeup_main_function(connection, find_DBusWakeupMainFunction_Fct(wakeup), data, find_DBusFreeFunction_Fct(free_func));
 }
-#if 0
-EXPORT int my32_dbus_connection_try_register_fallback(x64emu_t* emu, void* connection, void* path, my_DBusObjectPathVTable_t* vtable, void* data, void* error)
+EXPORT int my32_dbus_connection_try_register_fallback(x64emu_t* emu, void* connection, void* path, my_DBusObjectPathVTable_32_t* vtable, void* data, void* error)
 {
     (void)emu;
     my_DBusObjectPathVTable_t vt = {0};
     if(vtable) {
-        vt.unregister_function = findDBusObjectPathUnregisterFunctionFct(vtable->unregister_function);
-        vt.message_function = findDBusObjectPathMessageFunctionFct(vtable->message_function);
-        vt.pad1 = finddbus_internal_padFct(vtable->pad1);
-        vt.pad2 = finddbus_internal_padFct(vtable->pad2);
-        vt.pad3 = finddbus_internal_padFct(vtable->pad3);
-        vt.pad4 = finddbus_internal_padFct(vtable->pad4);
+        vt.unregister_function = findDBusObjectPathUnregisterFunctionFct(from_ptrv(vtable->unregister_function));
+        vt.message_function = findDBusObjectPathMessageFunctionFct(from_ptrv(vtable->message_function));
+        vt.pad1 = finddbus_internal_padFct(from_ptrv(vtable->pad1));
+        vt.pad2 = finddbus_internal_padFct(from_ptrv(vtable->pad2));
+        vt.pad3 = finddbus_internal_padFct(from_ptrv(vtable->pad3));
+        vt.pad4 = finddbus_internal_padFct(from_ptrv(vtable->pad4));
     }
 
     return my->dbus_connection_try_register_fallback(connection, path, vtable?&vt:NULL, data, error);
@@ -692,24 +695,27 @@ EXPORT int my32_dbus_connection_try_register_fallback(x64emu_t* emu, void* conne
 
 EXPORT int my32_dbus_server_set_watch_functions(x64emu_t* emu, void* server, void* add, void* rem, void* toggle, void* data, void* d)
 {
+    (void)emu;
     return my->dbus_server_set_watch_functions(server, findDBusAddWatchFunctionFct(add), findDBusRemoveWatchFunctionFct(rem), findDBusWatchToggledFunctionFct(toggle), data, find_DBusFreeFunction_Fct(d));
 }
 
 EXPORT void my32_dbus_server_set_new_connection_function(x64emu_t* emu, void* server, void* f, void* data, void* d)
 {
+    (void)emu;
     my->dbus_server_set_new_connection_function(server, findDBusNewConnectionFunctionFct(f), data, find_DBusFreeFunction_Fct(d));
 }
 
 EXPORT int my32_dbus_server_set_timeout_functions(x64emu_t* emu, void* server, void* add, void* rem, void* toggle, void* data, void* d)
 {
+    (void)emu;
     return my->dbus_server_set_timeout_functions(server, find_DBusAddTimeoutFunction_Fct(add), find_DBusRemoveTimeoutFunction_Fct(rem), find_DBusTimeoutToggledFunction_Fct(toggle), data, find_DBusFreeFunction_Fct(d));
 }
 
 EXPORT int my32_dbus_server_set_data(x64emu_t* emu, void* server, int slot, void* data, void* d)
 {
+    (void)emu;
     return my->dbus_server_set_data(server, slot, data, find_DBusFreeFunction_Fct(d));
 }
-#endif
 
 EXPORT uint32_t my32_dbus_message_iter_append_basic(x64emu_t* emu, void* iter, int type, void* value)
 {

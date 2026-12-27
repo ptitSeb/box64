@@ -34,12 +34,21 @@ typedef uint32_t (*uFpppppp_t)(void*, void*, void*, void*, void*, void*);
 	GO(dbus_message_iter_append_basic, uFbppuiiiiiiiiipp_ip_t) \
 	GO(dbus_connection_set_dispatch_status_function, vFpppp_t) \
 	GO(dbus_connection_set_wakeup_main_function, vFpppp_t) \
+	GO(dbus_server_set_new_connection_function, vFpppp_t) \
 	GO(dbus_connection_set_data, uFpipp_t) \
+	GO(dbus_message_set_data, uFpipp_t) \
+	GO(dbus_pending_call_set_data, uFpipp_t) \
+	GO(dbus_server_set_data, uFpipp_t) \
 	GO(dbus_connection_add_filter, uFpppp_t) \
+	GO(dbus_connection_register_fallback, uFpppp_t) \
+	GO(dbus_connection_register_object_path, uFpppp_t) \
 	GO(dbus_pending_call_set_notify, uFpppp_t) \
 	GO(dbus_message_get_args, uFpbppuuuuup_iV_t) \
+	GO(dbus_connection_try_register_fallback, uFppppbppuuuuup__t) \
 	GO(dbus_connection_try_register_object_path, uFppppbppuuuuup__t) \
 	GO(dbus_connection_set_timeout_functions, uFpppppp_t) \
-	GO(dbus_connection_set_watch_functions, uFpppppp_t)
+	GO(dbus_connection_set_watch_functions, uFpppppp_t) \
+	GO(dbus_server_set_timeout_functions, uFpppppp_t) \
+	GO(dbus_server_set_watch_functions, uFpppppp_t)
 
 #endif // __wrappeddbusTYPES32_H_
