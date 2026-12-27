@@ -579,8 +579,21 @@ uintptr_t dynarec64_00_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         && rex.w && !rex.is32bits && !rex.is67) {
                         dyn->insts[ninst].rsp_const_adj = 1;
                         dyn->insts[ninst].rsp_const_delta = dyn->insts[ninst].stack_off;
+                    } else if (gd == xRBP && dyn->insts[ninst].stack_acc == STACK_ACC_PURE_RSP
+                        && rex.w && !rex.is32bits && !rex.is67) {
+                        dyn->insts[ninst].rbp_from_rsp = 1;
+                        dyn->insts[ninst].rbp_from_rsp_off = dyn->insts[ninst].stack_off;
                     } else {
                         dyn->insts[ninst].rsp_escape = 1;
+                    }
+                }
+                if (dyn->insts[ninst].rbp_used_in_geted) {
+                    if (gd == xRSP && dyn->insts[ninst].stack_acc == STACK_ACC_PURE_RBP
+                        && rex.w && !rex.is32bits && !rex.is67) {
+                        dyn->insts[ninst].rsp_from_rbp = 1;
+                        dyn->insts[ninst].rsp_const_delta = dyn->insts[ninst].stack_off;
+                    } else if (gd != xRBP) {
+                        dyn->insts[ninst].rbp_escape = 1;
                     }
                 }
                 dyn->insts[ninst].stack_acc = STACK_ACC_OTHER;

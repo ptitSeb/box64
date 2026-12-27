@@ -74,6 +74,9 @@ static uintptr_t geted_internal(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, 
     int pure_rsp = 0;
     int64_t pure_rsp_disp = 0;
     int uses_rsp_base = 0;
+    int pure_rbp = 0;
+    int64_t pure_rbp_disp = 0;
+    int uses_rbp_base = 0;
 #endif
     if (!(nextop & 0xC0) && !stack_offset) {
         if ((nextop & 7) == 4) {
@@ -233,6 +236,18 @@ static uintptr_t geted_internal(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, 
                 pure_rsp = 1;
                 pure_rsp_disp = i64;
             }
+        } else if ((nextop & 7) == 4 && sib_reg2 == _BP) {
+            uses_rbp_base = 1;
+            if (sib_reg == 4 && !stack_offset) {
+                pure_rbp = 1;
+                pure_rbp_disp = i64;
+            }
+        } else if ((nextop & 7) == 5 && !rex.b) {
+            uses_rbp_base = 1;
+            if (!stack_offset) {
+                pure_rbp = 1;
+                pure_rbp_disp = i64;
+            }
         }
 #endif
         if (i64 == 0 || ((i64 >= -2048) && (i64 <= maxval) && i12)) {
@@ -328,11 +343,18 @@ static uintptr_t geted_internal(dynarec_rv64_t* dyn, uintptr_t addr, int ninst, 
         instruction_rv64_t* inst = &dyn->insts[ninst];
         if (uses_rsp_base)
             inst->rsp_used_in_geted = 1;
+        if (uses_rbp_base)
+            inst->rbp_used_in_geted = 1;
         if (pure_rsp && !rex.seg && !rex.is32bits && !rex.is67 && l != LOCK_LOCK
             && inst->stack_acc == STACK_ACC_NONE
             && pure_rsp_disp >= INT32_MIN && pure_rsp_disp <= INT32_MAX) {
             inst->stack_acc = STACK_ACC_PURE_RSP;
             inst->stack_off = (int32_t)pure_rsp_disp;
+        } else if (pure_rbp && !rex.seg && !rex.is32bits && !rex.is67 && l != LOCK_LOCK
+            && inst->stack_acc == STACK_ACC_NONE
+            && pure_rbp_disp >= INT32_MIN && pure_rbp_disp <= INT32_MAX) {
+            inst->stack_acc = STACK_ACC_PURE_RBP;
+            inst->stack_off = (int32_t)pure_rbp_disp;
         } else {
             inst->stack_acc = STACK_ACC_OTHER;
         }
