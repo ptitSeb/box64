@@ -117,6 +117,12 @@ typedef struct x64emu_s {
     forkpty_t*  forkpty_info;
     emu_flags_t flags;
     x64test_t   test;       // used for dynarec testing
+    #ifdef RV64
+    struct {
+        uintptr_t tag;
+        uintptr_t ptr;
+    } jmptbl_l0_cache[4];   // 4-entry direct-mapped L0 jump-table cache (64B)
+    #endif
     // scratch stack, used for alignment of double and 64bits ints on arm. 200 elements should be enough
     __int128_t dummy_align; // here to have scratch 128bits aligned
     uint64_t scratch[N_SCRATCH];

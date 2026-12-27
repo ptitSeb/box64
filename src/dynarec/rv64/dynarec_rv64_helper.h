@@ -958,6 +958,8 @@
 #define GETMARKF     GETMARKFi(0)
 #define MARKF2       MARKFi(1)
 #define GETMARKF2    GETMARKFi(1)
+#define MARKF3       MARKFi(2)
+#define GETMARKF3    GETMARKFi(2)
 
 #define MARKFNAN     dyn->insts[ninst].markfnan = dyn->native_size
 #define GETMARKFNAN  dyn->insts[ninst].markfnan
