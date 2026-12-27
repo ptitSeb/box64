@@ -1321,7 +1321,7 @@ GOM(posix_spawn_file_actions_destroy, iEEp) //%%
 GOM(posix_spawn_file_actions_init, iEEp)    //%%
 GOM(posix_spawnp, iEEpppppp) //%%
 GO2(pidfd_open, iEEiu, my_pidfd_open)
-GO2(pidfd_send_signal, iEEiipu, my_pidfd_send_signal)
+GO2(pidfd_send_signal, iEEiipu, my32_pidfd_send_signal)
 GO2(pidfd_getfd, iEEiiu, my_pidfd_getfd)
 GO(pkey_mprotect, iEpLii)
 GO(ppoll, iEpurLL_p)

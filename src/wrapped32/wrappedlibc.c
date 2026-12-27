@@ -3771,6 +3771,37 @@ int my_pidfd_open(x64emu_t* emu, int pid, unsigned int flags);
 int my_pidfd_send_signal(x64emu_t* emu, int pidfd, int sig, siginfo_t* info, unsigned int flags);
 int my_pidfd_getfd(x64emu_t* emu, int pidfd, int targetfd, unsigned int flags);
 
+EXPORT int my32_pidfd_send_signal(x64emu_t* emu, int pidfd, int sig, void* info, unsigned int flags)
+{
+    siginfo_t hinfo;
+    siginfo_t* hptr = NULL;
+    if(info) {
+        const uint8_t* src = (const uint8_t*)info;
+        memset(&hinfo, 0, sizeof(hinfo));
+        memcpy(&hinfo.si_signo, src + 0, sizeof(int));
+        memcpy(&hinfo.si_errno, src + 4, sizeof(int));
+        memcpy(&hinfo.si_code,  src + 8, sizeof(int));
+        if(hinfo.si_code == SI_QUEUE || hinfo.si_code == SI_TKILL || hinfo.si_code == SI_USER) {
+            int32_t pid32 = 0;
+            uint32_t uid32 = 0;
+            uint32_t val32 = 0;
+            memcpy(&pid32, src + 12, sizeof(pid32));
+            memcpy(&uid32, src + 16, sizeof(uid32));
+            memcpy(&val32, src + 20, sizeof(val32));
+            hinfo.si_pid = pid32;
+            hinfo.si_uid = uid32;
+            hinfo.si_value.sival_int = (int)val32;
+        } else {
+            size_t avail = 128 - 12;
+            size_t dst_off = offsetof(siginfo_t, SIGINFO_S_SIFIELDS);
+            size_t dst_sz = sizeof(siginfo_t) - dst_off;
+            memcpy((uint8_t*)&hinfo + dst_off, src + 12, avail < dst_sz ? avail : dst_sz);
+        }
+        hptr = &hinfo;
+    }
+    return my_pidfd_send_signal(emu, pidfd, sig, hptr, flags);
+}
+
 EXPORT int my32___prctl_time64(x64emu_t* emu, int option, unsigned long arg2, unsigned long arg3, unsigned long arg4, unsigned long arg5)
 {
     return my_prctl(emu, option, arg2, arg3, arg4, arg5);
