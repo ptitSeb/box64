@@ -5199,24 +5199,31 @@ int isProcessBox64(pid_t pid)
 
 /*
     Scan the target process's x64emu_slots[] for an emu whose tid matches.
-    Returns the remote address of emu->dr[0], or 0 if not found.
+    Returns the remote address of x64emu_t, or 0 if not found.
     Requires box64 to be mapped at the same address in both processes.
 */
-static uintptr_t x64emu_remote_find_dr(pid_t pid)
+static uintptr_t x64emu_remote_find(pid_t pid)
 {
     for(int i=0; i<X64EMU_SLOTS_MAX; ++i) {
+        errno = 0;
         uintptr_t emu_ptr = (uintptr_t)ptrace(PTRACE_PEEKDATA, pid, (void*)&x64emu_slots[i], NULL);
         if(errno || !emu_ptr)
             continue;
         /* Read emu->tid (int at offsetof) */
+        errno = 0;
         long raw = ptrace(PTRACE_PEEKDATA, pid, (void*)(emu_ptr + offsetof(x64emu_t, tid)), NULL);
         if(errno)
             continue;
         if((int)(raw & 0xFFFFFFFF) == (int)pid)
-            return emu_ptr + offsetof(x64emu_t, dr);
+            return emu_ptr;
     }
     return 0;
 }
+
+#define X64_PTRACE_GETREGS   12
+#define X64_PTRACE_SETREGS   13
+#define X64_PTRACE_GETFPREGS 14
+#define X64_PTRACE_SETFPREGS 15
 
 static int ptrace_read_remote(pid_t pid, uintptr_t src, void* dst, size_t len)
 {
@@ -5257,44 +5264,208 @@ static int ptrace_write_remote(pid_t pid, uintptr_t dst, const void* src, size_t
     return 0;
 }
 
+static int ptrace_getregs_remote(pid_t pid, uintptr_t remote_emu, struct x64_user_regs_struct* r)
+{
+    reg64_t regs[16];
+    x64flags_t eflags;
+    reg64_t ip;
+    uint16_t segs[6];
+    uintptr_t segs_offs[6];
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, regs), regs, sizeof(regs)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, eflags), &eflags, sizeof(eflags)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, ip), &ip, sizeof(ip)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, segs), segs, sizeof(segs)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, segs_offs), segs_offs, sizeof(segs_offs)) == -1)
+        return -1;
+
+    memset(r, 0, sizeof(*r));
+    r->r15 = regs[_R15].q[0];
+    r->r14 = regs[_R14].q[0];
+    r->r13 = regs[_R13].q[0];
+    r->r12 = regs[_R12].q[0];
+    r->rbp = regs[_RBP].q[0];
+    r->rbx = regs[_RBX].q[0];
+    r->r11 = regs[_R11].q[0];
+    r->r10 = regs[_R10].q[0];
+    r->r9  = regs[_R9].q[0];
+    r->r8  = regs[_R8].q[0];
+    r->rax = regs[_RAX].q[0];
+    r->rcx = regs[_RCX].q[0];
+    r->rdx = regs[_RDX].q[0];
+    r->rsi = regs[_RSI].q[0];
+    r->rdi = regs[_RDI].q[0];
+    r->orig_rax = regs[_RAX].q[0];
+    r->rip = ip.q[0];
+    r->cs = segs[_CS];
+    r->eflags = eflags.x64;
+    r->rsp = regs[_RSP].q[0];
+    r->ss = segs[_SS];
+    r->fs_base = segs_offs[_FS];
+    r->gs_base = segs_offs[_GS];
+    r->ds = segs[_DS];
+    r->es = segs[_ES];
+    r->fs = segs[_FS];
+    r->gs = segs[_GS];
+    return 0;
+}
+
+static int ptrace_setregs_remote(pid_t pid, uintptr_t remote_emu, const struct x64_user_regs_struct* r)
+{
+    reg64_t regs[16];
+    x64flags_t eflags;
+    reg64_t ip;
+    uint16_t segs[6];
+    uintptr_t segs_offs[6];
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, segs_offs), segs_offs, sizeof(segs_offs)) == -1)
+        return -1;
+
+    regs[_R15].q[0] = r->r15;
+    regs[_R14].q[0] = r->r14;
+    regs[_R13].q[0] = r->r13;
+    regs[_R12].q[0] = r->r12;
+    regs[_RBP].q[0] = r->rbp;
+    regs[_RBX].q[0] = r->rbx;
+    regs[_R11].q[0] = r->r11;
+    regs[_R10].q[0] = r->r10;
+    regs[_R9].q[0]  = r->r9;
+    regs[_R8].q[0]  = r->r8;
+    regs[_RAX].q[0] = r->rax;
+    regs[_RCX].q[0] = r->rcx;
+    regs[_RDX].q[0] = r->rdx;
+    regs[_RSI].q[0] = r->rsi;
+    regs[_RDI].q[0] = r->rdi;
+    regs[_RSP].q[0] = r->rsp;
+    ip.q[0] = r->rip;
+    eflags.x64 = r->eflags;
+    segs[_ES] = (uint16_t)r->es;
+    segs[_CS] = (uint16_t)r->cs;
+    segs[_SS] = (uint16_t)r->ss;
+    segs[_DS] = (uint16_t)r->ds;
+    segs[_FS] = (uint16_t)r->fs;
+    segs[_GS] = (uint16_t)r->gs;
+    segs_offs[_FS] = (uintptr_t)r->fs_base;
+    segs_offs[_GS] = (uintptr_t)r->gs_base;
+
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, regs), regs, sizeof(regs)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, eflags), &eflags, sizeof(eflags)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, ip), &ip, sizeof(ip)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, segs), segs, sizeof(segs)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, segs_offs), segs_offs, sizeof(segs_offs)) == -1)
+        return -1;
+    return 0;
+}
+
+static int ptrace_getfpregs_remote(pid_t pid, uintptr_t remote_emu, struct x64_user_fpregs_struct* fp)
+{
+    x87control_t cw;
+    x87flags_t sw;
+    uint32_t top, fpu_ip;
+    mmxcontrol_t mxcsr;
+    uint64_t fpu_tags;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, cw), &cw, sizeof(cw)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, sw), &sw, sizeof(sw)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, top), &top, sizeof(top)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, mxcsr), &mxcsr, sizeof(mxcsr)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, fpu_tags), &fpu_tags, sizeof(fpu_tags)) == -1)
+        return -1;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, fpu_ip), &fpu_ip, sizeof(fpu_ip)) == -1)
+        return -1;
+
+    memset(fp, 0, sizeof(*fp));
+    fp->cwd = cw.x16;
+    fp->swd = (sw.x16 & ~(0x7u << 11)) | ((top & 0x7u) << 11);
+    fp->ftw = (uint16_t)fpu_tags;
+    fp->rip = fpu_ip;
+    fp->mxcsr = mxcsr.x32;
+    fp->mxcr_mask = 0xffff;
+    if(ptrace_read_remote(pid, remote_emu + offsetof(x64emu_t, xmm), fp->xmm_space, sizeof(fp->xmm_space)) == -1)
+        return -1;
+    return 0;
+}
+
+static int ptrace_setfpregs_remote(pid_t pid, uintptr_t remote_emu, const struct x64_user_fpregs_struct* fp)
+{
+    x87control_t cw;
+    x87flags_t sw;
+    uint32_t top, fpu_ip;
+    mmxcontrol_t mxcsr;
+    uint64_t fpu_tags = fp->ftw;
+    cw.x16 = fp->cwd;
+    sw.x16 = fp->swd;
+    top = (fp->swd >> 11) & 0x7u;
+    mxcsr.x32 = fp->mxcsr;
+    fpu_ip = (uint32_t)fp->rip;
+
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, cw), &cw, sizeof(cw)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, sw), &sw, sizeof(sw)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, top), &top, sizeof(top)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, mxcsr), &mxcsr, sizeof(mxcsr)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, fpu_tags), &fpu_tags, sizeof(fpu_tags)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, fpu_ip), &fpu_ip, sizeof(fpu_ip)) == -1)
+        return -1;
+    if(ptrace_write_remote(pid, remote_emu + offsetof(x64emu_t, xmm), fp->xmm_space, sizeof(fp->xmm_space)) == -1)
+        return -1;
+    return 0;
+}
+
 EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_t* data)
 {
     (void)emu;
-#if defined(PTRACE_GETREGS) || defined(PTRACE_SETREGS) || defined(PTRACE_GETFPREGS) || defined(PTRACE_SETFPREGS)
-    if(data && (
-#ifdef PTRACE_GETREGS
-        request == PTRACE_GETREGS ||
-#endif
-#ifdef PTRACE_SETREGS
-        request == PTRACE_SETREGS ||
-#endif
-#ifdef PTRACE_GETFPREGS
-        request == PTRACE_GETFPREGS ||
-#endif
-#ifdef PTRACE_SETFPREGS
-        request == PTRACE_SETFPREGS ||
-#endif
-        0)) {
-        size_t off = 0, sz = 0;
-        int is_set = 0;
-#ifdef PTRACE_GETREGS
-        if(request == PTRACE_GETREGS) { off = offsetof(my_x64_user_t, regs); sz = sizeof(userdata.private.regs); }
-#endif
-#ifdef PTRACE_SETREGS
-        if(request == PTRACE_SETREGS) { off = offsetof(my_x64_user_t, regs); sz = sizeof(userdata.private.regs); is_set = 1; }
-#endif
-#ifdef PTRACE_GETFPREGS
-        if(request == PTRACE_GETFPREGS) { off = offsetof(my_x64_user_t, i387); sz = sizeof(userdata.private.i387); }
-#endif
-#ifdef PTRACE_SETFPREGS
-        if(request == PTRACE_SETFPREGS) { off = offsetof(my_x64_user_t, i387); sz = sizeof(userdata.private.i387); is_set = 1; }
-#endif
-        if(sz && isProcessBox64(pid)) {
+    if(data && (request == X64_PTRACE_GETREGS || request == X64_PTRACE_SETREGS
+             || request == X64_PTRACE_GETFPREGS || request == X64_PTRACE_SETFPREGS)) {
+        int is_fp = (request == X64_PTRACE_GETFPREGS || request == X64_PTRACE_SETFPREGS);
+        int is_set = (request == X64_PTRACE_SETREGS || request == X64_PTRACE_SETFPREGS);
+        if(isProcessBox64(pid)) {
+            uintptr_t remote_emu = x64emu_remote_find(pid);
+            if(remote_emu) {
+                if(!is_fp) {
+                    struct x64_user_regs_struct r;
+                    if(is_set) {
+                        memcpy(&r, data, sizeof(r));
+                        return ptrace_setregs_remote(pid, remote_emu, &r);
+                    }
+                    if(ptrace_getregs_remote(pid, remote_emu, &r) == -1)
+                        return -1;
+                    memcpy(data, &r, sizeof(r));
+                    return 0;
+                } else {
+                    struct x64_user_fpregs_struct fp;
+                    if(is_set) {
+                        memcpy(&fp, data, sizeof(fp));
+                        return ptrace_setfpregs_remote(pid, remote_emu, &fp);
+                    }
+                    if(ptrace_getfpregs_remote(pid, remote_emu, &fp) == -1)
+                        return -1;
+                    memcpy(data, &fp, sizeof(fp));
+                    return 0;
+                }
+            }
+            size_t off = is_fp ? offsetof(my_x64_user_t, i387) : offsetof(my_x64_user_t, regs);
+            size_t sz = is_fp ? sizeof(userdata.private.i387) : sizeof(userdata.private.regs);
             uintptr_t remote = (uintptr_t)userdata.bulk + off;
             return is_set ? ptrace_write_remote(pid, remote, data, sz)
                           : ptrace_read_remote(pid, remote, data, sz);
         }
-        if(sz && off + sz <= sizeof(userdata)) {
+        size_t off = is_fp ? offsetof(my_x64_user_t, i387) : offsetof(my_x64_user_t, regs);
+        size_t sz = is_fp ? sizeof(userdata.private.i387) : sizeof(userdata.private.regs);
+        if(off + sz <= sizeof(userdata)) {
             if(is_set)
                 memcpy((uint8_t*)userdata.bulk + off, data, sz);
             else
@@ -5303,7 +5474,6 @@ EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_
             return 0;
         }
     }
-#endif
     /* Per-thread debug register access via remote slot lookup */
     if(request == PTRACE_POKEUSER || request == PTRACE_PEEKUSER) {
         size_t dr_base = offsetof(my_x64_user_t, u_debugreg);
@@ -5311,9 +5481,9 @@ EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_
         if(a >= dr_base && a < dr_base + 64 && ((a - dr_base) & 7) == 0
            && isProcessBox64(pid)) {
             int reg = (int)((a - dr_base) / 8);
-            uintptr_t dr_addr = x64emu_remote_find_dr(pid);
-            if(dr_addr) {
-                uintptr_t target_addr = dr_addr + reg * 8;
+            uintptr_t remote_emu = x64emu_remote_find(pid);
+            if(remote_emu) {
+                uintptr_t target_addr = remote_emu + offsetof(x64emu_t, dr) + reg * 8;
                 if(request == PTRACE_POKEUSER) {
                     long ret = ptrace(PTRACE_POKEDATA, pid, (void*)target_addr, (void*)(uintptr_t)data);
                     return ret;
