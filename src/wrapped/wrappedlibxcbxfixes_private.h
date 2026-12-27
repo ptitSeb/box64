@@ -117,4 +117,9 @@ GO(xcb_xfixes_set_window_shape_region_checked, UFbuCwwu)
 //GO(xcb_xfixes_translate_region, 
 //GO(xcb_xfixes_translate_region_checked, 
 //GO(xcb_xfixes_union_region, 
-//GO(xcb_xfixes_union_region_checked, 
+//GO(xcb_xfixes_union_region_checked,
+GO(xcb_xfixes_get_client_disconnect_mode, UFp)
+GO(xcb_xfixes_get_client_disconnect_mode_reply, pFpUp)
+GO(xcb_xfixes_get_client_disconnect_mode_unchecked, UFp)
+GO(xcb_xfixes_set_client_disconnect_mode, UFpu)
+GO(xcb_xfixes_set_client_disconnect_mode_checked, UFpu)

@@ -311,4 +311,13 @@ GO(xcb_randr_select_input_checked, UFbuW)
 //GO(xcb_randr_set_screen_config_reply, 
 //GO(xcb_randr_set_screen_config_unchecked, 
 //GO(xcb_randr_set_screen_size, 
-//GO(xcb_randr_set_screen_size_checked, 
+//GO(xcb_randr_set_screen_size_checked,
+GO(xcb_randr_create_lease, UFpuuWWpp)
+GO(xcb_randr_create_lease_reply, pFpUp)
+GO(xcb_randr_create_lease_reply_fds, pFpp)
+GO(xcb_randr_create_lease_sizeof, iFp)
+GO(xcb_randr_create_lease_unchecked, UFpuuWWpp)
+GO(xcb_randr_free_lease, UFpuC)
+GO(xcb_randr_free_lease_checked, UFpuC)
+GO(xcb_randr_lease_next, vFp)
+GO(xcb_randr_lease_notify_next, vFp)

@@ -788,6 +788,7 @@
 #() uFbWu
 #() uFbuu
 #() uFbuU
+#() UFpuC
 #() UFpup
 #() UFpUU
 #() UFppi
@@ -953,6 +954,7 @@
 #() pFpul
 #() pFpuL
 #() pFpup
+#() pFpUp
 #() pFpdu
 #() pFpdd
 #() pFplc
@@ -1131,6 +1133,7 @@
 #() vFpUUU
 #() vFpUUp
 #() vFpUpu
+#() vFpffi
 #() vFpfff
 #() vFpdii
 #() vFpdup
@@ -2042,6 +2045,7 @@
 #() iFpiipp
 #() iFpiuwp
 #() iFpiuuu
+#() iFpiuup
 #() iFpiuLi
 #() iFpiupi
 #() iFpiupp
@@ -3242,6 +3246,7 @@
 #() iFpuiiuuu
 #() iFpuiCuCp
 #() iFpuuuupp
+#() iFpuuuppp
 #() iFpupiUpU
 #() iFpupuupp
 #() iFpupupui
@@ -3335,6 +3340,7 @@
 #() uFppppLiu
 #() uFppppppu
 #() uFppppppp
+#() UFpuuWWpp
 #() UFbCCuwwu
 #() UFbCuwwWW
 #() UFbCuwwup
