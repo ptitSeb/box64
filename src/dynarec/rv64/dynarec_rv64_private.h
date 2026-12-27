@@ -113,6 +113,10 @@ typedef struct callret_s callret_t;
 #define RSP_CLASS_PUSH    1
 #define RSP_CLASS_POP     2
 
+#define STACK_ACC_NONE     0
+#define STACK_ACC_PURE_RSP 1
+#define STACK_ACC_OTHER    2
+
 // A zero VL denotes unknown configuration. Guest vector operations use tu/mu.
 typedef union rvv_config_s {
     uint32_t bits;
@@ -177,6 +181,17 @@ typedef struct instruction_rv64_s {
     uint8_t             rsp_merge:1;      // this push/pop is emitted with merged rsp offset
     uint8_t             rsp_class:2;      // RSP_* of this opcode (marked by the opcode handler)
     uint8_t             rsp_span;         // push/pop depth of this opcode in bytes (0 = one delta, PUSHA/POPA = 32)
+    int32_t             stack_off;        // [strongmem] displacement from RSP for pure [RSP+disp] memory operand
+    int32_t             rsp_const_delta;  // [strongmem] constant RSP delta when rsp_const_adj is set
+    uint8_t             stack_acc:2;      // [strongmem] STACK_ACC_* classification for this instruction
+    uint8_t             rsp_const_adj:1;  // [strongmem] instruction adjusts RSP by rsp_const_delta
+    uint8_t             rsp_addi_adj:1;   // [strongmem] pass 0 observed ADDI xRSP, xRSP, imm12
+    uint8_t             rsp_writes_rsp:1; // [strongmem] pass 0 observed a write to rd == xRSP
+    uint8_t             rsp_writes_other:1; // [strongmem] pass 0 observed a non-ADDI write to xRSP
+    uint8_t             rsp_escape:1;     // [strongmem] pass 0 observed RSP value escaping to GPR/mem/call
+    uint8_t             rsp_used_in_geted:1; // [strongmem] geted decoded an operand using RSP as base
+    uint8_t             strongmem_elided:1;  // [strongmem] proven fresh-frame non-escaping stack access
+    uint8_t             stack_sz;         // [strongmem] conservative byte span of the stack access
     uint16_t            up32_read;        // bitmask of GPRs whose upper 32 bits are read by this instruction
     uint16_t            up32_write64;     // bitmask of GPRs written as 64-bit by this instruction (upper 32 become defined)
     uint16_t            up32_write32;     // bitmask of GPRs written as 32-bit by this instruction

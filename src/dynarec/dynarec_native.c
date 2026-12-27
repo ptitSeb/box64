@@ -958,6 +958,9 @@ static dynablock_t* fill_block64(dynarec_workspace_t* workspace, uintptr_t addr,
             updateUpperLiveness(&helper);
             updateRspMerge(&helper, is32bits);
             #endif
+            #if defined(RV64)
+            updateStackStrongmem(&helper, is32bits);
+            #endif
             // remove fpu stuff on non-executed code
             for(int i=1; i<helper.size-1; ++i)
                 if(!helper.insts[i].pred_sz) {

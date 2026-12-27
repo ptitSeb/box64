@@ -48,7 +48,11 @@
         dyn->insts[ninst].nat_flags_nofusion = (FUSION);                                                \
     } while (0)
 
-#define EMIT(A) dyn->native_size += 4
+#define EMIT(A)                                               \
+    do {                                                      \
+        rv64_pass0_observe_insn(dyn, ninst, (uint32_t)(A));   \
+        dyn->native_size += 4;                                \
+    } while (0)
 #define JUMP(A, C)                                  \
     do {                                            \
         dyn->insts[ninst].x64.jmp = (uintptr_t)(A); \
