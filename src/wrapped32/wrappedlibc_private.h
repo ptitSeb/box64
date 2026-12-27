@@ -296,8 +296,8 @@ GOM(__errno_location, pEEv)
 //GO(ether_ntohost, iEpp)
 //GOW(euidaccess, iEpi)
 GO(eventfd, iEui)
-//GO(eventfd_read, iEip)
-//GO(eventfd_write, iEiU)
+GO(eventfd_read, iEip)
+GO(eventfd_write, iEiU)
 GO2(execl, iEEpV, my32_execv)
 //GO2(execle, iEEpV, my32_execve)  // Nope! This one needs wrapping, because is char*, char*, ..., char*[]
 GO2(execlp, iEpV, my32_execvp)
@@ -1164,6 +1164,7 @@ GO(mkstemp64, iEp)
 GO(mktime, LEbiiiiiiiiilt_)
 GO2(__mktime64, IEbiiiiiiiiilt_, mktime)
 GO(mlock, iEpL)
+GO(mlock2, iEpLu)
 GO(mlockall, iEi)
 GOM(mmap, pEEpLiiil)    //%%
 GOM(mmap64, pEEpLiiiI)  //%%
@@ -1319,6 +1320,10 @@ GOM(posix_spawn_file_actions_addopen, iEEpipOi) //%%
 GOM(posix_spawn_file_actions_destroy, iEEp) //%%
 GOM(posix_spawn_file_actions_init, iEEp)    //%%
 GOM(posix_spawnp, iEEpppppp) //%%
+GO2(pidfd_open, iEEiu, my_pidfd_open)
+GO2(pidfd_send_signal, iEEiipu, my_pidfd_send_signal)
+GO2(pidfd_getfd, iEEiiu, my_pidfd_getfd)
+GO(pkey_mprotect, iEpLii)
 GO(ppoll, iEpurLL_p)
 GO(__ppoll_chk, iEpurLL_pL)
 GOWM(prctl, iEEiLLLL)
@@ -1938,7 +1943,7 @@ GOW(unlink, iEp)
 GO(unlinkat, iEipi)
 GO(unlockpt, iEi)
 GOW(unsetenv, iEp)
-// unshare
+GO(unshare, iEi)
 //GOW(updwtmp, vEpp)
 // updwtmpx
 // uselib

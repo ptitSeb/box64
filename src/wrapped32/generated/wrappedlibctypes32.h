@@ -49,6 +49,7 @@ typedef void (*vEip_t)(int32_t, void*);
 typedef void (*vEpi_t)(void*, int32_t);
 typedef void (*vEpu_t)(void*, uint32_t);
 typedef void (*vEpp_t)(void*, void*);
+typedef int32_t (*iEiu_t)(int32_t, uint32_t);
 typedef int32_t (*iEip_t)(int32_t, void*);
 typedef int32_t (*iFip_t)(int32_t, void*);
 typedef int32_t (*iEup_t)(uint32_t, void*);
@@ -76,6 +77,7 @@ typedef void (*vEipV_t)(int32_t, void*, ...);
 typedef void (*vEpuu_t)(void*, uint32_t, uint32_t);
 typedef void (*vEpup_t)(void*, uint32_t, void*);
 typedef void (*vEppu_t)(void*, void*, uint32_t);
+typedef int32_t (*iEiiu_t)(int32_t, int32_t, uint32_t);
 typedef int32_t (*iEiip_t)(int32_t, int32_t, void*);
 typedef int32_t (*iEiiN_t)(int32_t, int32_t, ...);
 typedef int32_t (*iEiLp_t)(int32_t, uintptr_t, void*);
@@ -109,6 +111,7 @@ typedef void (*vEiipV_t)(int32_t, int32_t, void*, ...);
 typedef void (*vEpLLp_t)(void*, uintptr_t, uintptr_t, void*);
 typedef void (*vEppiV_t)(void*, void*, int32_t, ...);
 typedef int32_t (*iEiiip_t)(int32_t, int32_t, int32_t, void*);
+typedef int32_t (*iEiipu_t)(int32_t, int32_t, void*, uint32_t);
 typedef int32_t (*iEiipV_t)(int32_t, int32_t, void*, ...);
 typedef int32_t (*iEipii_t)(int32_t, void*, int32_t, int32_t);
 typedef int32_t (*iEipuu_t)(int32_t, void*, uint32_t, uint32_t);
@@ -221,6 +224,7 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(asctime, pEriiiiiiiiilt__t) \
 	GO(__res_iclose, vEpi_t) \
 	GO(_obstack_newchunk, vEpi_t) \
+	GO(pidfd_open, iEiu_t) \
 	GO(__futimens64, iEip_t) \
 	GO(fstatvfs, iEip_t) \
 	GO(fstatvfs64, iEip_t) \
@@ -258,6 +262,7 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(vsyslog, vEipp_t) \
 	GO(syslog, vEipV_t) \
 	GO(_ITM_addUserCommitAction, vEpup_t) \
+	GO(pidfd_getfd, iEiiu_t) \
 	GO(__shmctl64, iEiip_t) \
 	GO(__fcntl_time64, iEiiN_t) \
 	GO(__ioctl_time64, iEiLp_t) \
@@ -294,6 +299,7 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(wcstoul, LEpBp_i_t) \
 	GO(__vsyslog_chk, vEiipp_t) \
 	GO(__syslog_chk, vEiipV_t) \
+	GO(pidfd_send_signal, iEiipu_t) \
 	GO(sendmmsg, iEipuu_t) \
 	GO(__xmknod, iEipup_t) \
 	GO(__fstatat64_time64, iEippi_t) \

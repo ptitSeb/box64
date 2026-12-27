@@ -237,6 +237,7 @@
 #() iEiI -> iEiI
 #() iEiu -> iEiu
 #() iFiu -> iFiu
+#() iEiU -> iEiU
 #() iEil -> iEil
 #() iFiL -> iFiL
 #() iEip -> iEip
@@ -559,6 +560,7 @@
 #() vFXpl -> vFXpl
 #() vFXpL -> vFXpL
 #() vFXpp -> vFXpp
+#() iEEiu -> iEEiu
 #() iFEip -> iFEip
 #() iEEip -> iEEip
 #() iEEup -> iEEup
@@ -1038,6 +1040,7 @@
 #() vFXpip -> vFXpip
 #() vFXppL -> vFXppL
 #() cFpiii -> cFpiii
+#() iEEiiu -> iEEiiu
 #() iEEiip -> iEEiip
 #() iEEiiN -> iEEiiN
 #() iEEiLp -> iEEiLp
@@ -1120,6 +1123,7 @@
 #() iFpupu -> iFpupu
 #() iFpupL -> iFpupL
 #() iFpupp -> iFpupp
+#() iEpLii -> iEpLii
 #() iFpLuu -> iFpLuu
 #() iFpLpL -> iFpLpL
 #() iFpLpp -> iFpLpp
@@ -1477,6 +1481,7 @@
 #() vFXLppi -> vFXLppi
 #() vFXpiiL -> vFXpiiL
 #() iEEiiip -> iEEiiip
+#() iEEiipu -> iEEiipu
 #() iEEiipV -> iEEiipV
 #() iEEipii -> iEEipii
 #() iEEipuu -> iEEipuu
@@ -2570,6 +2575,8 @@ wrappedlibc:
   - _obstack_newchunk
 - vEpu:
 - vEpp:
+- iEiu:
+  - pidfd_open
 - iEip:
   - __futimens64
   - fstatvfs
@@ -2634,6 +2641,8 @@ wrappedlibc:
 - vEpup:
   - _ITM_addUserCommitAction
 - vEppu:
+- iEiiu:
+  - pidfd_getfd
 - iEiip:
   - __shmctl64
 - iEiiN:
@@ -2703,6 +2712,8 @@ wrappedlibc:
 - vEpLLp:
 - vEppiV:
 - iEiiip:
+- iEiipu:
+  - pidfd_send_signal
 - iEiipV:
 - iEipii:
 - iEipuu:
