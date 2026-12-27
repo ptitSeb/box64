@@ -25,7 +25,7 @@
 #include "../dynarec_helper.h"
 
 /* Set up r2 to the address pointed to by ED; fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */
-uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, int64_t* fixaddress, int* unscaled, int absmax, uint32_t mask, rex_t rex, int *l, int s, int delta)
+static uintptr_t geted_internal(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, int64_t* fixaddress, int* unscaled, int absmax, uint32_t mask, rex_t rex, int *l, int s, int delta, int stack_offset)
 {
     MAYUSE(dyn); MAYUSE(ninst); MAYUSE(delta);
 
@@ -55,7 +55,12 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
     if(s) absmin=-absmax;
     int seg_done = 0;
     MAYUSE(scratch);
-    if(!(nextop&0xC0)) {
+    if (stack_offset && (rex.is32bits || rex.is67)) {
+        // Include the displacement in the 32-bit address calculation so it wraps.
+        absmax = 0;
+        unscaled = NULL;
+    }
+    if (!(nextop & 0xC0) && !stack_offset) {
         if((nextop&7)==4) {
             uint8_t sib = F8;
             int sib_reg = ((sib>>3)&7)+(rex.x<<3);
@@ -153,7 +158,7 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
             ret = TO_NAT((nextop & 7) + (rex.b << 3));
         }
     } else {
-        int64_t i64;
+        int64_t i64 = stack_offset;
         uint8_t sib = 0;
         int sib_reg = 0;
         if((nextop&7)==4) {
@@ -161,9 +166,9 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
             sib_reg = ((sib>>3)&7)+(rex.x<<3);
         }
         if(nextop&0x80)
-            i64 = F32S;
-        else
-            i64 = F8S;
+            i64 += F32S;
+        else if(nextop&0x40)
+            i64 += F8S;
         if(i64==0 || ((i64>=absmin) && (i64<=absmax)  && !(i64&mask)) || (unscaled && (i64>-256) && (i64<256))) {
             *fixaddress = i64;
             if(unscaled && i64 && (i64>-256) && (i64<256))
@@ -232,11 +237,25 @@ uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, u
             scratch = xLR;  // dead between opcodes, ret+1 can be a guest register
         grab_segdata(dyn, addr, ninst, scratch, rex.seg);
         //seg offset is 64bits, so no truncation here
-        ADDx_REGy(hint, scratch, ret);
+        if (stack_offset)
+            ADDx_REG(hint, scratch, ret);
+        else
+            ADDx_REGy(hint, scratch, ret);
         ret = hint;
     }
     *ed = ret;
     return addr;
+}
+
+uintptr_t geted(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, uint8_t hint, int64_t* fixaddress, int* unscaled, int absmax, uint32_t mask, rex_t rex, int *l, int s, int delta)
+{
+    return geted_internal(dyn, addr, ninst, nextop, ed, hint, fixaddress, unscaled, absmax, mask, rex, l, s, delta, 0);
+}
+
+uintptr_t geted_pop(dynarec_arm_t* dyn, uintptr_t addr, int ninst, uint8_t nextop, uint8_t* ed, int64_t* fixaddress, int* unscaled, rex_t rex, int size)
+{
+    const int uses_rsp = !(rex.is32bits && rex.is67) && (nextop & 7) == 4 && !rex.b && (PK(0) & 7) == 4;
+    return geted_internal(dyn, addr, ninst, nextop, ed, x1, fixaddress, unscaled, 0xfff * size, size - 1, rex, NULL, 0, 0, uses_rsp ? size : 0);
 }
 
 /* Set up r2 to the address pointed to by ED (r3 as scratch); fixaddress is an optional delta in [-absmax, +absmax] with delta&mask==0 to be added to ed for LDR/STR */

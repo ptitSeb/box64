@@ -810,9 +810,7 @@ void my_sigactionhandler_oldcode(x64emu_t* emu, int32_t sig, int simple, siginfo
     #ifdef DYNAREC
     dynablock_t* db = cur_db;
     if(db && ucntx) {
-        void * pc =(void*)CONTEXT_PC((ucontext_t*)ucntx);
         copyUCTXreg2Emu(emu, ucntx, db, x64pc);
-        adjustregs(emu, pc);
         if(db && db->arch_size)
             ARCH_ADJUST(db, emu, ucntx, x64pc);
     }
@@ -1033,7 +1031,6 @@ static void my_box64signalhandler_impl(int32_t sig, siginfo_t* info, void * ucnt
                     copyUCTXreg2Emu(emu, p, db, x64pc);
                     // only copy as it's a return address, so there is just the "epilog" to mimic here on "ret" type. "loop" type need everything
                     if(type_callret) {
-                        adjustregs(emu, pc);
                         if(db && db->arch_size)
                             ARCH_ADJUST(db, emu, p, x64pc);
                     }
@@ -1088,7 +1085,6 @@ else dynarec_log(LOG_INFO, "SIGILL at %p/%p for Dynablock (%p, x64addr=%p) with 
             emu = getEmuSignal(emu, p, db);
             // dynablock got auto-dirty! need to get out of it!!!
             copyUCTXreg2Emu(emu, p, db, x64pc);
-            adjustregs(emu, pc);
             if(db && db->arch_size)
                 ARCH_ADJUST(db, emu, p, x64pc);
             if (autosmc) mark_db_autosmc(db, x64pc);
