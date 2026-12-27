@@ -26,6 +26,9 @@ extern int box64_isAddressSpace32;
 #ifndef ARM64
 extern int box64_ymm_split;
 #endif
+#if defined(ARM64) && defined(__linux__)
+extern int box64_hw_tso;
+#endif
 extern int box64_nolibs;
 extern int box64_hasinterp;
 #if defined(DYNAREC) || defined(BOX64EC)

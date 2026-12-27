@@ -69,6 +69,9 @@ int box64_isAddressSpace32 = 0;
 #ifndef ARM64
 int box64_ymm_split = 0;
 #endif
+#if defined(ARM64) && defined(__linux__)
+int box64_hw_tso = 0;
+#endif
 int box64_rdtsc = 0;
 uint8_t box64_rdtsc_shift = 0;
 int box64_mapclean = 0;
@@ -1487,6 +1490,20 @@ int initialize(int argc, const char **argv, char** env, x64emu_t** emulator, elf
         my_context->orig_argc = argc;
         my_context->orig_argv = (char**)argv;
     }
+#if defined(ARM64) && defined(__linux__)
+#ifndef PR_SET_MEM_MODEL
+#define PR_SET_MEM_MODEL 0x4d4d444c
+#endif
+#ifndef PR_SET_MEM_MODEL_TSO
+#define PR_SET_MEM_MODEL_TSO 1
+#endif
+    if (BOX64ENV(tso)) {
+        if (prctl(PR_SET_MEM_MODEL, PR_SET_MEM_MODEL_TSO, 0, 0, 0) == 0) {
+            box64_hw_tso = 1;
+            printf_log(LOG_INFO, "Hardware TSO memory model enabled (PR_SET_MEM_MODEL_TSO)\n");
+        }
+    }
+#endif
     box64_hasinterp = hasElfInterp(elf_header);
     box64_nolibs = (NeededLibs(elf_header)==0);
     if(!box64_hasinterp) printf_log(LOG_INFO, "Warning, box64 is not really compatible with staticaly linked binaries. Expect crash!\n");

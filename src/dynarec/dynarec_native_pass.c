@@ -24,12 +24,26 @@
 #include "dynarec_arch.h"
 #include "dynarec_helper.h"
 
+#if defined(ARM64) && defined(__linux__)
+#define READ_VOLATILE_FENCE()                                                                                         \
+    do {                                                                                                              \
+        if (box64_hw_tso) {                                                                                           \
+            dyn->insts[ninst].x64.strongmem = 0;                                                                      \
+            dyn->insts[ninst].x64.volatile_fence = 0;                                                                 \
+        } else {                                                                                                      \
+            int needs_fence;                                                                                          \
+            dyn->insts[ninst].x64.strongmem = VolatileFenceGetLevel(ip, BOX64DRENV(dynarec_strongmem), &needs_fence); \
+            dyn->insts[ninst].x64.volatile_fence = needs_fence;                                                       \
+        }                                                                                                             \
+    } while (0)
+#else
 #define READ_VOLATILE_FENCE()                                                                                     \
     do {                                                                                                          \
         int needs_fence;                                                                                          \
         dyn->insts[ninst].x64.strongmem = VolatileFenceGetLevel(ip, BOX64DRENV(dynarec_strongmem), &needs_fence); \
         dyn->insts[ninst].x64.volatile_fence = needs_fence;                                                       \
     } while (0)
+#endif
 #ifdef BOX64EC
 #include "box64ec.h"
 #endif
