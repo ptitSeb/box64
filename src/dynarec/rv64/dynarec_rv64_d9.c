@@ -211,11 +211,9 @@ uintptr_t dynarec64_D9(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 INST_NAME("FLD1");
                 X87_PUSH_OR_FAIL(v1, dyn, ninst, x1, (BOX64ENV(dynarec_x87double)==1) ? EXT_CACHE_ST_D : EXT_CACHE_ST_F);
                 if (ST_IS_F(0)) {
-                    MOV32w(x1, 0x3f800000);
-                    FMVWX(v1, x1);
+                    FLI1_S(v1, x1);
                 } else {
-                    MOV64x(x1, 0x3FF0000000000000);
-                    FMVDX(v1, x1);
+                    FLI1_D(v1, x1);
                 }
                 break;
             case 0xE9:
@@ -281,11 +279,9 @@ uintptr_t dynarec64_D9(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
             x87_unstackcount(dyn, ninst, x3, s0);
             X87_PUSH_OR_FAIL(v1, dyn, ninst, x1, (BOX64ENV(dynarec_x87double)==1) ? EXT_CACHE_ST_D : EXT_CACHE_ST_F);
             if (ST_IS_F(0)) {
-                MOV32w(x1, 0x3f800000);
-                FMVWX(v1, x1);
+                FLI1_S(v1, x1);
             } else {
-                MOV64x(x1, 0x3FF0000000000000);
-                FMVDX(v1, x1);
+                FLI1_D(v1, x1);
             }
             break;
         case 0xF3:

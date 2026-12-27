@@ -235,8 +235,7 @@ uintptr_t dynarec64_F30F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             GETGXSS_empty(v1);
             q0 = fpu_get_scratch(dyn); // 1.0f
             d0 = fpu_get_scratch(dyn); // 0.0f
-            MOV32w(x3, 0x3F800000);
-            FMVWX(q0, x3);
+            FLI1_S(q0, x3);
             if (!BOX64ENV(dynarec_fastnan)) {
                 MOV32w(x6, 0x00400000);
                 FCVTSW(d0, xZR, RD_DYN);
@@ -269,8 +268,7 @@ uintptr_t dynarec64_F30F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             GETEXSS(v0, 0);
             GETGXSS_empty(v1);
             q0 = fpu_get_scratch(dyn);
-            MOV32w(x3, 0x3F800000);
-            FMVWX(q0, x3);
+            FLI1_S(q0, x3);
             if (!BOX64ENV(dynarec_fastnan)) {
                 MOV32w(x6, 0x00400000);
                 FEQS(x3, v0, v0);

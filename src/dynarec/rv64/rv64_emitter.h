@@ -997,6 +997,27 @@
 #define FLTD(rd, frs1, frs2) EMIT(R_type(0b1010001, frs2, frs1, 0b001, rd, 0b1010011))
 #define FLED(rd, frs1, frs2) EMIT(R_type(0b1010001, frs2, frs1, 0b000, rd, 0b1010011))
 #define FLEQD(rd, frs1, frs2) EMIT(R_type(0b1010001, frs2, frs1, 0b100, rd, 0b1010011))
+#define FLI_1_0               16
+#define FLIS(frd, imm5)       EMIT(R_type(0b1111000, 0b00001, imm5, 0b000, frd, 0b1010011))
+#define FLID(frd, imm5)       EMIT(R_type(0b1111001, 0b00001, imm5, 0b000, frd, 0b1010011))
+#define FLI1_S(frd, s1)             \
+    do {                            \
+        if (cpuext.zfa) {           \
+            FLIS(frd, FLI_1_0);     \
+        } else {                    \
+            MOV32w(s1, 0x3F800000); \
+            FMVWX(frd, s1);         \
+        }                           \
+    } while (0)
+#define FLI1_D(frd, s1)                      \
+    do {                                     \
+        if (cpuext.zfa) {                    \
+            FLID(frd, FLI_1_0);              \
+        } else {                             \
+            MOV64x(s1, 0x3FF0000000000000);  \
+            FMVDX(frd, s1);                  \
+        }                                    \
+    } while (0)
 
 #define FADDD(frd, frs1, frs2) EMIT(R_type(0b0000001, frs2, frs1, 0b111, frd, 0b1010011))
 #define FSUBD(frd, frs1, frs2) EMIT(R_type(0b0000101, frs2, frs1, 0b111, frd, 0b1010011))
