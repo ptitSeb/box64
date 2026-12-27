@@ -1014,6 +1014,39 @@ uintptr_t dynarec64_660F38(dynarec_rv64_t* dyn, uintptr_t addr, uint8_t opcode, 
                     GETGX();
                     GETEX(x2, 1, 12);
                     u8 = F8;
+                    if (cpuext.zfa) {
+                        d0 = fpu_get_scratch(dyn);
+                        if (BOX64ENV(dynarec_fastnan)) {
+                            for (int i = 0; i < 4; ++i) {
+                                FLW(d0, wback, fixedaddress + i * 4);
+                                FROUNDS(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                                FSW(d0, gback, gdoffset + i * 4);
+                            }
+                        } else {
+                            d1 = fpu_get_scratch(dyn);
+                            if (fixedaddress)
+                                ADDI(x1, wback, fixedaddress);
+                            else
+                                MV(x1, wback);
+                            ADDI(x2, gback, gdoffset);
+                            MOV32w(x6, 4);
+                            MARK;
+                            FLW(d0, x1, 0);
+                            FROUNDS(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                            FEQS(x4, d0, d0);
+                            BNEZ_MARK2(x4);
+                            FMVXW(x4, d0);
+                            BSETI(x4, x4, 22, x5);
+                            FMVWX(d1, x4);
+                            MARK2;
+                            FSW(d1, x2, 0);
+                            ADDI(x1, x1, 4);
+                            ADDI(x2, x2, 4);
+                            ADDI(x6, x6, -1);
+                            BNEZ(x6, GETMARK - (dyn->native_size));
+                        }
+                        break;
+                    }
                     d0 = fpu_get_scratch(dyn);
                     d1 = fpu_get_scratch(dyn);
                     d2 = fpu_get_scratch(dyn);
@@ -1068,6 +1101,39 @@ uintptr_t dynarec64_660F38(dynarec_rv64_t* dyn, uintptr_t addr, uint8_t opcode, 
                     GETGX();
                     GETEX(x2, 1, 8);
                     u8 = F8;
+                    if (cpuext.zfa) {
+                        d0 = fpu_get_scratch(dyn);
+                        if (BOX64ENV(dynarec_fastnan)) {
+                            for (int i = 0; i < 2; ++i) {
+                                FLD(d0, wback, fixedaddress + i * 8);
+                                FROUNDD(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                                FSD(d0, gback, gdoffset + i * 8);
+                            }
+                        } else {
+                            d1 = fpu_get_scratch(dyn);
+                            // i = 0
+                            FLD(d0, wback, fixedaddress + 0);
+                            FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                            FEQD(x4, d0, d0);
+                            BNEZ_MARK(x4);
+                            FMVXD(x4, d0);
+                            BSETI(x4, x4, 51, x5);
+                            FMVDX(d1, x4);
+                            MARK;
+                            FSD(d1, gback, gdoffset + 0);
+                            // i = 1
+                            FLD(d0, wback, fixedaddress + 8);
+                            FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                            FEQD(x4, d0, d0);
+                            BNEZ_MARK2(x4);
+                            FMVXD(x4, d0);
+                            BSETI(x4, x4, 51, x5);
+                            FMVDX(d1, x4);
+                            MARK2;
+                            FSD(d1, gback, gdoffset + 8);
+                        }
+                        break;
+                    }
                     d0 = fpu_get_scratch(dyn);
                     d1 = fpu_get_scratch(dyn);
                     v1 = fpu_get_scratch(dyn);
@@ -1150,9 +1216,25 @@ uintptr_t dynarec64_660F38(dynarec_rv64_t* dyn, uintptr_t addr, uint8_t opcode, 
                     nextop = F8;
                     GETEXSS(d0, 1);
                     GETGXSS_empty(v0);
+                    u8 = F8;
+                    if (cpuext.zfa) {
+                        if (BOX64ENV(dynarec_fastnan)) {
+                            FROUNDS(v0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                        } else {
+                            d1 = (v0 == d0) ? fpu_get_scratch(dyn) : v0;
+                            FROUNDS(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                            FEQS(x4, d0, d0);
+                            BNEZ_MARK(x4);
+                            FMVXW(x4, d0);
+                            BSETI(x4, x4, 22, x5);
+                            FMVWX(d1, x4);
+                            MARK;
+                            if (d1 != v0) FMVS(v0, d1);
+                        }
+                        break;
+                    }
                     d1 = fpu_get_scratch(dyn);
                     v1 = fpu_get_scratch(dyn);
-                    u8 = F8;
                     FEQS(x2, d0, d0);
                     BNEZ_MARK(x2);
                     FMVXW(x3, d0);
@@ -1189,9 +1271,25 @@ uintptr_t dynarec64_660F38(dynarec_rv64_t* dyn, uintptr_t addr, uint8_t opcode, 
                     nextop = F8;
                     GETEXSD(d0, 1);
                     GETGXSD_empty(v0);
+                    u8 = F8;
+                    if (cpuext.zfa) {
+                        if (BOX64ENV(dynarec_fastnan)) {
+                            FROUNDD(v0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                        } else {
+                            d1 = (v0 == d0) ? fpu_get_scratch(dyn) : v0;
+                            FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                            FEQD(x4, d0, d0);
+                            BNEZ_MARK(x4);
+                            FMVXD(x4, d0);
+                            BSETI(x4, x4, 51, x5);
+                            FMVDX(d1, x4);
+                            MARK;
+                            if (d1 != v0) FMVD(v0, d1);
+                        }
+                        break;
+                    }
                     d1 = fpu_get_scratch(dyn);
                     v1 = fpu_get_scratch(dyn);
-                    u8 = F8;
                     FEQD(x2, d0, d0);
                     BNEZ_MARK(x2);
                     FMVXD(x3, d0);

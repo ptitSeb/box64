@@ -410,6 +410,22 @@ uintptr_t dynarec64_D9(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
         case 0xFC:
             INST_NAME("FRNDINT");
             v0 = x87_get_st(dyn, ninst, x1, x2, 0, X87_ST0);
+            if (cpuext.zfa) {
+                u8 = x87_setround(dyn, ninst, x1, x2);
+                if (ST_IS_F(0)) {
+                    FEQS(x2, v0, v0);
+                    BEQZ_MARK(x2);
+                    FROUNDS(v0, v0, RD_DYN, 0);
+                    MARK;
+                } else {
+                    FEQD(x2, v0, v0);
+                    BEQZ_MARK(x2);
+                    FROUNDD(v0, v0, RD_DYN, 0);
+                    MARK;
+                }
+                x87_restoreround(dyn, ninst, u8);
+                break;
+            }
             v1 = fpu_get_scratch(dyn);
             v2 = fpu_get_scratch(dyn);
             u8 = x87_setround(dyn, ninst, x1, x2);

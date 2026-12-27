@@ -250,12 +250,36 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             GETGY();
             GETEX(x2, 1, vex.l ? 28 : 12);
             u8 = F8;
+            if (cpuext.zfa && BOX64ENV(dynarec_fastnan)) {
+                d0 = fpu_get_scratch(dyn);
+                for (int i = 0; i < 4; ++i) {
+                    FLW(d0, wback, fixedaddress + i * 4);
+                    FROUNDS(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    FSW(d0, gback, gdoffset + i * 4);
+                }
+                if (vex.l) {
+                    for (int i = 0; i < 4; ++i) {
+                        if (MODREG) {
+                            FLW(d0, xEmu, YMMOFF(ed) + i * 4);
+                        } else {
+                            FLW(d0, wback, fixedaddress + 16 + i * 4);
+                        }
+                        FROUNDS(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                        FSW(d0, gback, gyoffset + i * 4);
+                    }
+                } else {
+                    YMM0(gd);
+                }
+                break;
+            }
             d0 = fpu_get_scratch(dyn);
             d1 = fpu_get_scratch(dyn);
             d2 = fpu_get_scratch(dyn);
             v1 = fpu_get_scratch(dyn);
-            MOV64x(x3, 1ULL << __FLT_MANT_DIG__);
-            FCVTSW(d1, x3, RD_RTZ);
+            if (!cpuext.zfa) {
+                MOV64x(x3, 1ULL << __FLT_MANT_DIG__);
+                FCVTSW(d1, x3, RD_RTZ);
+            }
             if (MODREG) {
                 LD(x4, wback, fixedaddress + 0);
                 LD(x5, wback, fixedaddress + 8);
@@ -275,33 +299,42 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             MOV32w(x6, vex.l ? 8 : 4);
             MARK;
             FLW(d0, x1, 0);
-            FABSS(v1, d0);
-            FLTS(x3, v1, d1);
-            FEQS(x4, d0, d0);
-            AND(x3, x3, x4);
-            BNEZ_MARK2(x3);
-            FEQS(x3, d0, d0);
-            XORI(x3, x3, 1);
-            SLLI(x3, x3, 22);
-            FMVXW(x4, d0);
-            OR(x4, x4, x3);
-            FMVWX(d2, x4);
-            B_MARK3_nocond;
-            MARK2;
-            FMVXW(x3, d0);
-            if (u8 & 4) {
-                FCVTWS(x5, d0, RD_DYN);
-                FCVTSW(d2, x5, RD_RTZ);
+            if (cpuext.zfa) {
+                FROUNDS(d2, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                FEQS(x4, d0, d0);
+                BNEZ_MARK3(x4);
+                FMVXW(x4, d0);
+                BSETI(x4, x4, 22, x5);
+                FMVWX(d2, x4);
             } else {
-                FCVTWS(x5, d0, round_round[u8 & 3]);
-                FCVTSW(d2, x5, RD_RTZ);
+                FABSS(v1, d0);
+                FLTS(x3, v1, d1);
+                FEQS(x4, d0, d0);
+                AND(x3, x3, x4);
+                BNEZ_MARK2(x3);
+                FEQS(x3, d0, d0);
+                XORI(x3, x3, 1);
+                SLLI(x3, x3, 22);
+                FMVXW(x4, d0);
+                OR(x4, x4, x3);
+                FMVWX(d2, x4);
+                B_MARK3_nocond;
+                MARK2;
+                FMVXW(x3, d0);
+                if (u8 & 4) {
+                    FCVTWS(x5, d0, RD_DYN);
+                    FCVTSW(d2, x5, RD_RTZ);
+                } else {
+                    FCVTWS(x5, d0, round_round[u8 & 3]);
+                    FCVTSW(d2, x5, RD_RTZ);
+                }
+                SEQZ(x4, x5);
+                SLLI(x4, x4, 31);
+                AND(x3, x3, x4);
+                FMVXW(x4, d2);
+                OR(x4, x4, x3);
+                FMVWX(d2, x4);
             }
-            SEQZ(x4, x5);
-            SLLI(x4, x4, 31);
-            AND(x3, x3, x4);
-            FMVXW(x4, d2);
-            OR(x4, x4, x3);
-            FMVWX(d2, x4);
             MARK3;
             FSW(d2, x2, 0);
             ADDI(x1, x1, 4);
@@ -327,11 +360,35 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             GETGY();
             GETEX(x2, 1, vex.l ? 24 : 8);
             u8 = F8;
+            if (cpuext.zfa && BOX64ENV(dynarec_fastnan)) {
+                d0 = fpu_get_scratch(dyn);
+                for (int i = 0; i < 2; ++i) {
+                    FLD(d0, wback, fixedaddress + i * 8);
+                    FROUNDD(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    FSD(d0, gback, gdoffset + i * 8);
+                }
+                if (vex.l) {
+                    for (int i = 0; i < 2; ++i) {
+                        if (MODREG) {
+                            FLD(d0, xEmu, YMMOFF(ed) + i * 8);
+                        } else {
+                            FLD(d0, wback, fixedaddress + 16 + i * 8);
+                        }
+                        FROUNDD(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                        FSD(d0, gback, gyoffset + i * 8);
+                    }
+                } else {
+                    YMM0(gd);
+                }
+                break;
+            }
             d0 = fpu_get_scratch(dyn);
             d1 = fpu_get_scratch(dyn);
             v1 = fpu_get_scratch(dyn);
-            MOV64x(x3, 1ULL << __DBL_MANT_DIG__);
-            FCVTDL(d1, x3, RD_RTZ);
+            if (!cpuext.zfa) {
+                MOV64x(x3, 1ULL << __DBL_MANT_DIG__);
+                FCVTDL(d1, x3, RD_RTZ);
+            }
             if (MODREG) {
                 LD(x4, wback, fixedaddress + 0);
                 LD(x5, wback, fixedaddress + 8);
@@ -351,36 +408,47 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             MOV32w(x6, vex.l ? 4 : 2);
             MARK;
             FLD(d0, x1, 0);
-            FEQD(x4, d0, d0);
-            BNEZ_MARK3(x4);
-            if (!BOX64ENV(dynarec_fastnan)) {
-                FMVXD(x3, d0);
-                MOV64x(x4, 1ULL << 51);
-                OR(x3, x3, x4);
-                FMVDX(d0, x3);
-            }
-            B_MARK2_nocond;
-            MARK3;
-            FABSD(v1, d0);
-            FLTD(x4, v1, d1);
-            BNEZ(x4, 8);
-            B_MARK2_nocond;
-            FMVXD(x3, d0);
-            if (u8 & 4) {
-                FCVTLD(x5, d0, RD_DYN);
-                FCVTDL(d0, x5, RD_RTZ);
+            if (cpuext.zfa) {
+                FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                FEQD(x4, d0, d0);
+                BNEZ_MARK2(x4);
+                FMVXD(x4, d0);
+                BSETI(x4, x4, 51, x5);
+                FMVDX(d1, x4);
+                MARK2;
+                FSD(d1, x2, 0);
             } else {
-                FCVTLD(x5, d0, round_round[u8 & 3]);
-                FCVTDL(d0, x5, RD_RTZ);
+                FEQD(x4, d0, d0);
+                BNEZ_MARK3(x4);
+                if (!BOX64ENV(dynarec_fastnan)) {
+                    FMVXD(x3, d0);
+                    MOV64x(x4, 1ULL << 51);
+                    OR(x3, x3, x4);
+                    FMVDX(d0, x3);
+                }
+                B_MARK2_nocond;
+                MARK3;
+                FABSD(v1, d0);
+                FLTD(x4, v1, d1);
+                BNEZ(x4, 8);
+                B_MARK2_nocond;
+                FMVXD(x3, d0);
+                if (u8 & 4) {
+                    FCVTLD(x5, d0, RD_DYN);
+                    FCVTDL(d0, x5, RD_RTZ);
+                } else {
+                    FCVTLD(x5, d0, round_round[u8 & 3]);
+                    FCVTDL(d0, x5, RD_RTZ);
+                }
+                SEQZ(x4, x5);
+                SLLI(x4, x4, 63);
+                AND(x3, x3, x4);
+                FMVXD(x4, d0);
+                OR(x4, x4, x3);
+                FMVDX(d0, x4);
+                MARK2;
+                FSD(d0, x2, 0);
             }
-            SEQZ(x4, x5);
-            SLLI(x4, x4, 63);
-            AND(x3, x3, x4);
-            FMVXD(x4, d0);
-            OR(x4, x4, x3);
-            FMVDX(d0, x4);
-            MARK2;
-            FSD(d0, x2, 0);
             ADDI(x1, x1, 8);
             ADDI(x2, x2, 8);
             ADDI(x6, x6, -1);
@@ -404,6 +472,32 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             GETEX(x2, 1, 4);
             GETVX();
             u8 = F8;
+            if (cpuext.zfa) {
+                d0 = fpu_get_scratch(dyn);
+                FLW(d0, wback, fixedaddress);
+                if (BOX64ENV(dynarec_fastnan)) {
+                    FROUNDS(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    d1 = d0;
+                } else {
+                    d1 = fpu_get_scratch(dyn);
+                    FROUNDS(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    FEQS(x4, d0, d0);
+                    BNEZ_MARK(x4);
+                    FMVXW(x4, d0);
+                    BSETI(x4, x4, 22, x5);
+                    FMVWX(d1, x4);
+                    MARK;
+                }
+                if (gd != vex.v) {
+                    LD(x4, vback, vxoffset + 0);
+                    LD(x5, vback, vxoffset + 8);
+                    SD(x4, gback, gdoffset + 0);
+                    SD(x5, gback, gdoffset + 8);
+                }
+                FSW(d1, gback, gdoffset + 0);
+                YMM0(gd);
+                break;
+            }
             d0 = fpu_get_scratch(dyn);
             d1 = fpu_get_scratch(dyn);
             d2 = fpu_get_scratch(dyn);
@@ -456,6 +550,32 @@ uintptr_t dynarec64_AVX_66_0F3A(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
             GETEX(x2, 1, 8);
             GETVX();
             u8 = F8;
+            if (cpuext.zfa) {
+                d0 = fpu_get_scratch(dyn);
+                FLD(d0, wback, fixedaddress);
+                if (BOX64ENV(dynarec_fastnan)) {
+                    FROUNDD(d0, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    d1 = d0;
+                } else {
+                    d1 = fpu_get_scratch(dyn);
+                    FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
+                    FEQD(x4, d0, d0);
+                    BNEZ_MARK(x4);
+                    FMVXD(x4, d0);
+                    BSETI(x4, x4, 51, x5);
+                    FMVDX(d1, x4);
+                    MARK;
+                }
+                if (gd != vex.v) {
+                    LD(x4, vback, vxoffset + 0);
+                    LD(x5, vback, vxoffset + 8);
+                    SD(x4, gback, gdoffset + 0);
+                    SD(x5, gback, gdoffset + 8);
+                }
+                FSD(d1, gback, gdoffset + 0);
+                YMM0(gd);
+                break;
+            }
             d0 = fpu_get_scratch(dyn);
             d1 = fpu_get_scratch(dyn);
             d2 = fpu_get_scratch(dyn);
