@@ -27,6 +27,7 @@ GO(eglGetCurrentContext, pFv)
 GO(eglGetCurrentDisplay, pFv)
 GO(eglGetCurrentSurface, pFi)
 GO(eglGetDisplay, pFX)
+GO(eglGetDisplayDriverName, pFp)
 GO(eglGetError, iFv)
 GO(eglGetPlatformDisplay, pFuXbl_)
 GOM(eglGetProcAddress, pFEp)
@@ -47,4 +48,9 @@ GO(eglWaitClient, uFv)
 GO(eglWaitGL, uFv)
 GO(eglWaitNative, uFi)
 GO(eglWaitSync, uFppi)
+
+// EGL_EXT_platform_base
+GO(eglGetPlatformDisplayEXT, pFuXp)
+GO(eglCreatePlatformWindowSurfaceEXT, pFpppp)
+GO(eglCreatePlatformPixmapSurfaceEXT, pFpppp)
 

@@ -800,6 +800,7 @@ void pFulu_32(x64emu_t *emu, uintptr_t fnc);
 void pFupi_32(x64emu_t *emu, uintptr_t fnc);
 void pFupL_32(x64emu_t *emu, uintptr_t fnc);
 void pFupp_32(x64emu_t *emu, uintptr_t fnc);
+void pFuXp_32(x64emu_t *emu, uintptr_t fnc);
 void pFUpi_32(x64emu_t *emu, uintptr_t fnc);
 void pFddd_32(x64emu_t *emu, uintptr_t fnc);
 void pFlpi_32(x64emu_t *emu, uintptr_t fnc);
