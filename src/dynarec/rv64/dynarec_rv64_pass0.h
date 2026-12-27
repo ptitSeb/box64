@@ -22,7 +22,10 @@
         while (prev && (dyn->insts[prev].no_scratch_usage || dyn->insts[prev].nat_flags_fusion))               \
             prev -= 1;                                                                                         \
         if (!dyn->insts[prev].nat_flags_nofusion) {                                                            \
-            if ((A) == (X_ZF))                                                                                 \
+            if (dyn->insts[prev].x64.set_flags == X_CF) {                                                      \
+                if (dyn->insts[prev].nat_flags_carry && (A) == (X_CF))                                         \
+                    dyn->insts[ninst].nat_flags_fusion = 1;                                                    \
+            } else if ((A) == (X_ZF))                                                                          \
                 dyn->insts[ninst].nat_flags_fusion = 1;                                                        \
             else if (dyn->insts[prev].nat_flags_carry && ((A) == (X_CF) || (A) == (X_CF | X_ZF)))              \
                 dyn->insts[ninst].nat_flags_fusion = 1;                                                        \

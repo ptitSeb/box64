@@ -194,29 +194,38 @@ uintptr_t dynarec64_0F_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             switch ((nextop >> 3) & 7) {
                 case 4:
                     INST_NAME("BT Ed, Ib");
-                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
+                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
                     SET_DFNONE();
                     GETED(1);
                     u8 = F8;
                     u8 &= rex.w ? 0x3f : 0x1f;
-                    BEXTI(x3, ed, u8); // F_CF is 1
-                    ANDI(xFlags, xFlags, ~1);
-                    OR(xFlags, xFlags, x3);
+                    NAT_FLAGS_ENABLE_CARRY();
+                    IFXORNAT (X_CF) {
+                        BEXTI(x3, ed, u8); // F_CF is 1
+                        IFX (X_CF) {
+                            ANDI(xFlags, xFlags, ~1);
+                            OR(xFlags, xFlags, x3);
+                        }
+                        if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(xZR, x3, xZR, xZR);
+                    }
                     break;
                 case 5:
                 case 6: {
                     const int set_bit = ((nextop >> 3) & 7) == 5;
                     INST_NAME(set_bit ? "BTS Ed, Ib" : "BTR Ed, Ib");
-                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
+                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
                     SET_DFNONE();
                     GETEDsd(1);
                     u8 = F8;
                     u8 &= rex.w ? 0x3f : 0x1f;
-                    IFX (X_CF) {
+                    NAT_FLAGS_ENABLE_CARRY();
+                    IFXORNAT (X_CF) {
                         BEXTI(x3, ed, u8);
                         if (!wback) {
-                            ANDI(xFlags, xFlags, ~1);
-                            OR(xFlags, xFlags, x3);
+                            IFX (X_CF) {
+                                ANDI(xFlags, xFlags, ~1);
+                                OR(xFlags, xFlags, x3);
+                            }
                         }
                     }
                     if (cpuext.zbs) {
@@ -254,25 +263,32 @@ uintptr_t dynarec64_0F_3(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             OR(xFlags, xFlags, x3);
                         }
                     }
+                    if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(xZR, x3, xZR, xZR);
                     break;
                 }
                 case 7:
                     INST_NAME("BTC Ed, Ib");
-                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
+                    SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
                     SET_DFNONE();
                     GETEDsd(1);
                     u8 = F8;
                     u8 &= rex.w ? 0x3f : 0x1f;
-                    BEXTI(x3, ed, u8); // F_CF is 1
-                    ANDI(xFlags, xFlags, ~1);
-                    OR(xFlags, xFlags, x3);
+                    NAT_FLAGS_ENABLE_CARRY();
+                    IFXORNAT (X_CF) {
+                        BEXTI(x3, ed, u8); // F_CF is 1
+                        IFX (X_CF) {
+                            ANDI(xFlags, xFlags, ~1);
+                            OR(xFlags, xFlags, x3);
+                        }
+                        if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(xZR, x3, xZR, xZR);
+                    }
                     if (cpuext.zbs) {
                         BINVI(ed, ed, u8);
                     } else if (u8 <= 10) {
                         XORI(ed, ed, (1LL << u8));
                     } else {
-                        MOV64xw(x3, (1LL << u8));
-                        XOR(ed, ed, x3);
+                        MOV64xw(x6, (1LL << u8));
+                        XOR(ed, ed, x6);
                     }
                     if (wback) {
                         SDxw(ed, wback, fixedaddress);

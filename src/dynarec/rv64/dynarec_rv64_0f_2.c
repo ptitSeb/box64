@@ -70,7 +70,7 @@ uintptr_t dynarec64_0F_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             break;
         case 0xA3:
             INST_NAME("BT Ed, Gd");
-            SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
+            SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
             SET_DFNONE();
             nextop = F8;
             GETGD;
@@ -89,10 +89,14 @@ uintptr_t dynarec64_0F_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 LDxw(x1, x3, fixedaddress);
                 ed = x1;
             }
-            IFX (X_CF) {
+            NAT_FLAGS_ENABLE_CARRY();
+            IFXORNAT (X_CF) {
                 BEXT(x4, ed, gd, x2);
-                ANDI(xFlags, xFlags, ~1); // F_CF is 1
-                OR(xFlags, xFlags, x4);
+                IFX (X_CF) {
+                    ANDI(xFlags, xFlags, ~1); // F_CF is 1
+                    OR(xFlags, xFlags, x4);
+                }
+                if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(xZR, x4, xZR, xZR);
             }
             break;
         case 0xA4:
@@ -133,7 +137,7 @@ uintptr_t dynarec64_0F_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             break;
         case 0xAB:
             INST_NAME("BTS Ed, Gd");
-            SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_NOFUSION);
+            SETFLAGS(X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
             SET_DFNONE();
             nextop = F8;
             GETGD;
@@ -154,9 +158,15 @@ uintptr_t dynarec64_0F_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 ed = x1;
                 wback = x3;
             }
-            BEXT(x4, ed, gd, x2);
-            ANDI(xFlags, xFlags, ~1);
-            OR(xFlags, xFlags, x4);
+            NAT_FLAGS_ENABLE_CARRY();
+            IFXORNAT (X_CF) {
+                BEXT(x5, ed, gd, x2);
+                IFX (X_CF) {
+                    ANDI(xFlags, xFlags, ~1);
+                    OR(xFlags, xFlags, x5);
+                }
+                if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(xZR, x5, xZR, xZR);
+            }
             if (cpuext.zbs) {
                 ANDI(x2, gd, rex.w ? 0x3f : 0x1f);
                 BSET(ed, ed, x2);
