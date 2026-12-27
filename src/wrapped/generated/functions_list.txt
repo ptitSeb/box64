@@ -518,6 +518,7 @@
 #() vFpic
 #() vFpii
 #() vFpiC
+#() vFpiW
 #() vFpiu
 #() vFpif
 #() vFpid
@@ -922,6 +923,7 @@
 #() pFdip
 #() pFddu
 #() pFddd
+#() pFddp
 #() pFdLL
 #() pFDip
 #() pFlpi
@@ -1125,6 +1127,7 @@
 #() vFpuli
 #() vFpuLL
 #() vFpupu
+#() vFpupL
 #() vFpupp
 #() vFpUuu
 #() vFpUUu
@@ -1282,6 +1285,7 @@
 #() iFpiiL
 #() iFpiip
 #() iFpiIi
+#() iFpiIp
 #() iFpiCp
 #() iFpiuu
 #() iFpiuL
@@ -1577,6 +1581,7 @@
 #() LFippL
 #() LFippp
 #() LFuipL
+#() LFLppi
 #() LFpipl
 #() LFpipL
 #() LFpCii
@@ -1634,6 +1639,7 @@
 #() pFiddu
 #() pFillu
 #() pFipip
+#() pFipLi
 #() pFippi
 #() pFippu
 #() pFippl
@@ -1694,7 +1700,9 @@
 #() pFplpl
 #() pFplpp
 #() pFpLii
+#() pFpLiL
 #() pFpLip
+#() pFpLIp
 #() pFpLuu
 #() pFpLup
 #() pFpLLL
@@ -1886,6 +1894,7 @@
 #() vFpuipp
 #() vFpuuuu
 #() vFpuuup
+#() vFpuupu
 #() vFpuupp
 #() vFpuddd
 #() vFpulul
@@ -1942,6 +1951,7 @@
 #() vFppfff
 #() vFppddp
 #() vFpplll
+#() vFpplpi
 #() vFppLLp
 #() vFppLpL
 #() vFppLpp
@@ -2376,6 +2386,7 @@
 #() pFpCiuu
 #() pFpuiii
 #() pFpuiip
+#() pFpuiLp
 #() pFpuuii
 #() pFpuuip
 #() pFpuuuu
@@ -2388,6 +2399,7 @@
 #() pFpuppp
 #() pFpfffi
 #() pFpdddd
+#() pFplpip
 #() pFplpll
 #() pFplplp
 #() pFplppp
@@ -2415,6 +2427,8 @@
 #() pFppupu
 #() pFppupp
 #() pFppddu
+#() pFppdpp
+#() pFppLIp
 #() pFppLui
 #() pFppLuu
 #() pFppLLi
@@ -2544,6 +2558,7 @@
 #() vFpiippp
 #() vFpiLppi
 #() vFpipiii
+#() vFpipipi
 #() vFpipipp
 #() vFpipipV
 #() vFpipuup
@@ -2709,6 +2724,7 @@
 #() iFpuiCpp
 #() iFpuiUpp
 #() iFpuippp
+#() iFpuIIpp
 #() iFpuuuii
 #() iFpuuuuu
 #() iFpuuuup
@@ -2720,6 +2736,7 @@
 #() iFpuuppu
 #() iFpuuppp
 #() iFpuUuUu
+#() iFpuUUpp
 #() iFpuLLpp
 #() iFpupupi
 #() iFpupupp
@@ -2767,6 +2784,7 @@
 #() iFppIppp
 #() iFppCupp
 #() iFppuiii
+#() iFppuiIp
 #() iFppuipp
 #() iFppuIII
 #() iFppuIup
@@ -3116,6 +3134,7 @@
 #() vFpiiLiip
 #() vFpiipCpp
 #() vFpipipiu
+#() vFpipippi
 #() vFpipuupp
 #() vFpippppu
 #() vFpuiippp
@@ -3175,6 +3194,7 @@
 #() vFppppiii
 #() vFppppiip
 #() vFppppiui
+#() vFppppipp
 #() vFpppppip
 #() vFpppppLL
 #() vFppppppi
@@ -3514,6 +3534,7 @@
 #() vFppiiiiii
 #() vFppipiupi
 #() vFppipipiu
+#() vFppippiip
 #() vFppipppui
 #() vFppippppi
 #() vFppippppp
@@ -3676,6 +3697,7 @@
 #() pFiippipip
 #() pFiupppppp
 #() pFippipppi
+#() pFipppippp
 #() pFuiiiuuuu
 #() pFuCCCCpWw
 #() pFuupupipp
@@ -3963,6 +3985,7 @@
 #() iFpiiLiiipip
 #() iFpiLLiiipip
 #() iFpiLLdduudd
+#() iFpipppppppp
 #() iFpCuWCCCCup
 #() iFpuuLiuiiLL
 #() iFpLLpiiuuii
@@ -3974,6 +3997,7 @@
 #() iFppLpLLpLpp
 #() iFppLpLpLLpp
 #() iFpppiiipipi
+#() iFpppipiiIpp
 #() iFpppfffffpf
 #() iFpppLLipppp
 #() iFpppppiiuup
@@ -3995,6 +4019,7 @@
 #() pFEpuiiiiipp
 #() pFEpuppupppp
 #() pFiiiiiiipip
+#() pFipppppippp
 #() pFpuupuuuuuu
 #() pFpupLLLLLpp
 #() pFplllllllll
@@ -4135,6 +4160,7 @@
 #() iFiiuuupiuuupi
 #() iFpiLlliLppppp
 #() iFpiLppppppppp
+#() iFpipppppppppp
 #() iFpCCCWCWCCCWp
 #() iFpLLlliLppppp
 #() iFpLpuuLpLpppL
