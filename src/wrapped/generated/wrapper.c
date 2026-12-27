@@ -683,6 +683,7 @@ typedef int32_t (*iFpid_t)(void*, int32_t, double);
 typedef int32_t (*iFpil_t)(void*, int32_t, intptr_t);
 typedef int32_t (*iFpiL_t)(void*, int32_t, uintptr_t);
 typedef int32_t (*iFpip_t)(void*, int32_t, void*);
+typedef int32_t (*iFpiO_t)(void*, int32_t, int32_t);
 typedef int32_t (*iFpiN_t)(void*, int32_t, ...);
 typedef int32_t (*iFpiH_t)(void*, int32_t, unsigned __int128);
 typedef int32_t (*iFpIi_t)(void*, int64_t, int32_t);
@@ -5058,6 +5059,7 @@ void iFpid(x64emu_t *emu, uintptr_t fcn) { iFpid_t fn = (iFpid_t)fcn; R_RAX=(int
 void iFpil(x64emu_t *emu, uintptr_t fcn) { iFpil_t fn = (iFpil_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, (intptr_t)R_RDX); }
 void iFpiL(x64emu_t *emu, uintptr_t fcn) { iFpiL_t fn = (iFpiL_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, (uintptr_t)R_RDX); }
 void iFpip(x64emu_t *emu, uintptr_t fcn) { iFpip_t fn = (iFpip_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, (void*)R_RDX); }
+void iFpiO(x64emu_t *emu, uintptr_t fcn) { iFpiO_t fn = (iFpiO_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, of_convert((int32_t)R_RDX)); }
 void iFpiN(x64emu_t *emu, uintptr_t fcn) { iFpiN_t fn = (iFpiN_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, (void*)R_RDX); }
 void iFpiH(x64emu_t *emu, uintptr_t fcn) { iFpiH_t fn = (iFpiH_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int32_t)R_RSI, (unsigned __int128)R_RDX + ((unsigned __int128)R_RCX << 64)); }
 void iFpIi(x64emu_t *emu, uintptr_t fcn) { iFpIi_t fn = (iFpIi_t)fcn; R_RAX=(int)fn((void*)R_RDI, (int64_t)R_RSI, (int32_t)R_RDX); }

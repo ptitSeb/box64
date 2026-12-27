@@ -83,6 +83,7 @@ void iFL_32(x64emu_t *emu, uintptr_t fnc);
 void iEp_32(x64emu_t *emu, uintptr_t fnc);
 void iFp_32(x64emu_t *emu, uintptr_t fnc);
 void iEh_32(x64emu_t *emu, uintptr_t fnc);
+void iEO_32(x64emu_t *emu, uintptr_t fnc);
 void iES_32(x64emu_t *emu, uintptr_t fnc);
 void iFX_32(x64emu_t *emu, uintptr_t fnc);
 void iFn_32(x64emu_t *emu, uintptr_t fnc);
