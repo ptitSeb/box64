@@ -1724,27 +1724,31 @@ uintptr_t dynarec64_660F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t i
                         rvv_set_vl_for_width(dyn, ninst, x1, dyn->vector_eew, VECTOR_LMUL1, 16);
                     }
                     break;
-                case 0x40: {
-                    INST_NAME("DPPS Gx, Ex, Ib");
+                case 0x40:
+                case 0x41: {
+                    int is_pd = opcode == 0x41;
+                    int sew = is_pd ? VECTOR_SEW64 : VECTOR_SEW32;
+                    unsigned full_mask = is_pd ? 0x03 : 0x0f;
+                    INST_NAME(is_pd ? "DPPD Gx, Ex, Ib" : "DPPS Gx, Ex, Ib");
                     nextop = F8;
-                    SET_ELEMENT_WIDTH(x1, VECTOR_SEW32);
-                    GETGX_vector(q0, 1, VECTOR_SEW32);
-                    GETEX_vector(q1, 0, 1, VECTOR_SEW32);
+                    SET_ELEMENT_WIDTH(x1, sew);
+                    GETGX_vector(q0, 1, sew);
+                    GETEX_vector(q1, 0, 1, sew);
                     u8 = F8;
-                    unsigned products_mask = u8 >> 4;
-                    unsigned result_mask = u8 & 0x0f;
+                    unsigned products_mask = (u8 >> 4) & full_mask;
+                    unsigned result_mask = u8 & full_mask;
                     if (products_mask == 0) {
                         VXOR_VV(q0, q0, q0, VECTOR_UNMASKED);
                         break;
                     }
                     int products = vpu_get_scratch(dyn);
                     int zero = vpu_get_scratch(dyn);
-                    int masked = products_mask != 0x0f;
+                    int masked = products_mask != full_mask;
                     if (masked) VECTOR_LOAD_VMASK(products_mask, x4);
                     VFMUL_VV(products, q0, q1, masked ? VECTOR_MASKED : VECTOR_UNMASKED);
                     VXOR_VV(zero, zero, zero, VECTOR_UNMASKED);
-                    VFREDUSUM_VS(products, products, zero, masked ? VECTOR_MASKED : VECTOR_UNMASKED);
-                    if (result_mask == 0x0f) {
+                    VFREDOSUM_VS(products, products, zero, masked ? VECTOR_MASKED : VECTOR_UNMASKED);
+                    if (result_mask == full_mask) {
                         VRGATHER_VI(q0, products, 0, VECTOR_UNMASKED);
                     } else {
                         VMV_V_V(q0, zero);
