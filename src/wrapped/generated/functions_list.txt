@@ -524,7 +524,9 @@
 #() vFpiL
 #() vFpip
 #() vFpiS
+#() vFpCi
 #() vFpCu
+#() vFpWi
 #() vFpui
 #() vFpuI
 #() vFpuC
@@ -536,6 +538,7 @@
 #() vFpul
 #() vFpuL
 #() vFpup
+#() vFpUi
 #() vFpUu
 #() vFpUU
 #() vFpff
@@ -725,10 +728,12 @@
 #() CFipp
 #() CFuUu
 #() CFuff
+#() CFpCi
 #() CFppi
 #() CFppp
 #() WFWpL
 #() WFpip
+#() WFpWi
 #() WFppp
 #() uFEpp
 #() uFiuu
@@ -790,6 +795,7 @@
 #() uFbuu
 #() uFbuU
 #() UFpup
+#() UFpUi
 #() UFpUU
 #() UFppi
 #() UFbCC
@@ -987,6 +993,7 @@
 #() SFEpp
 #() SFpLp
 #() SFppS
+#() HFpHi
 #() vWpup
 #() iWEip
 #() iWEpp
@@ -2179,6 +2186,11 @@
 #() iFSppLp
 #() iFSpppi
 #() IFpLIII
+#() CFppCii
+#() CFppWii
+#() CFppuii
+#() CFppUii
+#() CFppHii
 #() uFEiupp
 #() uFEippp
 #() uFEpipp
