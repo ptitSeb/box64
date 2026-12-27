@@ -589,3 +589,10 @@ GO(ZSTD_versionString, pFv)
 //GO(ZSTD_XXH64_reset, 
 //GO(ZSTD_XXH64_update, 
 //GO(ZSTD_XXH_versionNumber, 
+GO(ZSTD_createThreadPool, pFL)
+GO(ZSTD_decompressionMargin, LFpL)
+GO(ZSTD_freeThreadPool, vFp)
+GO(ZSTD_isSkippableFrame, uFpL)
+GO(ZSTD_readSkippableFrame, LFpLppL)
+GO(ZSTD_sequenceBound, LFL)
+GO(ZSTD_writeSkippableFrame, LFpLpLu)

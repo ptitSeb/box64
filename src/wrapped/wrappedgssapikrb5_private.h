@@ -5,9 +5,9 @@
 
 GO(gss_accept_sec_context, uFppppppppppp)
 GO(gss_acquire_cred, uFppupippp)
-//GO(gss_acquire_cred_from, 
-//GO(gss_acquire_cred_impersonate_name, 
-//GO(gss_acquire_cred_with_password, 
+GO(gss_acquire_cred_from, uFppupipppp)
+GO(gss_acquire_cred_impersonate_name, uFpppupippp)
+GO(gss_acquire_cred_with_password, uFpppupippp)
 //GO(gss_add_buffer_set_member, 
 GO(gss_add_cred, uFppppiuupppp)
 //GO(gss_add_cred_from, 
@@ -54,7 +54,7 @@ DATA(GSS_C_NT_HOSTBASED_SERVICE, 8)
 //DATA(GSS_C_NT_STRING_UID_NAME, 8)
 DATA(GSS_C_NT_USER_NAME, 8)
 GO(gss_compare_name, uFpppp)
-//GO(gss_complete_auth_token, 
+GO(gss_complete_auth_token, uFppp)
 GO(gss_context_time, uFppp)
 //GO(gss_create_empty_buffer_set, 
 GO(gss_create_empty_oid_set, uFpp)
@@ -67,7 +67,7 @@ GO(gss_display_name, uFpppp)
 GO(gss_display_status, uFpuippp)
 GO(gss_duplicate_name, uFppp)
 //GO(gss_encapsulate_token, 
-//GO(gss_export_cred, 
+GO(gss_export_cred, uFppp)
 GO(gss_export_name, uFppp)
 //GO(gss_export_name_composite, 
 GO(gss_export_sec_context, uFppp)
@@ -75,7 +75,7 @@ GO(gss_get_mic, uFppupp)
 //GO(gss_get_mic_iov, 
 //GO(gss_get_mic_iov_length, 
 //GO(gss_get_name_attribute, 
-//GO(gss_import_cred, 
+GO(gss_import_cred, uFppp)
 GO(gss_import_name, uFpppp)
 GO(gss_import_sec_context, uFppp)
 GO(gss_indicate_mechs, uFpp)
@@ -85,7 +85,7 @@ GO(gss_inquire_attrs_for_mech, uFpppp)
 GO(gss_inquire_context, uFppppppppp)
 GO(gss_inquire_cred, uFpppppp)
 GO(gss_inquire_cred_by_mech, uFppppppp)
-//GO(gss_inquire_cred_by_oid, 
+GO(gss_inquire_cred_by_oid, uFpppp)
 GO(gss_inquire_mech_for_saslname, uFppp)
 GO(gss_inquire_mechs_for_name, uFppp)
 //GO(gss_inquire_name, 
@@ -93,20 +93,20 @@ GO(gss_inquire_names_for_mech, uFppp)
 GO(gss_inquire_saslname_for_mech, uFppppp)
 GO(gss_inquire_sec_context_by_oid, uFpppp)
 //GO(gssint_g_seqstate_init, 
-//GO(gss_krb5_ccache_name, 
-//GO(gss_krb5_copy_ccache, 
+GO(gss_krb5_ccache_name, uFppp)
+GO(gss_krb5_copy_ccache, uFppp)
 //GO(gss_krb5_export_lucid_sec_context, 
 //GO(gsskrb5_extract_authtime_from_sec_context, 
 //GO(gsskrb5_extract_authz_data_from_sec_context, 
 //GO(gss_krb5_free_lucid_sec_context, 
 //GO(gss_krb5_get_tkt_flags, 
-//GO(gss_krb5_import_cred, 
+GO(gss_krb5_import_cred, uFppppp)
 //GO(gss_krb5int_make_seal_token_v3, 
 //GO(gss_krb5int_unseal_token_v3, 
 //DATA(GSS_KRB5_NT_PRINCIPAL_NAME, 
-//GO(gss_krb5_set_allowable_enctypes, 
+GO(gss_krb5_set_allowable_enctypes, uFppup)
 //GO(gss_krb5_set_cred_rcache, 
-//GO(gss_localname, 
+GO(gss_localname, uFpppp)
 //GO(gss_map_name_to_any, 
 //DATA(gss_mech_iakerb, 
 //DATA(gss_mech_krb5, 
@@ -123,9 +123,9 @@ GO(gss_inquire_sec_context_by_oid, uFpppp)
 //DATA(gss_nt_service_name_v2, 
 //DATA(gss_nt_string_uid_name, 
 //DATA(gss_nt_user_name, 
-//GO(gss_oid_equal, 
+GO(gss_oid_equal, iFpp)
 GO(gss_oid_to_str, uFppp)
-//GO(gss_pname_to_uid, 
+GO(gss_pname_to_uid, uFpppp)
 GO(gss_process_context_token, uFppp)
 GO(gss_pseudo_random, uFppiplp)
 //GO(gss_release_any_name_mapping, 
@@ -164,3 +164,11 @@ GO(gss_wrap_size_limit, uFppiuup)
 //DATAB(krb5_gss_dbg_client_expcreds, 
 //GO(krb5_gss_register_acceptor_identity, 
 //GO(krb5_gss_use_kdc_context, 
+DATA(GSS_C_INQ_NEGOEX_KEY, 8)
+DATA(GSS_C_INQ_NEGOEX_VERIFY_KEY, 8)
+DATA(GSS_C_MA_NEGOEX_AND_SPNEGO, 8)
+DATA(GSS_C_SEC_CONTEXT_SASL_SSF, 8)
+DATA(GSS_KRB5_CRED_NO_CI_FLAGS_X, 8)
+DATA(GSS_KRB5_GET_CRED_IMPERSONATOR, 8)
+DATA(GSS_KRB5_NT_ENTERPRISE_NAME, 8)
+DATA(GSS_KRB5_NT_X509_CERT, 8)

@@ -5,11 +5,11 @@
 
 GO(ldap_abandon, iFpi)
 GO(ldap_abandon_ext, iFpipp)
-//GO(ldap_add, 
+GO(ldap_add, iFppp)
 GO(ldap_add_ext, iFpppppp)
 GO(ldap_add_ext_s, iFppppp)
 //GO(ldap_add_result_entry, 
-//GO(ldap_add_s, 
+GO(ldap_add_s, iFppp)
 //GO(ldap_alloc_ber_with_options, 
 //GO(ldap_append_referral, 
 //GO(ldap_attributetype2bv, 
@@ -44,10 +44,10 @@ GO(ldap_bind_s, iFpppi)
 //GO(ldap_chase_referrals, 
 //GO(ldap_chase_v3referrals, 
 //GO(ldap_clear_select_write, 
-//GO(ldap_compare, 
+GO(ldap_compare, iFpppp)
 GO(ldap_compare_ext, iFppppppp)
 GO(ldap_compare_ext_s, iFpppppp)
-//GO(ldap_compare_s, 
+GO(ldap_compare_s, iFpppp)
 //GO(ldap_connect_to_host, 
 //GO(ldap_connect_to_path, 
 //GO(ldap_contentrule2bv, 
@@ -71,14 +71,14 @@ GO(ldap_count_values_len, iFp)
 //GO(ldap_create_control, 
 //GO(ldap_create_deref_control, 
 //GO(ldap_create_deref_control_value, 
-//GO(ldap_create_page_control, 
-//GO(ldap_create_page_control_value, 
+GO(ldap_create_page_control, iFpipip)
+GO(ldap_create_page_control_value, iFpipp)
 //GO(ldap_create_passwordpolicy_control, 
 //GO(ldap_create_session_tracking_control, 
 //GO(ldap_create_session_tracking_value, 
 GO(ldap_create_sort_control, iFppip)
-//GO(ldap_create_sort_control_value, 
-//GO(ldap_create_sort_keylist, 
+GO(ldap_create_sort_control_value, iFppp)
+GO(ldap_create_sort_keylist, iFpp)
 GO(ldap_create_vlv_control, iFppp)
 //GO(ldap_create_vlv_control_value, 
 GO(ldap_dcedn2dn, pFp)
@@ -200,10 +200,10 @@ GO(ldap_memcalloc, pFLL)
 GO(ldap_memfree, vFp)
 GO(ldap_memrealloc, pFpL)
 GO(ldap_memvfree, vFp)
-//GO(ldap_modify, 
+GO(ldap_modify, iFppp)
 GO(ldap_modify_ext, iFpppppp)
 GO(ldap_modify_ext_s, iFppppp)
-//GO(ldap_modify_s, 
+GO(ldap_modify_s, iFppp)
 //GO(ldap_modrdn, 
 //GO(ldap_modrdn2, 
 //GO(ldap_modrdn2_s, 
@@ -236,8 +236,8 @@ GO(ldap_open, pFpi)
 GO(ldap_parse_extended_result, iFppppi)
 //GO(ldap_parse_intermediate, 
 //GO(ldap_parse_ntlm_bind_result, 
-//GO(ldap_parse_page_control, 
-//GO(ldap_parse_pageresponse_control, 
+GO(ldap_parse_page_control, iFpppp)
+GO(ldap_parse_pageresponse_control, iFpppp)
 //GO(ldap_parse_passwd, 
 //GO(ldap_parse_passwordpolicy_control, 
 GO(ldap_parse_reference, iFppppi)
@@ -248,8 +248,8 @@ GO(ldap_parse_sasl_bind_result, iFpppi)
 GO(ldap_parse_sortresponse_control, iFpppp)
 GO(ldap_parse_vlvresponse_control, iFpppppp)
 //GO(ldap_parse_whoami, 
-//GO(ldap_passwd, 
-//GO(ldap_passwd_s, 
+GO(ldap_passwd, iFppppppp)
+GO(ldap_passwd_s, iFppppppp)
 //GO(ldap_passwordpolicy_err2txt, 
 //GO(ldap_perror, 
 //GO(ldap_put_vrFilter, 
@@ -391,11 +391,11 @@ GO(ldap_sasl_bind_s, iFppppppp)
 //GO(ldap_sasl_interactive_bind, 
 GOM(ldap_sasl_interactive_bind_s, iFEpppppupp)
 //GO(ldap_scherr2str, 
-//GO(ldap_search, 
+GO(ldap_search, iFppippi)
 GO(ldap_search_ext, iFppippipppip)
 GO(ldap_search_ext_s, iFppippipppip)
-//GO(ldap_search_s, 
-//GO(ldap_search_st, 
+GO(ldap_search_s, iFppippip)
+GO(ldap_search_st, iFppippipp)
 //GO(ldap_send_initial_request, 
 //GO(ldap_send_server_request, 
 //GO(ldap_send_unbind, 
@@ -479,8 +479,8 @@ GO(ldap_url_parse, iFpp)
 //GO(ldap_value_dup, 
 GO(ldap_value_free, vFp)
 GO(ldap_value_free_len, vFp)
-//GO(ldap_whoami, 
-//GO(ldap_whoami_s, 
+GO(ldap_whoami, iFpppp)
+GO(ldap_whoami_s, iFpppp)
 //GO(ldap_X509dn2bv, 
 //GO(ldap_x_mbs_to_utf8s, 
 //GO(ldap_x_mb_to_utf8, 
@@ -509,3 +509,4 @@ GO(ldap_value_free_len, vFp)
 //GO(ldif_read_record, 
 //GO(ldif_sput, 
 //GO(ldif_sput_wrap, 
+GO(ldap_connect, iFp)
