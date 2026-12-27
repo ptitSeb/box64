@@ -443,6 +443,7 @@
 #() iFbp_bp_ -> iFBB
 #() iFXbiip_ -> iFXB
 #() uFpbuup_ -> uFpB
+#() iEpBLLLL_ -> iEpB
 #() uFpbuuUp_ -> uFpB
 #() vFbppuii_p -> vFBp
 #() iErLL_BLL_ -> iEBB
@@ -1094,6 +1095,7 @@
 #() iFippp -> iFippp
 #() iEipON -> iEipON
 #() iFuiup -> iFuiup
+#() iEuipp -> iEuipp
 #() iFupLp -> iFupLp
 #() iFuppp -> iFuppp
 #() iFUpLp -> iFUpLp
@@ -1360,6 +1362,7 @@
 #() iFpbLL_bLL_bLL_ -> iFpBBB
 #() pFppibppuuuuup_ -> pFppiB
 #() iEiirLLLL_BLLLL_ -> iEiiBB
+#() iEpirLLLL_BLLLL_ -> iEpiBB
 #() vFXLbLLLLLLLLLL_L -> vFXLBL
 #() iFXLbLLLLLLLLLL_L -> iFXLBL
 #() LEpLpriiiiiiiiilt_ -> LEpLpB
@@ -1497,6 +1500,7 @@
 #() iEEpLpV -> iEEpLpV
 #() iFEpLpV -> iFEpLpV
 #() iEEppii -> iEEppii
+#() iEEppip -> iEEppip
 #() iFEpplp -> iFEpplp
 #() iEEpppi -> iEEpppi
 #() iEEpppp -> iEEpppp
@@ -3187,8 +3191,10 @@ wrappedlibpthread:
 - iEpp:
   - __pthread_key_create
   - __pthread_mutex_init
+  - __pthread_mutex_timedlock64
   - __pthread_once
   - __pthread_rwlock_init
+  - __sem_timedwait64
   - pthread_attr_getdetachstate
   - pthread_attr_getguardsize
   - pthread_attr_getinheritsched
@@ -3221,6 +3227,8 @@ wrappedlibpthread:
   - _pthread_cleanup_push_defer
 - iEpiu:
   - sem_init
+- iEpip:
+  - __pthread_mutex_clocklock64
 - iEpup:
   - pthread_attr_getaffinity_np
   - pthread_attr_setaffinity_np
@@ -3228,6 +3236,7 @@ wrappedlibpthread:
   - pthread_attr_setstack
 - iEppp:
   - __pthread_atfork
+  - __pthread_cond_timedwait64
   - pthread_atfork
   - pthread_attr_getstack
 - iEhup:
@@ -3240,6 +3249,8 @@ wrappedlibpthread:
 - iEpprLL_:
   - pthread_cond_timedwait
   - pthread_cond_timedwait@GLIBC_2.0
+- iEppip:
+  - __pthread_cond_clockwait64
 - iEpppp:
   - pthread_create
 - iEppirLL_:
@@ -3265,8 +3276,11 @@ wrappedlibrt:
 - iEup:
   - __clock_getres64
   - __clock_gettime64
+  - __clock_settime64
 - iEuBLL_:
   - __clock_gettime
+- iEuipp:
+  - __clock_nanosleep_time64
 wrappedlibuuid:
 wrappedlibvdpau:
 - iFpipp:

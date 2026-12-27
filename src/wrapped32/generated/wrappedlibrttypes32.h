@@ -14,10 +14,13 @@
 
 typedef int32_t (*iEup_t)(uint32_t, void*);
 typedef int32_t (*iEuBLL__t)(uint32_t, struct_LL_t*);
+typedef int32_t (*iEuipp_t)(uint32_t, int32_t, void*, void*);
 
 #define SUPER() ADDED_FUNCTIONS() \
 	GO(__clock_getres64, iEup_t) \
 	GO(__clock_gettime64, iEup_t) \
-	GO(__clock_gettime, iEuBLL__t)
+	GO(__clock_settime64, iEup_t) \
+	GO(__clock_gettime, iEuBLL__t) \
+	GO(__clock_nanosleep_time64, iEuipp_t)
 
 #endif // __wrappedlibrtTYPES32_H_

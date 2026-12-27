@@ -31,7 +31,9 @@ GO(clock_gettime, iEuBLL_)   // *timespec
 GO2(__clock_gettime, iEuBLL_, clock_gettime)
 GO2(__clock_gettime64, iEup, clock_gettime)
 GO(clock_nanosleep, iEuirLL_BLL_)
+GO2(__clock_nanosleep_time64, iEuipp, clock_nanosleep)
 GO(clock_settime, iEurLL_)
+GO2(__clock_settime64, iEup, clock_settime)
 // lio_listio
 // lio_listio64
 // mq_close
@@ -50,5 +52,5 @@ GO(shm_unlink, iEp)
 //GOM(timer_create, iEEupp)
 GO(timer_delete, iEp)
 GO(timer_getoverrun, iEp)
-//GO(timer_gettime, iEpp)   //time_t is L, timespec is struct LL, itimerspec (the p) is 2 timespec
-//GO(timer_settime, iEpipp) //same, p are itimerspec
+GO(timer_gettime, iEpBLLLL_)
+GO(timer_settime, iEpirLLLL_BLLLL_)
