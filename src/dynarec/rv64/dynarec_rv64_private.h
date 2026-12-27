@@ -154,9 +154,11 @@ typedef struct instruction_rv64_s {
     uint8_t             nat_flags_sign:1;
     uint8_t             nat_flags_needsign:1;
     uint8_t             nat_flags_needunsigned:1;
+    uint8_t             comis_mark:1;
     uint8_t             unaligned:1;    // this opcode can be re-generated for unaligned special case
     uint8_t             x87precision:1; // this opcode can handle x87pc
     uint8_t             no_scratch_usage:1; // this opcode does not use scratch register
+    int8_t              comis_fusion;
     uint8_t             nat_flags_op1;
     uint8_t             nat_flags_op2;
     uint16_t            nat_next_inst;
@@ -249,6 +251,8 @@ typedef struct dynarec_rv64_s {
 #define X870    (XMM0 + 16)
 #define EMM0    (XMM0 + 16)
 #define VREG(A) EXTREG(XMM0 + (A))
+
+#define COMIS_REG x6
 
 static inline void simd_save_entry(extcache_t* cache, int a)
 {

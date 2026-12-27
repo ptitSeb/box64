@@ -1490,6 +1490,64 @@
 #define NAT_FLAGS_ENABLE_CARRY() dyn->insts[ninst].nat_flags_carry = 1
 #define NAT_FLAGS_ENABLE_SIGN()  dyn->insts[ninst].nat_flags_sign = 1
 
+static inline int8_t comis_fuse_cond(int cond)
+{
+    switch (cond) {
+        case 0x2: // JC / JB
+        case 0x3: // JNC / JAE
+        case 0x4: // JZ / JE
+        case 0x5: // JNZ / JNE
+        case 0x6: // JBE / JNA
+        case 0x7: // JNBE / JA
+        case 0xA: // JP / JPE
+        case 0xB: // JNP / JPO
+            return (int8_t)cond;
+        default:
+            return -1;
+    }
+}
+
+static inline int comis_fuse_inverted(int cond)
+{
+    // Even opcodes (JB=2, JE=4, JBE=6, JP=0xA) take branch when COMIS_REG == 0;
+    // odd opcodes (JAE=3, JNE=5, JA=7, JNP=0xB) take branch when COMIS_REG != 0.
+    return !(cond & 1);
+}
+
+#if STEP == 0
+#define COMIS_MARK()                                                                         \
+    do {                                                                                     \
+        dyn->insts[ninst].comis_mark = (BOX64ENV(dynarec_nativeflags) && !BOX64ENV(dynarec_test)); \
+    } while (0)
+#define COMIS_JCC(C)                                                                         \
+    do {                                                                                     \
+        if (BOX64ENV(dynarec_nativeflags) && !BOX64ENV(dynarec_test))                        \
+            dyn->insts[ninst].comis_fusion = comis_fuse_cond(C);                             \
+    } while (0)
+#define COMIS_FUSED() 0
+#else
+#define COMIS_MARK()  ((void)0)
+#define COMIS_JCC(C)  ((void)(C))
+#define COMIS_FUSED() (dyn->insts[ninst].comis_fusion >= 0)
+#endif
+
+#define COMIS_BRANCH_NOT_TAKEN(offset)                           \
+    do {                                                         \
+        if (comis_fuse_inverted(dyn->insts[ninst].comis_fusion)) { \
+            BNEZ_safe(COMIS_REG, offset);                        \
+        } else {                                                 \
+            BEQZ_safe(COMIS_REG, offset);                        \
+        }                                                        \
+    } while (0)
+#define COMIS_BRANCH_TAKEN(offset)                               \
+    do {                                                         \
+        if (comis_fuse_inverted(dyn->insts[ninst].comis_fusion)) { \
+            BEQZ_safe(COMIS_REG, offset);                        \
+        } else {                                                 \
+            BNEZ_safe(COMIS_REG, offset);                        \
+        }                                                        \
+    } while (0)
+
 #ifndef SETFLAGS
 #define SETFLAGS(A, B, FUSION)                                                                                      \
     if (((B) & SF_SUB)                                                                                              \

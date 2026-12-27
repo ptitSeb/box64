@@ -407,14 +407,17 @@ uintptr_t dynarec64_00_1(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
 
 #define GO(GETFLAGS, NO, YES, NATNO, NATYES, F)                                                                \
     READFLAGS_FUSION(F, x1, x2, x3, x4, x5);                                                                   \
+    COMIS_JCC(opcode & 0xF);                                                                                   \
     i8 = F8S;                                                                                                  \
     JUMP(addr + i8, 1);                                                                                        \
-    if (!dyn->insts[ninst].nat_flags_fusion) { GETFLAGS; }                                                     \
-    rvv_prepare_branch(dyn, ninst, tmp1);                                                                      \
+    if (!dyn->insts[ninst].nat_flags_fusion && !COMIS_FUSED()) { GETFLAGS; }                                   \
+    rvv_prepare_branch(dyn, ninst, COMIS_FUSED() ? COMIS_REG : tmp1);                                          \
     if (dyn->insts[ninst].x64.jmp_insts == -1 || CHECK_CACHE()) {                                              \
         /* out of the block */                                                                                 \
         i32 = dyn->insts[ninst].epilog - (dyn->native_size);                                                   \
-        if (dyn->insts[ninst].nat_flags_fusion) {                                                              \
+        if (COMIS_FUSED()) {                                                                                   \
+            COMIS_BRANCH_NOT_TAKEN(i32);                                                                       \
+        } else if (dyn->insts[ninst].nat_flags_fusion) {                                                       \
             NATIVEJUMP_safe(NATNO, i32);                                                                       \
         } else {                                                                                               \
             B##NO##_safe(tmp1, i32);                                                                           \
@@ -430,7 +433,9 @@ uintptr_t dynarec64_00_1(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
     } else {                                                                                                   \
         /* inside the block */                                                                                 \
         i32 = dyn->insts[dyn->insts[ninst].x64.jmp_insts].address - (dyn->native_size);                        \
-        if (dyn->insts[ninst].nat_flags_fusion) {                                                              \
+        if (COMIS_FUSED()) {                                                                                   \
+            COMIS_BRANCH_TAKEN(i32);                                                                           \
+        } else if (dyn->insts[ninst].nat_flags_fusion) {                                                       \
             NATIVEJUMP_safe(NATYES, i32);                                                                      \
         } else {                                                                                               \
             B##YES##_safe(tmp1, i32);                                                                          \

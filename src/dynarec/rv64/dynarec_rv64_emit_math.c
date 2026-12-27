@@ -516,7 +516,7 @@ void emit_sub32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
 // emit SUB32 instruction, from s1, constant c, store result in s1 using s2, s3, s4 and s5 as scratch
 void emit_sub32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, int s2, int s3, int s4, int s5)
 {
-    if ((s1 == xRSP) && (BOX64DRENV(dynarec_safeflags) < 2) && (!dyn->insts || (dyn->insts[ninst].x64.gen_flags == X_PEND) || (!BOX64ENV(dynarec_df) && (dyn->insts[ninst].x64.gen_flags == X_ALL)))) {
+    if ((s1 == xRSP) && (BOX64DRENV(dynarec_safeflags) < 2) && (!dyn->insts || (!dyn->insts[ninst].nat_flags_fusion && ((dyn->insts[ninst].x64.gen_flags == X_PEND) || (!BOX64ENV(dynarec_df) && (dyn->insts[ninst].x64.gen_flags == X_ALL)))))) {
         // special case when doing math on RSP and only PEND is needed: ignoring it!
         if (c > -2048 && c <= 2048) {
             SUBI(s1, s1, c);
@@ -600,7 +600,21 @@ void emit_sub32c(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int64_t c, i
     IFX (X_PF) {
         emit_pf(dyn, ninst, s1, s3, s4);
     }
-    if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+    NAT_FLAGS_ENABLE_SIGN();
+    if (dyn->insts[ninst].nat_flags_fusion) {
+        if (dyn->insts[ninst].nat_flags_needsign) {
+            if (c >= -2048 && c <= 2047) {
+                ADDIxw(s3, s1, c);
+                ADDI(s4, xZR, c);
+            } else {
+                MOV64x(s4, c);
+                ADDxw(s3, s1, s4);
+            }
+            NAT_FLAGS_OPS(s3, s4, xZR, xZR);
+        } else {
+            NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+        }
+    }
 }
 
 // emit INC8 instruction, from s1, store result in s1 using s2, s3 and s4 as scratch
@@ -760,7 +774,16 @@ void emit_inc32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_ZF) {
         SET_FLAGS_EQZ(s1, F_ZF, s4);
     }
-    if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+    NAT_FLAGS_ENABLE_SIGN();
+    if (dyn->insts[ninst].nat_flags_fusion) {
+        if (dyn->insts[ninst].nat_flags_needsign) {
+            ADDIxw(s3, s1, -1);
+            ADDI(s4, xZR, -1);
+            NAT_FLAGS_OPS(s3, s4, xZR, xZR);
+        } else {
+            NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+        }
+    }
 }
 
 // emit DEC32 instruction, from s1, store result in s1 using s3 and s4 as scratch
@@ -817,7 +840,16 @@ void emit_dec32(dynarec_rv64_t* dyn, int ninst, rex_t rex, int s1, int s2, int s
     IFX (X_ZF) {
         SET_FLAGS_EQZ(s1, F_ZF, s4);
     }
-    if (dyn->insts[ninst].nat_flags_fusion) NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+    NAT_FLAGS_ENABLE_SIGN();
+    if (dyn->insts[ninst].nat_flags_fusion) {
+        if (dyn->insts[ninst].nat_flags_needsign) {
+            ADDIxw(s3, s1, 1);
+            ADDI(s4, xZR, 1);
+            NAT_FLAGS_OPS(s3, s4, xZR, xZR);
+        } else {
+            NAT_FLAGS_OPS(s1, xZR, s3, xZR);
+        }
+    }
 }
 
 // emit INC16 instruction, from s1, store result in s1 using s3 and s4 as scratch

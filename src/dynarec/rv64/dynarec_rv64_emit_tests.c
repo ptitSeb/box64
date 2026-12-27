@@ -22,6 +22,50 @@
 
 void emit_comis(dynarec_rv64_t* dyn, int ninst, int left, int right, int is_double)
 {
+    COMIS_MARK();
+    if (COMIS_FUSED()) {
+        int cond = dyn->insts[ninst].comis_fusion;
+        if (cond == 0x2 || cond == 0x3) {
+            if (cpuext.zfa) {
+                if (is_double) { FLEQD(COMIS_REG, right, left); }
+                else { FLEQS(COMIS_REG, right, left); }
+            } else {
+                if (is_double) { FLED(COMIS_REG, right, left); }
+                else { FLES(COMIS_REG, right, left); }
+            }
+        } else if (cond == 0x6 || cond == 0x7) {
+            if (cpuext.zfa) {
+                if (is_double) { FLTQD(COMIS_REG, right, left); }
+                else { FLTQS(COMIS_REG, right, left); }
+            } else {
+                if (is_double) { FLTD(COMIS_REG, right, left); }
+                else { FLTS(COMIS_REG, right, left); }
+            }
+        } else if (left == right) {
+            if (cond == 0x4 || cond == 0x5) {
+                MV(COMIS_REG, xZR);
+            } else {
+                if (is_double) { FEQD(COMIS_REG, left, left); }
+                else { FEQS(COMIS_REG, left, left); }
+            }
+        } else {
+            if (cpuext.zfa) {
+                if (is_double) { FLEQD(x2, right, left); FLEQD(x3, left, right); }
+                else { FLEQS(x2, right, left); FLEQS(x3, left, right); }
+            } else {
+                if (is_double) { FLED(x2, right, left); FLED(x3, left, right); }
+                else { FLES(x2, right, left); FLES(x3, left, right); }
+            }
+            if (cond == 0x4 || cond == 0x5) {
+                XOR(COMIS_REG, x2, x3);
+            } else {
+                OR(COMIS_REG, x2, x3);
+            }
+        }
+        if (!dyn->insts[ninst].x64.gen_flags)
+            return;
+    }
+
     CLEAR_FLAGS();
     unsigned needed = dyn->insts[ninst].x64.gen_flags & (X_CF | X_ZF | X_PF);
     if (!needed) return;
