@@ -285,24 +285,40 @@
 #define SGTU(rd, rs1, rs2) SLTU(rd, rs2, rs1);
 #define SLEU(rd, rs1, rs2) SGEU(rd, rs2, rs1);
 
-// Zicond conditional MV safe condition
-//  - A scratch register.
-//  - Different from the destination.
-//  - Different from the source.
-#define ZICOND_MV_SAFE(rd, rs1, rs2, rs3)                               \
-    ((rs2 == xZR || rs3 == xZR) && IS_SCRATCH((rs2 == xZR) ? rs3 : rs2) \
-        && ((rs2 == xZR) ? rs3 : rs2) != rd && ((rs2 == xZR) ? rs3 : rs2) != rs1)
+// Pick a free scratch register for Zicond conditional moves without clobbering
+// rd, rs1, rs2, rs3, or any live deferred native-flag register.
+#define ZICOND_PICK_SCRATCH(sc, rd, rs1, rs2, rs3)                                                        \
+    do {                                                                                                  \
+        uint32_t _used = dyn->insts[ninst].nat_flags_live                                                 \
+            | (1u << (rd)) | (1u << (rs1)) | (1u << (rs2)) | (1u << (rs3));                               \
+        sc = !(_used & (1u << x6)) ? x6 : !(_used & (1u << x5)) ? x5 : !(_used & (1u << x4)) ? x4         \
+           : !(_used & (1u << x3)) ? x3 : !(_used & (1u << x2)) ? x2 : !(_used & (1u << x1)) ? x1 : -1;   \
+    } while (0)
 
 #define MVEQ(rd, rs1, rs2, rs3)                                              \
     do {                                                                     \
         if (rd != rs1) {                                                     \
             if (cpuext.xtheadcondmov && (rs2 == xZR || rs3 == xZR)) {        \
                 TH_MVEQZ(rd, rs1, ((rs2 == xZR) ? rs3 : rs2));               \
-            } else if (cpuext.zicond && ZICOND_MV_SAFE(rd, rs1, rs2, rs3)) { \
-                int cond_ = (rs2 == xZR) ? rs3 : rs2;                        \
-                CZERO_EQZ(rd, rd, cond_);                                    \
-                CZERO_NEZ(cond_, rs1, cond_);                                \
-                OR(rd, rd, cond_);                                           \
+            } else if (cpuext.zicond) {                                      \
+                int _sc;                                                     \
+                ZICOND_PICK_SCRATCH(_sc, rd, rs1, rs2, rs3);                 \
+                if (_sc >= 0) {                                              \
+                    if (rs2 == xZR || rs3 == xZR) {                          \
+                        int _cond = (rs2 == xZR) ? rs3 : rs2;                \
+                        CZERO_EQZ(rd, rd, _cond);                            \
+                        CZERO_NEZ(_sc, rs1, _cond);                          \
+                        OR(rd, rd, _sc);                                     \
+                    } else {                                                 \
+                        XOR(_sc, rs2, rs3);                                  \
+                        CZERO_EQZ(rd, rd, _sc);                              \
+                        CZERO_NEZ(_sc, rs1, _sc);                            \
+                        OR(rd, rd, _sc);                                     \
+                    }                                                        \
+                } else {                                                     \
+                    BNE(rs2, rs3, 8);                                        \
+                    MV(rd, rs1);                                             \
+                }                                                            \
             } else {                                                         \
                 BNE(rs2, rs3, 8);                                            \
                 MV(rd, rs1);                                                 \
@@ -314,41 +330,65 @@
         if (rd != rs1) {                                                     \
             if (cpuext.xtheadcondmov && (rs2 == xZR || rs3 == xZR)) {        \
                 TH_MVNEZ(rd, rs1, ((rs2 == xZR) ? rs3 : rs2));               \
-            } else if (cpuext.zicond && ZICOND_MV_SAFE(rd, rs1, rs2, rs3)) { \
-                int cond_ = (rs2 == xZR) ? rs3 : rs2;                        \
-                CZERO_NEZ(rd, rd, cond_);                                    \
-                CZERO_EQZ(cond_, rs1, cond_);                                \
-                OR(rd, rd, cond_);                                           \
+            } else if (cpuext.zicond) {                                      \
+                int _sc;                                                     \
+                ZICOND_PICK_SCRATCH(_sc, rd, rs1, rs2, rs3);                 \
+                if (_sc >= 0) {                                              \
+                    if (rs2 == xZR || rs3 == xZR) {                          \
+                        int _cond = (rs2 == xZR) ? rs3 : rs2;                \
+                        CZERO_NEZ(rd, rd, _cond);                            \
+                        CZERO_EQZ(_sc, rs1, _cond);                          \
+                        OR(rd, rd, _sc);                                     \
+                    } else {                                                 \
+                        XOR(_sc, rs2, rs3);                                  \
+                        CZERO_NEZ(rd, rd, _sc);                              \
+                        CZERO_EQZ(_sc, rs1, _sc);                            \
+                        OR(rd, rd, _sc);                                     \
+                    }                                                        \
+                } else {                                                     \
+                    BEQ(rs2, rs3, 8);                                        \
+                    MV(rd, rs1);                                             \
+                }                                                            \
             } else {                                                         \
                 BEQ(rs2, rs3, 8);                                            \
                 MV(rd, rs1);                                                 \
             }                                                                \
         }                                                                    \
     } while (0)
-#define MVLT(rd, rs1, rs2, rs3) \
-    BGE(rs2, rs3, 8);           \
-    MV(rd, rs1);
-#define MVGE(rd, rs1, rs2, rs3) \
-    BLT(rs2, rs3, 8);           \
-    MV(rd, rs1);
-#define MVLTU(rd, rs1, rs2, rs3) \
-    BGEU(rs2, rs3, 8);           \
-    MV(rd, rs1);
-#define MVGEU(rd, rs1, rs2, rs3) \
-    BLTU(rs2, rs3, 8);           \
-    MV(rd, rs1);
-#define MVGT(rd, rs1, rs2, rs3) \
-    BGE(rs3, rs2, 8);           \
-    MV(rd, rs1);
-#define MVLE(rd, rs1, rs2, rs3) \
-    BLT(rs3, rs2, 8);           \
-    MV(rd, rs1);
-#define MVGTU(rd, rs1, rs2, rs3) \
-    BGEU(rs3, rs2, 8);           \
-    MV(rd, rs1);
-#define MVLEU(rd, rs1, rs2, rs3) \
-    BLTU(rs3, rs2, 8);           \
-    MV(rd, rs1);
+#define MV_REL_ZICOND(CMP_OP, MOVE_ON_NZ, BR_FALLBACK, rd, rs1, cmp_a, cmp_b) \
+    do {                                                                      \
+        if (rd != rs1) {                                                      \
+            if (cpuext.zicond) {                                              \
+                int _sc;                                                      \
+                ZICOND_PICK_SCRATCH(_sc, rd, rs1, cmp_a, cmp_b);              \
+                if (_sc >= 0) {                                               \
+                    CMP_OP(_sc, cmp_a, cmp_b);                                \
+                    if (MOVE_ON_NZ) {                                         \
+                        CZERO_NEZ(rd, rd, _sc);                               \
+                        CZERO_EQZ(_sc, rs1, _sc);                             \
+                    } else {                                                  \
+                        CZERO_EQZ(rd, rd, _sc);                               \
+                        CZERO_NEZ(_sc, rs1, _sc);                             \
+                    }                                                         \
+                    OR(rd, rd, _sc);                                          \
+                } else {                                                      \
+                    BR_FALLBACK(cmp_a, cmp_b, 8);                             \
+                    MV(rd, rs1);                                              \
+                }                                                             \
+            } else {                                                          \
+                BR_FALLBACK(cmp_a, cmp_b, 8);                                 \
+                MV(rd, rs1);                                                  \
+            }                                                                 \
+        }                                                                     \
+    } while (0)
+#define MVLT(rd, rs1, rs2, rs3)  MV_REL_ZICOND(SLT,  1, BGE,  rd, rs1, rs2, rs3)
+#define MVGE(rd, rs1, rs2, rs3)  MV_REL_ZICOND(SLT,  0, BLT,  rd, rs1, rs2, rs3)
+#define MVLTU(rd, rs1, rs2, rs3) MV_REL_ZICOND(SLTU, 1, BGEU, rd, rs1, rs2, rs3)
+#define MVGEU(rd, rs1, rs2, rs3) MV_REL_ZICOND(SLTU, 0, BLTU, rd, rs1, rs2, rs3)
+#define MVGT(rd, rs1, rs2, rs3)  MV_REL_ZICOND(SLT,  1, BGE,  rd, rs1, rs3, rs2)
+#define MVLE(rd, rs1, rs2, rs3)  MV_REL_ZICOND(SLT,  0, BLT,  rd, rs1, rs3, rs2)
+#define MVGTU(rd, rs1, rs2, rs3) MV_REL_ZICOND(SLTU, 1, BGEU, rd, rs1, rs3, rs2)
+#define MVLEU(rd, rs1, rs2, rs3) MV_REL_ZICOND(SLTU, 0, BLTU, rd, rs1, rs3, rs2)
 
 #define MVEQZ(rd, rs1, rs2) MVEQ(rd, rs1, rs2, xZR)
 #define MVNEZ(rd, rs1, rs2) MVNE(rd, rs1, rs2, xZR)
