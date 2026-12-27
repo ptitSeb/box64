@@ -1464,6 +1464,7 @@
 #() vFpipiu -> vFpipiu
 #() vFpuipp -> vFpuipp
 #() vFpuddd -> vFpuddd
+#() vFpffpp -> vFpffpp
 #() vFpddii -> vFpddii
 #() vFpdddd -> vFpdddd
 #() vFppWui -> vFppWui
@@ -2211,6 +2212,7 @@
 #() vFXiLLpiiiipii -> vFXiLLpiiiipii
 #() iFEXLppiiiiuui -> iFEXLppiiiiuui
 #() iFpLpuuLpLpppL -> iFpLpuuLpLpppL
+#() iFpppipipiipii -> iFpppipipiipii
 #() iFXLpppppppppp -> iFXLpppppppppp
 #() pFEXLiiuuLipii -> pFEXLiiuuLipii
 #() iFXiLbL_bL_ppppbip_pp -> iFXiLBBppppBpp
@@ -3781,6 +3783,7 @@ wrappedsdl2:
 - vFpp:
   - SDL_AddEventWatch
   - SDL_DelEventWatch
+  - SDL_FilterEvents
   - SDL_SetEventFilter
   - SDL_SetWindowIcon
 - vFpV:
@@ -3814,6 +3817,9 @@ wrappedsdl2:
 - pFpp:
   - SDL_CreateTextureFromSurface
   - SDL_RWFromFile
+- vFppp:
+  - SDL_AddHintCallback
+  - SDL_DelHintCallback
 - iFiip:
   - SDL_GetDisplayMode
 - iFpiu:

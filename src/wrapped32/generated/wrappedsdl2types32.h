@@ -33,6 +33,7 @@ typedef uint32_t (*uFpu_t)(void*, uint32_t);
 typedef uint32_t (*uFpU_t)(void*, uint64_t);
 typedef void* (*pFpi_t)(void*, int32_t);
 typedef void* (*pFpp_t)(void*, void*);
+typedef void (*vFppp_t)(void*, void*, void*);
 typedef int32_t (*iFiip_t)(int32_t, int32_t, void*);
 typedef int32_t (*iFpiu_t)(void*, int32_t, uint32_t);
 typedef int32_t (*iFppu_t)(void*, void*, uint32_t);
@@ -74,6 +75,7 @@ typedef void* (*pFpiiiiuuuu_t)(void*, int32_t, int32_t, int32_t, int32_t, uint32
 	GO(SDL_JoystickGetGUIDFromString, JFp_t) \
 	GO(SDL_AddEventWatch, vFpp_t) \
 	GO(SDL_DelEventWatch, vFpp_t) \
+	GO(SDL_FilterEvents, vFpp_t) \
 	GO(SDL_SetEventFilter, vFpp_t) \
 	GO(SDL_SetWindowIcon, vFpp_t) \
 	GO(SDL_Log, vFpV_t) \
@@ -98,6 +100,8 @@ typedef void* (*pFpiiiiuuuu_t)(void*, int32_t, int32_t, int32_t, int32_t, uint32
 	GO(SDL_notreal, pFpi_t) \
 	GO(SDL_CreateTextureFromSurface, pFpp_t) \
 	GO(SDL_RWFromFile, pFpp_t) \
+	GO(SDL_AddHintCallback, vFppp_t) \
+	GO(SDL_DelHintCallback, vFppp_t) \
 	GO(SDL_GetDisplayMode, iFiip_t) \
 	GO(SDL_SetColorKey, iFpiu_t) \
 	GO(SDL_FillRect, iFppu_t) \
