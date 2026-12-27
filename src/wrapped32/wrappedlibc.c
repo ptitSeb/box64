@@ -1727,6 +1727,17 @@ EXPORT void* my32_strtof128(x64emu_t* emu, void* p, void* s, char** endp)
     return p;
 }
 
+EXPORT void* my32_strtof128_l(x64emu_t* emu, void* p, void* s, char** endp, locale_t loc)
+{
+#if LDBL_MANT_DIG == 113
+    long double v = strtold_l(s, endp, loc);
+#else
+    _Float128 v = strtof128_l(s, endp, loc);
+#endif
+    memcpy(p, &v, 16);
+    return p;
+}
+
 EXPORT int my32_strfromf128(x64emu_t* emu, void* s, uint32_t n, void* fmt, uint32_t pad, uint32_t v0, uint32_t v1, uint32_t v2, uint32_t v3)
 {
     uint32_t v[4] = { v0, v1, v2, v3 };

@@ -860,7 +860,6 @@
 #() lFpbp_L -> lFpBL
 #() LEpBp_i -> LEpBi
 #() LFpbp_i -> LFpBi
-#() pEEpBp_ -> pEEpB
 #() pFuXbl_ -> pFuXB
 #() pFpibp_ -> pFpiB
 #() pFpubl_ -> pFpuB
@@ -1298,6 +1297,7 @@
 #() lEiibl_L -> lEiiBL
 #() LEpBp_ii -> LEpBii
 #() LEpbp_Lp -> LEpBLp
+#() pEEppBp_ -> pEEppB
 #() pFpppbl_ -> pFpppB
 #() vFpibpp_i -> vFpiBi
 #() iEEpprLL_ -> iEEppB
@@ -1640,6 +1640,7 @@
 #() uFppbp_ip -> uFppBip
 #() LEpbp_LLp -> LEpBLLp
 #() LEpBp_LLp -> LEpBLLp
+#() pEEppBp_a -> pEEppBa
 #() pFpipibp_ -> pFpipiB
 #() pFppupbl_ -> pFppupB
 #() pFppLbp_p -> pFppLBp
@@ -2244,6 +2245,7 @@
 #defined(HAVE_LD80BITS) DEDD -> DEDD
 #defined(HAVE_LD80BITS) DFDp -> DFDp
 #defined(HAVE_LD80BITS) DEDp -> DEDp
+#defined(HAVE_LD80BITS) DEpBp_ -> DEpB
 #defined(HAVE_LD80BITS) DEpBp_a -> DEpBa
 #!defined(HAVE_LD80BITS) KEK -> KEK
 #!defined(HAVE_LD80BITS) KFKi -> KFKi
@@ -2613,6 +2615,7 @@ wrappedlibc:
   - __libc_realloc
 - pEpp:
   - __cmsg_nxthdr
+  - __ctime64_r
   - __gmtime_r
   - getservbyname
   - gmtime_r
@@ -2620,7 +2623,6 @@ wrappedlibc:
 - SEpp:
 - KEpBp_:
   - strtold
-- pEpBp_:
 - iErLL_BLL_:
 - iEiBUUUULLLLLLLLLLLLLL_:
   - __getrusage64
@@ -2694,6 +2696,7 @@ wrappedlibc:
 - LEpBp_i:
   - __isoc23_strtoul
   - wcstoul
+- pEppBp_:
 - vEiipp:
   - __vsyslog_chk
 - vEiipV:
@@ -2735,6 +2738,7 @@ wrappedlibc:
 - UEpBp_ia:
   - __isoc23_strtoull_l
 - LEpBp_ii:
+- pEppBp_a:
 - iEiiipu:
   - __setsockopt64
 - iEiiipp:
