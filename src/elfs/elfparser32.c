@@ -381,8 +381,26 @@ elfheader_t* ParseElfHeader32(FILE* f, const char* name, int exec)
             printf_log(LOG_DEBUG, "The .text is at address %p, and is %d big\n", from_ptrv(h->text), h->textsz);
         }
 
+        // grab .eh_frame_hdr for unwind / function boundary lookup
+        ii = FindSection(h->SHEntries._32, h->numSHEntries, h->SHStrTab, ".eh_frame_hdr");
+        if(ii) {
+            h->ehframehdr = (uintptr_t)(h->SHEntries._32[ii].sh_addr);
+            h->ehframehdr_sz = h->SHEntries._32[ii].sh_size;
+            printf_log(LOG_DEBUG, "The .eh_frame_hdr section is at address %p, and is %zu big\n", from_ptrv(h->ehframehdr), h->ehframehdr_sz);
+        }
+
         LoadNamedSection(f, h->SHEntries._32, h->numSHEntries, h->SHStrTab, ".dynstr", "DynSym Strings", SHT_STRTAB, (void**)&h->DynStr, NULL);
         LoadNamedSection(f, h->SHEntries._32, h->numSHEntries, h->SHStrTab, ".dynsym", "DynSym", SHT_DYNSYM, (void**)&h->DynSym, &h->numDynSym);
+    }
+    if(!h->ehframehdr && h->PHEntries._32) {
+        for(size_t i = 0; i < h->numPHEntries; ++i) {
+            if(h->PHEntries._32[i].p_type == PT_GNU_EH_FRAME) {
+                h->ehframehdr = (uintptr_t)(h->PHEntries._32[i].p_vaddr);
+                h->ehframehdr_sz = h->PHEntries._32[i].p_memsz;
+                printf_log(LOG_DEBUG, "The PT_GNU_EH_FRAME segment is at address %p, and is %zu big\n", from_ptrv(h->ehframehdr), h->ehframehdr_sz);
+                break;
+            }
+        }
     }
     
     return h;

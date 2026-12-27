@@ -467,7 +467,17 @@ elfheader_t* ParseElfHeader64(FILE* f, const char* name, int exec)
     ii = FindSection(h->SHEntries._64, h->numSHEntries, h->SHStrTab, ".eh_frame_hdr");
     if(ii) {
         h->ehframehdr = (uintptr_t)(h->SHEntries._64[ii].sh_addr);
-        printf_dump(LOG_DEBUG, "The .eh_frame_hdr section is at address %p\n", (void*)h->ehframehdr);
+        h->ehframehdr_sz = h->SHEntries._64[ii].sh_size;
+        printf_dump(LOG_DEBUG, "The .eh_frame_hdr section is at address %p, and is %zu big\n", (void*)h->ehframehdr, h->ehframehdr_sz);
+    } else if(h->PHEntries._64) {
+        for(size_t i = 0; i < h->numPHEntries; ++i) {
+            if(h->PHEntries._64[i].p_type == PT_GNU_EH_FRAME) {
+                h->ehframehdr = (uintptr_t)(h->PHEntries._64[i].p_vaddr);
+                h->ehframehdr_sz = h->PHEntries._64[i].p_memsz;
+                printf_dump(LOG_DEBUG, "The PT_GNU_EH_FRAME segment is at address %p, and is %zu big\n", (void*)h->ehframehdr, h->ehframehdr_sz);
+                break;
+            }
+        }
     }
 
     LoadNamedSection(f, h->SHEntries._64, h->numSHEntries, h->SHStrTab, ".dynstr", "DynSym Strings", SHT_STRTAB, (void**)&h->DynStr, NULL);

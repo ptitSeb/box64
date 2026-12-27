@@ -42,6 +42,57 @@
 #ifndef PROT_READ
 #define PROT_READ 0x1
 #endif
+#if !defined(_WIN32) && !defined(__MINGW32__) && !defined(BOX64EC)
+#include "elfloader.h"
+
+static uintptr_t skip_x86_nops_for_boundary(uintptr_t addr)
+{
+    uintptr_t limit = addr + 64;
+    uintptr_t page_end = (addr & ~(uintptr_t)0xFFF) + 0x1000;
+    if (limit > page_end) limit = page_end;
+    if (!(getProtection(addr) & PROT_READ)) return addr;
+
+    while (addr < limit) {
+        const uint8_t* p = (const uint8_t*)addr;
+        uint8_t b = p[0];
+        if (b == 0x90 || b == 0xCC) {
+            addr += 1;
+            continue;
+        }
+        // Skip optional 0x66 / 0x2E prefixes before 0x90 or 0x0F 0x1F multi-byte NOP
+        uintptr_t q = addr;
+        while (q < limit && (*(const uint8_t*)q == 0x66 || *(const uint8_t*)q == 0x2E))
+            ++q;
+        if (q < limit && *(const uint8_t*)q == 0x90) {
+            addr = q + 1;
+            continue;
+        }
+        if (q + 2 < limit && *(const uint8_t*)q == 0x0F && *(const uint8_t*)(q + 1) == 0x1F) {
+            uint8_t modrm = *(const uint8_t*)(q + 2);
+            uint8_t mod = modrm >> 6;
+            uint8_t rm = modrm & 7;
+            uintptr_t next = q + 3;
+            if (mod != 3 && rm == 4) {
+                if (next >= limit) break;
+                uint8_t sib = *(const uint8_t*)next++;
+                if (mod == 0 && (sib & 7) == 5) next += 4;
+            } else if (mod == 0 && rm == 5) {
+                next += 4;
+            }
+            if (mod == 1)
+                next += 1;
+            else if (mod == 2)
+                next += 4;
+            if (next <= limit) {
+                addr = next;
+                continue;
+            }
+        }
+        break;
+    }
+    return addr;
+}
+#endif
 
 // Fail-close guard for page-boundary decode hazards:
 // if we cannot read a full x86 max instruction window, stop block build early.
@@ -537,7 +588,13 @@ uintptr_t native_pass(dynarec_native_t* dyn, uintptr_t addr, int alternate, int 
         ++ninst;
         #if STEP == 0
         memset(&dyn->insts[ninst], 0, sizeof(instruction_native_t));
-        if ((ok > 0) && (((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)addr)) || (nodynarec_tree && rb_get(nodynarec_tree, addr))))
+        int callret_fn_boundary = 0;
+        #if !defined(_WIN32) && !defined(__MINGW32__) && !defined(BOX64EC)
+        if ((ok > 0) && dyn->insts[ninst - 1].x64.has_callret &&
+            IsElfFunctionStart(my_context, skip_x86_nops_for_boundary(addr)))
+            callret_fn_boundary = 1;
+        #endif
+        if ((ok > 0) && (callret_fn_boundary || ((BOX64DRENV(dynarec_bigblock) < stopblock) && !isJumpTableDefault64((void*)addr)) || (nodynarec_tree && rb_get(nodynarec_tree, addr))))
 #else
         if((ok>0) && (ninst==dyn->size))
         #endif

@@ -113,6 +113,7 @@ typedef struct elfheader_s {
     uintptr_t   ehframe;
     uintptr_t   ehframe_end;
     uintptr_t   ehframehdr;
+    size_t      ehframehdr_sz;
 
     uintptr_t   paddr;
     uintptr_t   vaddr;

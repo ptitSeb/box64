@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "debug.h"
+#include "elfloader.h"
 #include "elfloader_private.h"
 #include "elfdwarf_private.h"
 
@@ -102,6 +103,133 @@ void readSLEB(int64_t *var, unsigned char **ptr) {
     } else {
         *var = tmp;
     }
+}
+
+static int skip_eh_pe(const uint8_t** ptr, const uint8_t* end, uint8_t enc, int is32bits)
+{
+    if (enc == DW_EH_PE_omit) return 1;
+    uint8_t fmt = enc & DW_EH_PE_SIZE_MASK;
+    size_t sz = 0;
+    if (fmt == DW_EH_PE_uptr)
+        sz = is32bits ? 4 : 8;
+    else if (fmt == DW_EH_PE_udata2)
+        sz = 2;
+    else if (fmt == DW_EH_PE_udata4)
+        sz = 4;
+    else if (fmt == DW_EH_PE_udata8)
+        sz = 8;
+    else if (fmt == DW_EH_PE_uleb128) {
+        while (*ptr < end) {
+            uint8_t b = *(*ptr)++;
+            if (!(b & 0x80)) return 1;
+        }
+        return 0;
+    } else {
+        return 0;
+    }
+    if ((size_t)(end - *ptr) < sz) return 0;
+    *ptr += sz;
+    return 1;
+}
+
+int IsElfFunctionStart(box64context_t* context, uintptr_t addr)
+{
+    if (!context || !addr) return 0;
+    const elfheader_t* ehdr = FindElfAddress(context, addr);
+    if (!ehdr || !ehdr->ehframehdr) return 0;
+
+    uintptr_t hdr = ehdr->ehframehdr + ehdr->delta;
+    if (!IsAddressInElfSpace(ehdr, hdr)) return 0;
+
+    size_t hdr_sz = ehdr->ehframehdr_sz;
+    if (hdr_sz && hdr_sz < 12) return 0;
+    const uint8_t* base = (const uint8_t*)hdr;
+    const uint8_t* end = hdr_sz ? (base + hdr_sz) : (const uint8_t*)(ehdr->memory + ehdr->memsz);
+    if (end <= base || (size_t)(end - base) < 4) return 0;
+    if (base[0] != 1) return 0;
+
+    uint8_t eh_frame_ptr_enc = base[1];
+    uint8_t fde_count_enc = base[2];
+    uint8_t table_enc = base[3];
+    if (fde_count_enc == DW_EH_PE_omit) return 0;
+    if (table_enc != (DW_EH_PE_datarel | DW_EH_PE_signed | DW_EH_PE_udata4)) return 0;
+
+    const uint8_t* cur = base + 4;
+    int is32bits = box64_is32bits;
+    if (!skip_eh_pe(&cur, end, eh_frame_ptr_enc, is32bits)) return 0;
+
+    uint64_t fde_count = 0;
+    uint8_t cnt_fmt = fde_count_enc & DW_EH_PE_SIZE_MASK;
+    if (cnt_fmt == DW_EH_PE_udata4) {
+        if ((size_t)(end - cur) < 4) return 0;
+        if (fde_count_enc & DW_EH_PE_signed) {
+            int32_t v;
+            memcpy(&v, cur, sizeof(v));
+            if (v <= 0) return 0;
+            fde_count = (uint64_t)v;
+        } else {
+            uint32_t v;
+            memcpy(&v, cur, sizeof(v));
+            fde_count = v;
+        }
+        cur += 4;
+    } else if (cnt_fmt == DW_EH_PE_udata2) {
+        if ((size_t)(end - cur) < 2) return 0;
+        if (fde_count_enc & DW_EH_PE_signed) {
+            int16_t v;
+            memcpy(&v, cur, sizeof(v));
+            if (v <= 0) return 0;
+            fde_count = (uint64_t)v;
+        } else {
+            uint16_t v;
+            memcpy(&v, cur, sizeof(v));
+            fde_count = v;
+        }
+        cur += 2;
+    } else if (cnt_fmt == DW_EH_PE_udata8) {
+        if ((size_t)(end - cur) < 8) return 0;
+        if (fde_count_enc & DW_EH_PE_signed) {
+            int64_t v;
+            memcpy(&v, cur, sizeof(v));
+            if (v <= 0) return 0;
+            fde_count = (uint64_t)v;
+        } else {
+            uint64_t v;
+            memcpy(&v, cur, sizeof(v));
+            fde_count = v;
+        }
+        cur += 8;
+    } else if (cnt_fmt == DW_EH_PE_uleb128 && !(fde_count_enc & DW_EH_PE_signed)) {
+        int shift = 0;
+        while (cur < end && shift < 64) {
+            uint8_t b = *cur++;
+            fde_count |= (uint64_t)(b & 0x7f) << shift;
+            if (!(b & 0x80)) break;
+            shift += 7;
+        }
+    } else {
+        return 0;
+    }
+
+    if (!fde_count || fde_count > (uint64_t)(end - cur) / 8) return 0;
+    if (!IsAddressInElfSpace(ehdr, (uintptr_t)(cur + (size_t)fde_count * 8 - 1))) return 0;
+
+    intptr_t rel = (intptr_t)(addr - hdr);
+    if (rel < INT32_MIN || rel > INT32_MAX) return 0;
+    int32_t target = (int32_t)rel;
+
+    size_t lo = 0, hi = (size_t)fde_count;
+    while (lo < hi) {
+        size_t mid = lo + ((hi - lo) >> 1);
+        int32_t initial_loc;
+        memcpy(&initial_loc, cur + mid * 8, sizeof(initial_loc));
+        if (initial_loc == target) return 1;
+        if (initial_loc < target)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return 0;
 }
 
 uintptr_t get_parent_registers(dwarf_unwind_t *unwind, const elfheader_t *ehdr, uintptr_t addr, char *success) {
