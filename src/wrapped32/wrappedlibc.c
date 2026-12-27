@@ -3209,6 +3209,8 @@ int my_munmap(x64emu_t* emu, void* addr, size_t length);
 int my_mprotect(x64emu_t* emu, void *addr, size_t len, int prot);
 int my_madvise(x64emu_t* emu, void* addr, size_t length, int advice);
 int my_posix_madvise(x64emu_t* emu, void* addr, size_t length, int advice);
+int my_msync(x64emu_t* emu, void* addr, size_t length, int flags);
+int my_mincore(x64emu_t* emu, void* addr, size_t length, unsigned char* vec);
 
 EXPORT void* my32_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int flags, int fd, int64_t offset)
 {

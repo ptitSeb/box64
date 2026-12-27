@@ -1149,7 +1149,7 @@ GO(__mempcpy, pEppL)
 GOW(memrchr, pEpiL)
 GO(memset, pEpiL)
 GO(__memset_chk, pEpiLL)
-GO(mincore, iEpLp)
+GO2(mincore, iEEpLp, my_mincore) //%%
 GOW(mkdir, iEpu)
 GO(mkdirat, iEipu)
 GO(mkdtemp, pEp)
@@ -1184,7 +1184,7 @@ GOWM(mremap, pEEpLLiN)	//%% 5th hidden paramerer "void* new_addr" if flags is MR
 //GOW(msgget, iEpi)
 //GOW(msgrcv, lEipLli)
 //GOW(msgsnd, iEipLi)
-GOW(msync, iEpLi)
+GOW2(msync, iEEpLi, my_msync) //%%
 GO(mtrace, vFv)
 GO(munlock, iEpL)
 GO(munlockall, iEv)

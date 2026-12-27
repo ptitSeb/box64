@@ -332,9 +332,11 @@ typedef int32_t (*iFppipppp_t)(void*, void*, int32_t, void*, void*, void*, void*
 	GO(__madvise, iFpLi_t) \
 	GO(madvise, iFpLi_t) \
 	GO(mprotect, iFpLi_t) \
+	GO(msync, iFpLi_t) \
 	GO(posix_madvise, iFpLi_t) \
 	GO(posix_memalign, iFpLL_t) \
 	GO(init_module, iFpLp_t) \
+	GO(mincore, iFpLp_t) \
 	GO(fts64_set, iFppi_t) \
 	GO(fts_set, iFppi_t) \
 	GO(ftw, iFppi_t) \

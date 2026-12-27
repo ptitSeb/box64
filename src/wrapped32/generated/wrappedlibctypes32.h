@@ -83,6 +83,7 @@ typedef int32_t (*iEipp_t)(int32_t, void*, void*);
 typedef int32_t (*iEipV_t)(int32_t, void*, ...);
 typedef int32_t (*iEpii_t)(void*, int32_t, int32_t);
 typedef int32_t (*iEpLi_t)(void*, uintptr_t, int32_t);
+typedef int32_t (*iEpLp_t)(void*, uintptr_t, void*);
 typedef int32_t (*iEppi_t)(void*, void*, int32_t);
 typedef int32_t (*iEppp_t)(void*, void*, void*);
 typedef int32_t (*iEppV_t)(void*, void*, ...);

@@ -636,7 +636,6 @@
 #() iFpll -> iFpll
 #() iEpLi -> iEpLi
 #() iEpLu -> iEpLu
-#() iEpLp -> iEpLp
 #() iFpLp -> iFpLp
 #() iEppi -> iEppi
 #() iFppi -> iFppi
@@ -1052,6 +1051,7 @@
 #() iFEpll -> iFEpll
 #() iEEpLi -> iEEpLi
 #() iFEpLi -> iFEpLi
+#() iEEpLp -> iEEpLp
 #() iEEppi -> iEEppi
 #() iFEppi -> iFEppi
 #() iFEppu -> iFEppu
@@ -2645,6 +2645,7 @@ wrappedlibc:
 - iEipV:
 - iEpii:
 - iEpLi:
+- iEpLp:
 - iEppi:
   - regcomp
 - iEppp:
