@@ -124,8 +124,8 @@ GO(__bzero, vEpL)
 GOW(calloc, pELL)
 // callrpc
 //GOW(canonicalize_file_name, pEp)
-GO(capget, iFpp)
-GO(capset, iFpp)
+GO(capget, iEpp)
+GO(capset, iEpp)
 //GO(catclose, iEp)
 //GO(catgets, pEpiip)
 //GO(catopen, pEpi)
@@ -1276,7 +1276,7 @@ GOW(pathconf, lEpi)
 GOW(pause, iEv)
 GO(pclose, iES)
 GO(perror, vEp)
-GOW(personality, iFL)
+GOW(personality, iEL)
 GOW(pipe, iEp)
 // __pipe
 GOW(pipe2, iEpO) // assuming this works the same as pipe, so pointer for array of 2 int
@@ -1620,7 +1620,7 @@ GO(sigismember, iEpi)
 // __sigismember
 GOM(siglongjmp, vEEip) //%%
 GOW2(signal, pEEip, my_signal)
-GO(signalfd, iFipi)
+GO(signalfd, iEipi)
 GO(__signbit, iEd)
 GO(__signbitf, iEf)
 // sigorset
