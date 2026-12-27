@@ -4329,6 +4329,22 @@ static int pread_mmap(int fd, void* addr, size_t size, ssize_t offset)
     return 0;
 }
 
+static int pread_mmap_allow_eof(int fd, void* addr, size_t size, ssize_t offset)
+{
+    size_t done = 0;
+    while(done < size) {
+        ssize_t ret = pread(fd, (char*)addr + done, size - done, offset + (off_t)done);
+        if(ret > 0) {
+            done += ret;
+            continue;
+        }
+        if(ret < 0 && errno == EINTR) continue;
+        if(!ret) return 0;
+        return -1;
+    }
+    return 0;
+}
+
 EXPORT void* my_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int flags, int fd, ssize_t offset)
 {
     (void)emu;
@@ -4365,14 +4381,15 @@ EXPORT void* my_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int f
     uint32_t first_edge_prot = 0;
     uint32_t last_edge_prot = 0;
 
-    // For Wine: a guest MAP_FIXED mapping may only partially cover its first or last host page.
-    // replace all complete host pages normally, but preserve unrelated guest pages at the edges.
-    // the edge host pages retain the union of their old and new protections because the kernel cannot protect
-    // their 4k guest pages independently
+    // A guest MAP_FIXED|MAP_PRIVATE mapping may only partially cover its first or last host page.
+    // Replace all complete host pages normally, but preserve unrelated guest pages at the edges.
+    // The edge host pages retain the union of their old and new protections because the kernel cannot protect
+    // their 4k guest pages independently.
+    int is_anon = (flags & MAP_ANONYMOUS) != 0;
     if(box64_pagesize > X86_PAGE_SIZE && addr && length && end > start && mapped_end >= end &&
-       !(start & (X86_PAGE_SIZE - 1)) && (flags & MAP_FIXED) && (flags & MAP_ANONYMOUS) &&
-       (flags & MAP_PRIVATE) && !(flags & MAP_SHARED) && !offset && host_end &&
-       (start != host_start || mapped_end != host_end) &&
+       !(start & (X86_PAGE_SIZE - 1)) && (flags & MAP_FIXED) && (flags & MAP_PRIVATE) && !(flags & MAP_SHARED) &&
+       ((is_anon && !offset) || (!is_anon && fd >= 0 && offset >= 0 && !(offset & (X86_PAGE_SIZE - 1)))) &&
+       host_end && (start != host_start || mapped_end != host_end) &&
        (start == host_start || (memExist(host_start) && memExist(host_start + box64_pagesize - 1))) &&
        (mapped_end == host_end || (memExist(host_end - box64_pagesize) && memExist(host_end - 1)))) {
         uintptr_t full_start = start == host_start ? start : host_start + box64_pagesize;
@@ -4407,21 +4424,29 @@ EXPORT void* my_mmap64(x64emu_t* emu, void *addr, size_t length, int prot, int f
         }
 
         if(!failed && full_start < full_end &&
-           box_mmap((void*)full_start, full_end - full_start, prot, flags, fd, offset) == MAP_FAILED) {
+           box_mmap((void*)full_start, full_end - full_start, prot, flags, fd, is_anon ? offset : offset + (ssize_t)(full_start - start)) == MAP_FAILED) {
             failed = 1;
             saved_errno = errno;
         }
 
         // Wine restores reserved ranges with PROT_NONE | MAP_NORESERVE.
         // Do not zero the edge: it may still be MAP_SHARED, and memset would modify its backing object.
-        if(!failed && (!box64_wine || prot || !(flags & MAP_NORESERVE))) {
+        if(!failed && (!is_anon || !box64_wine || prot || !(flags & MAP_NORESERVE))) {
             if(emulated_first_edge) {
                 uintptr_t edge_end = mapped_end < host_start + box64_pagesize ? mapped_end : host_start + box64_pagesize;
                 memset((void*)start, 0, edge_end - start);
+                if(!is_anon && pread_mmap_allow_eof(fd, (void*)start, edge_end - start, offset)) {
+                    failed = 1;
+                    saved_errno = errno;
+                }
             }
-            if(mapped_end != host_end && (!emulated_first_edge || last_edge_page != first_edge_page)) {
+            if(!failed && mapped_end != host_end && (!emulated_first_edge || last_edge_page != first_edge_page)) {
                 uintptr_t edge_start = start > last_edge_page ? start : last_edge_page;
                 memset((void*)edge_start, 0, mapped_end - edge_start);
+                if(!is_anon && pread_mmap_allow_eof(fd, (void*)edge_start, mapped_end - edge_start, offset + (ssize_t)(edge_start - start))) {
+                    failed = 1;
+                    saved_errno = errno;
+                }
             }
         }
 
