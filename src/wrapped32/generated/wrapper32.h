@@ -2282,23 +2282,33 @@ void vFXpuiiiiipuiiiiiiii_32(x64emu_t *emu, uintptr_t fnc);
 void uFippuuuuiiiiuuiiiiiiiipp_32(x64emu_t *emu, uintptr_t fnc);
 
 #if defined(HAVE_LD80BITS)
+void iED_32(x64emu_t *emu, uintptr_t fnc);
+void IED_32(x64emu_t *emu, uintptr_t fnc);
 void DED_32(x64emu_t *emu, uintptr_t fnc);
+void lED_32(x64emu_t *emu, uintptr_t fnc);
+void DEiD_32(x64emu_t *emu, uintptr_t fnc);
 void DFDi_32(x64emu_t *emu, uintptr_t fnc);
 void DEDi_32(x64emu_t *emu, uintptr_t fnc);
 void DEDD_32(x64emu_t *emu, uintptr_t fnc);
 void DFDp_32(x64emu_t *emu, uintptr_t fnc);
 void DEDp_32(x64emu_t *emu, uintptr_t fnc);
+void DEDDD_32(x64emu_t *emu, uintptr_t fnc);
 void DEpBp_a_32(x64emu_t *emu, uintptr_t fnc);
 #endif
 
 #if !defined(HAVE_LD80BITS)
+void iEK_32(x64emu_t *emu, uintptr_t fnc);
+void IEK_32(x64emu_t *emu, uintptr_t fnc);
 void KEK_32(x64emu_t *emu, uintptr_t fnc);
+void lEK_32(x64emu_t *emu, uintptr_t fnc);
+void KEiK_32(x64emu_t *emu, uintptr_t fnc);
 void KFKi_32(x64emu_t *emu, uintptr_t fnc);
 void KEKi_32(x64emu_t *emu, uintptr_t fnc);
 void KEKK_32(x64emu_t *emu, uintptr_t fnc);
 void KFKp_32(x64emu_t *emu, uintptr_t fnc);
 void KEKp_32(x64emu_t *emu, uintptr_t fnc);
 void KEpBp__32(x64emu_t *emu, uintptr_t fnc);
+void KEKKK_32(x64emu_t *emu, uintptr_t fnc);
 void KEpBp_a_32(x64emu_t *emu, uintptr_t fnc);
 #endif
 
