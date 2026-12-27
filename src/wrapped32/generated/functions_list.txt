@@ -2238,20 +2238,30 @@
 #() vFuuuuiiiiuuiiiiiii -> vFuuuuiiiiuuiiiiiii
 #() vFXpuiiiiipuiiiiiiii -> vFXpuiiiiipuiiiiiiii
 #() uFippuuuuiiiiuuiiiiiiiipp -> uFippuuuuiiiiuuiiiiiiiipp
+#defined(HAVE_LD80BITS) iED -> iED
+#defined(HAVE_LD80BITS) IED -> IED
 #defined(HAVE_LD80BITS) DED -> DED
+#defined(HAVE_LD80BITS) lED -> lED
+#defined(HAVE_LD80BITS) DEiD -> DEiD
 #defined(HAVE_LD80BITS) DFDi -> DFDi
 #defined(HAVE_LD80BITS) DEDi -> DEDi
 #defined(HAVE_LD80BITS) DEDD -> DEDD
 #defined(HAVE_LD80BITS) DFDp -> DFDp
 #defined(HAVE_LD80BITS) DEDp -> DEDp
+#defined(HAVE_LD80BITS) DEDDD -> DEDDD
 #defined(HAVE_LD80BITS) DEpBp_a -> DEpBa
+#!defined(HAVE_LD80BITS) iEK -> iEK
+#!defined(HAVE_LD80BITS) IEK -> IEK
 #!defined(HAVE_LD80BITS) KEK -> KEK
+#!defined(HAVE_LD80BITS) lEK -> lEK
+#!defined(HAVE_LD80BITS) KEiK -> KEiK
 #!defined(HAVE_LD80BITS) KFKi -> KFKi
 #!defined(HAVE_LD80BITS) KEKi -> KEKi
 #!defined(HAVE_LD80BITS) KEKK -> KEKK
 #!defined(HAVE_LD80BITS) KFKp -> KFKp
 #!defined(HAVE_LD80BITS) KEKp -> KEKp
 #!defined(HAVE_LD80BITS) KEpBp_ -> KEpB
+#!defined(HAVE_LD80BITS) KEKKK -> KEKKK
 #!defined(HAVE_LD80BITS) KEpBp_a -> KEpBa
 #defined(WINLATOR_GLIBC) pEipi -> pEipi
 #!defined(WINLATOR_GLIBC) pEEipi -> pEEipi
@@ -2972,9 +2982,14 @@ wrappedlibglxnvidia:
 - vFppupui:
   - glMultiModeDrawElementsIBM
 wrappedlibm:
+- iEK:
+  - __finitel
+  - finitel
 - iEp:
   - fesetenv
   - feupdateenv
+- IEK:
+  - llroundl
 - UEs:
   - cacosf
   - cacoshf
@@ -3024,29 +3039,65 @@ wrappedlibm:
   - asinhl
   - asinl
   - atanhl
+  - atanl
   - cbrtl
+  - ceill
+  - coshl
+  - cosl
   - erfcl
   - erfl
+  - exp2l
+  - expl
+  - expm1l
+  - fabsl
+  - floorl
   - lgammal
+  - log10l
+  - log1pl
+  - log2l
   - logl
   - pow10l
+  - rintl
+  - roundl
+  - sinhl
+  - sinl
+  - sqrtl
+  - tanhl
+  - tanl
   - tgammal
+  - truncl
+- lEK:
+  - lroundl
 - fEff:
   - __atan2f_finite
+  - __fmodf_finite
   - __hypotf_finite
   - __powf_finite
 - dEdd:
   - __atan2_finite
+  - __fmod_finite
   - __hypot_finite
   - __pow_finite
+- KEiK:
+  - jnl
+  - ynl
 - KEKi:
   - ldexpl
+  - scalbnl
 - KEKK:
+  - atan2l
+  - copysignl
+  - fmaxl
+  - fminl
   - fmodl
+  - hypotl
+  - nextafterl
   - powl
 - KEKp:
   - frexpl
   - lgammal_r
+- KEKKK:
+  - fmal
 - UEsvvs:
   - cpowf
 wrappedlibogg:

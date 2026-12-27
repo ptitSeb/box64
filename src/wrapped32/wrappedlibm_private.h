@@ -44,7 +44,11 @@ GOW(atan2, dEdd)
 GOW(atan2f, fEff)
 GOM(__atan2f_finite, fEff) //%noE
 GOM(__atan2_finite, dEdd)  //%noE
-// atan2l   // Weak
+#ifdef HAVE_LD80BITS
+GOW(atan2l, DEDD)
+#else
+GOW2(atan2l, KEKK, atan2)
+#endif
 GOW(atanf, fEf)
 GOW(atanh, dEd)
 GOW(atanhf, fEf)
@@ -55,7 +59,11 @@ GOW(atanhl, DED)
 #else
 GOW2(atanhl, KEK, atanh)
 #endif
-// atanl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(atanl, DED)
+#else
+GOW2(atanl, KEK, atan)
+#endif
 GOW(cabs, dEdd)     // only 1 arg, but is a double complex
 GOW(cabsf, fEff)    // only 1 arg, but is a float complex
 // cabsl    // Weak
@@ -95,7 +103,11 @@ GOWM(ccoshf, UEs)   //%noE return complex
 // ccosl    // Weak
 GOW(ceil, dEd)
 GOW(ceilf, fEf)
-// ceill    // Weak
+#ifdef HAVE_LD80BITS
+GOW(ceill, DED)
+#else
+GOW2(ceill, KEK, ceil)
+#endif
 //GOWS(cexp, pEps)     //%%   return complex
 GOWM(cexpf, UEs)     //%noE return complex
 // cexpl    // Weak
@@ -116,15 +128,27 @@ GOM(clogf, UEs)    //%noE float complex doesn't trigger the ret 4, but returns a
 // conjl    // Weak
 GOW(copysign, dEdd)
 GOW(copysignf, fEff)
-// copysignl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(copysignl, DEDD)
+#else
+GOW2(copysignl, KEKK, copysign)
+#endif
 GOW(cos, dEd)
 GOW(cosf, fEf)
 GOW(cosh, dEd)
 GOW(coshf, fEf)
 GOM(__coshf_finite, fEf) //%noE
 GOM(__cosh_finite, dEd)  //%noE
-// coshl    // Weak
-// cosl // Weak
+#ifdef HAVE_LD80BITS
+GOW(coshl, DED)
+#else
+GOW2(coshl, KEK, cosh)
+#endif
+#ifdef HAVE_LD80BITS
+GOW(cosl, DED)
+#else
+GOW2(cosl, KEK, cos)
+#endif
 //GOWS(cpow, pEpsvvvvs) //%% return complex
 GOWM(cpowf, UEsvvs)   //%noE
 // cpowl    // Weak
@@ -177,17 +201,33 @@ GOW(exp2, dEd)
 GOW(exp2f, fEf)
 GOM(__exp2f_finite, fEf) //%noE
 GOM(__exp2_finite, dEd)  //%noE
-// exp2l    // Weak
+#ifdef HAVE_LD80BITS
+GOW(exp2l, DED)
+#else
+GOW2(exp2l, KEK, exp2)
+#endif
 GOW(expf, fEf)
 GOM(__expf_finite, fEf) //%noE
 GOM(__exp_finite, dEd)  //%noE
-// expl // Weak
+#ifdef HAVE_LD80BITS
+GOW(expl, DED)
+#else
+GOW2(expl, KEK, exp)
+#endif
 GOW(expm1, dEd)
 GOW(expm1f, fEf)
-// expm1l   // Weak
+#ifdef HAVE_LD80BITS
+GOW(expm1l, DED)
+#else
+GOW2(expm1l, KEK, expm1)
+#endif
 GOW(fabs, dEd)
 GOW(fabsf, fEf)
-// fabsl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(fabsl, DED)
+#else
+GOW2(fabsl, KEK, fabs)
+#endif
 GOW(fdim, dEdd)
 GOW(fdimf, fEff)
 // fdiml    // Weak
@@ -209,24 +249,48 @@ GOW(finite, iEd)
 // __finite
 GOW(finitef, iEf)
 GO(__finitef, iEf)
-// finitel  // Weak
-// __finitel
+#ifdef HAVE_LD80BITS
+GOW(finitel, iED)
+#else
+GOW2(finitel, iEK, finite)
+#endif
+#ifdef HAVE_LD80BITS
+GO(__finitel, iED)
+#else
+GO2(__finitel, iEK, __finite)
+#endif
 GOW(floor, dEd)
 GOW(floorf, fEf)
-// floorl   // Weak
+#ifdef HAVE_LD80BITS
+GOW(floorl, DED)
+#else
+GOW2(floorl, KEK, floor)
+#endif
 GOW(fma, dEddd)
 GOW(fmaf, fEfff)
-// fmal // Weak
+#ifdef HAVE_LD80BITS
+GOW(fmal, DEDDD)
+#else
+GOW2(fmal, KEKKK, fma)
+#endif
 GOW(fmax, dEdd)
 GOW(fmaxf, fEff)
-// fmaxl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(fmaxl, DEDD)
+#else
+GOW2(fmaxl, KEKK, fmax)
+#endif
 GOW(fmin, dEdd)
 GOW(fminf, fEff)
-// fminl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(fminl, DEDD)
+#else
+GOW2(fminl, KEKK, fmin)
+#endif
 GOW(fmod, dEdd)
 GOW(fmodf, fEff)
-// __fmodf_finite
-// __fmod_finite
+GOM(__fmodf_finite, fEff) //%noE
+GOM(__fmod_finite, dEdd)  //%noE
 #ifdef HAVE_LD80BITS
 GOW(fmodl, DEDD)
 #else
@@ -251,7 +315,11 @@ GOW(hypot, dEdd)
 GOW(hypotf, fEff)
 GOM(__hypotf_finite, fEff) //%noE
 GOM(__hypot_finite, dEdd)  //%noE
-// hypotl   // Weak
+#ifdef HAVE_LD80BITS
+GOW(hypotl, DEDD)
+#else
+GOW2(hypotl, KEKK, hypot)
+#endif
 GOW(ilogb, iEd)
 GOW(ilogbf, iEf)
 // ilogbl   // Weak
@@ -273,7 +341,11 @@ GO(jn, dEid)
 GO(jnf, fEif)
 // __jnf_finite
 // __jn_finite
-// jnl
+#ifdef HAVE_LD80BITS
+GO(jnl, DEiD)
+#else
+GO2(jnl, KEiK, jn)
+#endif
 GOW(ldexp, dEdi)
 GOW(ldexpf, fEfi)
 #ifdef HAVE_LD80BITS
@@ -303,21 +375,37 @@ GOW(llrintf, IEf)
 // llrintl  // Weak
 GOW(llround, IEd)
 GOW(llroundf, IEf)
-// llroundl // Weak
+#ifdef HAVE_LD80BITS
+GOW(llroundl, IED)
+#else
+GOW2(llroundl, IEK, llround)
+#endif
 GOW(log, dEd)
 GOW(log10, dEd)
 GOW(log10f, fEf)
 GOM(__log10f_finite, fEf) //%noE
 GOM(__log10_finite, dEd)  //%noE
-// log10l   // Weak
+#ifdef HAVE_LD80BITS
+GOW(log10l, DED)
+#else
+GOW2(log10l, KEK, log10)
+#endif
 GOW(log1p, dEd)
 GOW(log1pf, fEf)
-// log1pl   // Weak
+#ifdef HAVE_LD80BITS
+GOW(log1pl, DED)
+#else
+GOW2(log1pl, KEK, log1p)
+#endif
 GOW(log2, dEd)
 GOW(log2f, fEf)
 GOM(__log2f_finite, fEf) //%noE
 GOM(__log2_finite, dEd)  //%noE
-// log2l    // Weak
+#ifdef HAVE_LD80BITS
+GOW(log2l, DED)
+#else
+GOW2(log2l, KEK, log2)
+#endif
 GOW(logb, dEd)
 GOW(logbf, fEf)
 // logbl    // Weak
@@ -334,7 +422,11 @@ GOW(lrintf, iEf)
 // lrintl   // Weak
 GOW(lround, iEd)
 GOW(lroundf, iEf)
-// lroundl  // Weak
+#ifdef HAVE_LD80BITS
+GOW(lroundl, lED)
+#else
+GOW2(lroundl, lEK, lround)
+#endif
 // matherr  // Weak
 GOW(modf, dEdp)
 GOW(modff, fEfp)
@@ -347,7 +439,11 @@ GOW(nearbyintf, fEf)
 // nearbyintl   // Weak
 GOW(nextafter, dEdd)
 GOW(nextafterf, fEff)
-// nextafterl   // Weak
+#ifdef HAVE_LD80BITS
+GOW(nextafterl, DEDD)
+#else
+GOW2(nextafterl, KEKK, nextafter)
+#endif
 GOW(nexttoward, dEdD)
 GOW(nexttowardf, fEfD)
 // nexttowardl  // Weak
@@ -377,10 +473,20 @@ GOW(remquof, fEffp)
 // remquol  // Weak
 GOW(rint, dEd)
 GOW(rintf, fEf)
-// rintl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(rintl, DED)
+#else
+GOW2(rintl, KEK, rint)
+#endif
 GOW(round, dEd)
 GOW(roundf, fEf)
-// roundl   // Weak
+GO(roundeven, dEd)
+GO(roundevenf, fEf)
+#ifdef HAVE_LD80BITS
+GOW(roundl, DED)
+#else
+GOW2(roundl, KEK, round)
+#endif
 GOW(scalb, dEdd)
 GOW(scalbf, fEff)
 // __scalbf_finite
@@ -391,7 +497,11 @@ GOW(scalblnf, fEfi)
 // scalblnl // Weak
 GOW(scalbn, dEdi)
 GOW(scalbnf, fEfi)
-// scalbnl  // Weak
+#ifdef HAVE_LD80BITS
+GOW(scalbnl, DEDi)
+#else
+GOW2(scalbnl, KEKi, scalbn)
+#endif
 // __signbit
 // __signbitf
 DATAB(signgam, 4)
@@ -407,19 +517,39 @@ GOW(sinh, dEd)
 GOW(sinhf, fEf)
 GOM(__sinhf_finite, fEf) //%noE
 GOM(__sinh_finite, dEd)  //%noE
-// sinhl    // Weak
-// sinl // Weak
+#ifdef HAVE_LD80BITS
+GOW(sinhl, DED)
+#else
+GOW2(sinhl, KEK, sinh)
+#endif
+#ifdef HAVE_LD80BITS
+GOW(sinl, DED)
+#else
+GOW2(sinl, KEK, sin)
+#endif
 GOW(sqrt, dEd)
 GOW(sqrtf, fEf)
 GOM(__sqrtf_finite, fEf) //%noE
 GOM(__sqrt_finite, dEd)  //%noE
-// sqrtl    // Weak
+#ifdef HAVE_LD80BITS
+GOW(sqrtl, DED)
+#else
+GOW2(sqrtl, KEK, sqrt)
+#endif
 GO(tan, dEd)
 GOW(tanf, fEf)
 GOW(tanh, dEd)
 GOW(tanhf, fEf)
-// tanhl    // Weak
-// tanl // Weak
+#ifdef HAVE_LD80BITS
+GOW(tanhl, DED)
+#else
+GOW2(tanhl, KEK, tanh)
+#endif
+#ifdef HAVE_LD80BITS
+GOW(tanl, DED)
+#else
+GOW2(tanl, KEK, tan)
+#endif
 GOW(tgamma, dEd)
 GOW(tgammaf, fEf)
 #ifdef HAVE_LD80BITS
@@ -429,7 +559,11 @@ GOW2(tgammal, KEK, tgamma)
 #endif
 GOW(trunc, dEd)
 GOW(truncf, fEf)
-// truncl   // Weak
+#ifdef HAVE_LD80BITS
+GOW(truncl, DED)
+#else
+GOW2(truncl, KEK, trunc)
+#endif
 GO(y0, dEd)
 GO(y0f, fEf)
 // __y0f_finite
@@ -444,4 +578,8 @@ GO(yn, dEid)
 GO(ynf, fEif)
 // __ynf_finite
 // __yn_finite
-// ynl
+#ifdef HAVE_LD80BITS
+GO(ynl, DEiD)
+#else
+GO2(ynl, KEiK, yn)
+#endif
