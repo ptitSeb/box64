@@ -26,6 +26,7 @@ typedef int32_t (*iEhp_t)(uintptr_t, void*);
 typedef int32_t (*iEprLL__t)(void*, struct_LL_t*);
 typedef void (*vEppp_t)(void*, void*, void*);
 typedef int32_t (*iEpiu_t)(void*, int32_t, uint32_t);
+typedef int32_t (*iEpip_t)(void*, int32_t, void*);
 typedef int32_t (*iEpup_t)(void*, uint32_t, void*);
 typedef int32_t (*iEppL_t)(void*, void*, uintptr_t);
 typedef int32_t (*iEppp_t)(void*, void*, void*);
@@ -33,6 +34,7 @@ typedef int32_t (*iEhup_t)(uintptr_t, uint32_t, void*);
 typedef void* (*pEpOM_t)(void*, int32_t, ...);
 typedef int32_t (*iEpirLL__t)(void*, int32_t, struct_LL_t*);
 typedef int32_t (*iEpprLL__t)(void*, void*, struct_LL_t*);
+typedef int32_t (*iEppip_t)(void*, void*, int32_t, void*);
 typedef int32_t (*iEpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 
@@ -87,8 +89,10 @@ typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 	GO(pthread_attr_setstacksize, iEpL_t) \
 	GO(__pthread_key_create, iEpp_t) \
 	GO(__pthread_mutex_init, iEpp_t) \
+	GO(__pthread_mutex_timedlock64, iEpp_t) \
 	GO(__pthread_once, iEpp_t) \
 	GO(__pthread_rwlock_init, iEpp_t) \
+	GO(__sem_timedwait64, iEpp_t) \
 	GO(pthread_attr_getdetachstate, iEpp_t) \
 	GO(pthread_attr_getguardsize, iEpp_t) \
 	GO(pthread_attr_getinheritsched, iEpp_t) \
@@ -116,10 +120,12 @@ typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 	GO(_pthread_cleanup_push, vEppp_t) \
 	GO(_pthread_cleanup_push_defer, vEppp_t) \
 	GO(sem_init, iEpiu_t) \
+	GO(__pthread_mutex_clocklock64, iEpip_t) \
 	GO(pthread_attr_getaffinity_np, iEpup_t) \
 	GO(pthread_attr_setaffinity_np, iEpup_t) \
 	GO(pthread_attr_setstack, iEppL_t) \
 	GO(__pthread_atfork, iEppp_t) \
+	GO(__pthread_cond_timedwait64, iEppp_t) \
 	GO(pthread_atfork, iEppp_t) \
 	GO(pthread_attr_getstack, iEppp_t) \
 	GO(pthread_getaffinity_np, iEhup_t) \
@@ -128,6 +134,7 @@ typedef int32_t (*iEppirLL__t)(void*, void*, int32_t, struct_LL_t*);
 	GO(pthread_mutex_clocklock, iEpirLL__t) \
 	GO(pthread_cond_timedwait, iEpprLL__t) \
 	GO(pthread_cond_timedwait@GLIBC_2.0, iEpprLL__t) \
+	GO(__pthread_cond_clockwait64, iEppip_t) \
 	GO(pthread_create, iEpppp_t) \
 	GO(pthread_cond_clockwait, iEppirLL__t)
 

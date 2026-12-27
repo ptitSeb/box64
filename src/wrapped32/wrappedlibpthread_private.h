@@ -67,10 +67,12 @@ GO2(pthread_cond_timedwait@GLIBC_2.0, iEEpprLL_, my32_pthread_cond_timedwait_old
 GO2(pthread_cond_wait@GLIBC_2.0, iEEpp, my32_pthread_cond_wait_old)
 GOM(pthread_cond_broadcast, iEEp)
 GOM(pthread_cond_clockwait, iEEppirLL_)
+GO2(__pthread_cond_clockwait64, iEEppip, my32_pthread_cond_clockwait)
 GOM(pthread_cond_destroy, iEEp)
 GOM(pthread_cond_init, iEEpp)
 GOM(pthread_cond_signal, iEEp)
 GOM(pthread_cond_timedwait, iEEpprLL_)
+GO2(__pthread_cond_timedwait64, iEEppp, my32_pthread_cond_timedwait)
 GOM(pthread_cond_wait, iEEpp)
 GOM(pthread_create, iEEpppp)
 GOM(pthread_detach, iEEh)
@@ -108,6 +110,7 @@ GO(pthread_mutexattr_setpshared, iEpi)
 // pthread_mutexattr_setrobust_np
 GO(__pthread_mutexattr_settype, iEpi)
 GO(pthread_mutexattr_settype, iEpi)
+GO(pthread_mutex_consistent, iEp)
 // pthread_mutex_consistent_np
 GOM(__pthread_mutex_destroy, iEp)  //%noE
 GOM(pthread_mutex_destroy, iEp)    //%noE
@@ -118,7 +121,9 @@ GOM(__pthread_mutex_lock, iEp)     //%noE
 GOM(pthread_mutex_lock, iEp)       //%noE
 // pthread_mutex_setprioceiling
 GOM(pthread_mutex_clocklock, iEpirLL_) //%noE
+GO2(__pthread_mutex_clocklock64, iEpip, my32_pthread_mutex_clocklock)
 GOM(pthread_mutex_timedlock, iEprLL_) //%noE
+GO2(__pthread_mutex_timedlock64, iEpp, my32_pthread_mutex_timedlock)
 GOM(__pthread_mutex_trylock, iEp)  //%noE
 GOM(pthread_mutex_trylock, iEp)    //%noE
 GOM(__pthread_mutex_unlock, iEp)   //%noE
@@ -182,6 +187,7 @@ GOM(sem_init, iEpiu)    //%noE
 GOM(sem_open, pEpOM)    //%noE
 GOM(sem_post, iEp)  //%noE
 GOM(sem_timedwait, iEprLL_) //%noE
+GO2(__sem_timedwait64, iEpp, my32_sem_timedwait)
 GOM(sem_trywait, iEp)   //%noE
 GO(sem_unlink, iEp)    // no need for M here?
 GOM(sem_wait, iEp)  //%noE
