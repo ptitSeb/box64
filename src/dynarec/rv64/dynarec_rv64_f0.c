@@ -268,8 +268,10 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                 MARKREGs(xRAX);
                                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
                                 UFLAG_IF { MVxw(x6, xRAX); }
-                                ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                                BNEZ_MARK3(x1);
+                                if (!ALIGNED_ATOMICxw) {
+                                    ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                                    BNEZ_MARK3(x1);
+                                }
                                 // Aligned
                                 MARKLOCK;
                                 LRxw(x1, wback, 1, 1);
@@ -280,21 +282,23 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                 BNEZ_MARKLOCK(x4);
                                 if (!rex.w) { B_MARK_nocond; }
                                 MVxw(xRAX, x1);
-                                B_MARK_nocond;
-                                MARK3;
-                                // Unaligned
-                                ANDI(x5, wback, -(1 << (rex.w + 2)));
-                                MARKLOCK2;
-                                LDxw(x1, wback, 0);
-                                LRxw(x7, x5, 1, 1);
-                                SUBxw(x3, x1, xRAX);
-                                BNEZ(x3, 4 + (rex.w ? 12 : 16));
-                                // EAX == Ed
-                                SCxw(x4, x7, x5, 1, 1);
-                                BNEZ_MARKLOCK2(x4);
-                                SDxw(gd, wback, 0);
-                                if (!rex.w) { B_MARK_nocond; }
-                                MVxw(xRAX, x1);
+                                if (!ALIGNED_ATOMICxw) {
+                                    B_MARK_nocond;
+                                    MARK3;
+                                    // Unaligned
+                                    ANDI(x5, wback, -(1 << (rex.w + 2)));
+                                    MARKLOCK2;
+                                    LDxw(x1, wback, 0);
+                                    LRxw(x7, x5, 1, 1);
+                                    SUBxw(x3, x1, xRAX);
+                                    BNEZ(x3, 4 + (rex.w ? 12 : 16));
+                                    // EAX == Ed
+                                    SCxw(x4, x7, x5, 1, 1);
+                                    BNEZ_MARKLOCK2(x4);
+                                    SDxw(gd, wback, 0);
+                                    if (!rex.w) { B_MARK_nocond; }
+                                    MVxw(xRAX, x1);
+                                }
                                 MARK;
                                 UFLAG_IF { emit_cmp32(dyn, ninst, rex, x6, x1, x3, x4, x5, x7); }
                             }
@@ -520,8 +524,10 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     ZEXTW2(x4, xRBX);
                                     SLLI(x2, xRCX, 32);
                                     OR(x4, x4, x2); // x4 is ecx:ebx
-                                    ANDI(x5, wback, 7);
-                                    BNEZ_MARK3(x5);
+                                    if (!ALIGNED_ATOMIC64) {
+                                        ANDI(x5, wback, 7);
+                                        BNEZ_MARK3(x5);
+                                    }
                                     // Aligned
                                     MARKLOCK;
                                     LR_D(x2, wback, 1, 1);
@@ -533,22 +539,24 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     MARK;
                                     SRLI(xRDX, x2, 32);
                                     ZEXTW2(xRAX, x2);
-                                    B_NEXT_nocond;
-                                    MARK3;
-                                    // Unaligned
-                                    ANDI(x5, wback, -8);
-                                    MARKLOCK2;
-                                    LD(x2, wback, 0);
-                                    LR_D(x6, x5, 1, 1);
-                                    BNE_MARK2(x2, x3); // edx:eax != ed, load m64 into edx:eax
-                                    SC_D(x7, x6, x5, 1, 1);
-                                    BNEZ_MARKLOCK2(x7);
-                                    SD(x4, wback, 0); // set ZF and load ecx:ebx into m64
-                                    ORI(xFlags, xFlags, 1 << F_ZF);
-                                    B_NEXT_nocond;
-                                    MARK2;
-                                    SRLI(xRDX, x2, 32);
-                                    ZEXTW2(xRAX, x2);
+                                    if (!ALIGNED_ATOMIC64) {
+                                        B_NEXT_nocond;
+                                        MARK3;
+                                        // Unaligned
+                                        ANDI(x5, wback, -8);
+                                        MARKLOCK2;
+                                        LD(x2, wback, 0);
+                                        LR_D(x6, x5, 1, 1);
+                                        BNE_MARK2(x2, x3); // edx:eax != ed, load m64 into edx:eax
+                                        SC_D(x7, x6, x5, 1, 1);
+                                        BNEZ_MARKLOCK2(x7);
+                                        SD(x4, wback, 0); // set ZF and load ecx:ebx into m64
+                                        ORI(xFlags, xFlags, 1 << F_ZF);
+                                        B_NEXT_nocond;
+                                        MARK2;
+                                        SRLI(xRDX, x2, 32);
+                                        ZEXTW2(xRAX, x2);
+                                    }
                                     break;
                                 case 1:
                                     INST_NAME("LOCK CMPXCHG16B Gq, Eq");
@@ -1070,22 +1078,26 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         else
                             i64 = F8S;
                         MOV64xw(x7, i64);
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         AMOADDxw(x1, x7, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        ADDxw(x4, x1, x7);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            ADDxw(x4, x1, x7);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND)
                             emit_add32c(dyn, ninst, rex, x1, i64, x3, x4, x5, x6);
                     }
@@ -1136,22 +1148,26 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         ANDI(x6, xFlags, 1 << F_CF); // carry-in, read once
                         MOV64xw(x7, i64);
                         ADD(x7, x7, x6);             // imm + carry
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         AMOADDxw(x1, x7, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        ADDxw(x4, x1, x7);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            ADDxw(x4, x1, x7);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND) {
                             MOV64xw(x5, i64);        // raw imm, for the flags
                             emit_adc32(dyn, ninst, rex, x1, x5, x3, x4, x6, x2);
@@ -1181,22 +1197,26 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         MOV64xw(x7, i64);
                         ADD(x7, x7, x6);             // imm + borrow
                         SUBxw(x7, xZR, x7);          // negate: mem -= (imm + borrow)
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         AMOADDxw(x1, x7, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        ADDxw(x4, x1, x7);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            ADDxw(x4, x1, x7);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND) {
                             MV(x6, x1);              // old value
                             MOV64xw(x5, i64);        // raw imm, for the flags
@@ -1248,23 +1268,27 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         else
                             i64 = F8S;
                         MOV64xw(x7, i64);
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         SUBxw(x4, xZR, x7);
                         AMOADDxw(x1, x4, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        SUBxw(x4, x1, x7);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            SUBxw(x4, x1, x7);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND)
                             emit_sub32c(dyn, ninst, rex, x1, i64, x3, x4, x5, x6);
                     }
@@ -1307,22 +1331,26 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 INST_NAME("LOCK XCHG Ed, Gd");
                 GETGDsd;
                 addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
-                ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                BNEZ_MARK3(x1);
+                if (!ALIGNED_ATOMICxw) {
+                    ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                    BNEZ_MARK3(x1);
+                }
                 // Aligned
                 AMOSWAPxw(gd, gd, wback, 1, 1);
                 if (!rex.w) ZEROUP(gd);
-                B_NEXT_nocond;
-                MARK3;
-                // Unaligned
-                ANDI(x5, wback, -(1 << (rex.w + 2)));
-                MARKLOCK;
-                LDxw(x1, wback, 0);
-                LRxw(x3, x5, 1, 1);
-                SCxw(x4, x3, x5, 1, 1);
-                BNEZ_MARKLOCK(x4);
-                SDxw(gd, wback, 0);
-                MVxw(gd, x1);
+                if (!ALIGNED_ATOMICxw) {
+                    B_NEXT_nocond;
+                    MARK3;
+                    // Unaligned
+                    ANDI(x5, wback, -(1 << (rex.w + 2)));
+                    MARKLOCK;
+                    LDxw(x1, wback, 0);
+                    LRxw(x3, x5, 1, 1);
+                    SCxw(x4, x3, x5, 1, 1);
+                    BNEZ_MARKLOCK(x4);
+                    SDxw(gd, wback, 0);
+                    MVxw(gd, x1);
+                }
             }
             break;
         case 0xF6:
@@ -1400,9 +1428,13 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                     INST_NAME("LOCK NEG Ed");
                     SETFLAGS(X_ALL, SF_SET_PENDING, NAT_FLAGS_FUSION);
                     addr = geted(dyn, addr, ninst, nextop, &wback, x5, x6, &fixedaddress, rex, LOCK_LOCK, 0, 0);
-                    ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                    BNEZ_MARK3(x1); // not aligned
-                    ANDI(x7, wback, -(1 << (rex.w + 2)));
+                    if (!ALIGNED_ATOMICxw) {
+                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                        BNEZ_MARK3(x1); // not aligned
+                        ANDI(x7, wback, -(1 << (rex.w + 2)));
+                    } else {
+                        MV(x7, wback);
+                    }
                     MARKLOCK;
                     LRxw(x4, x7, 1, 1);
                     NEGxw(x1, x4);
@@ -1410,13 +1442,15 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                     BNEZ_MARKLOCK(x6);
                     MV(x1, x4); // committed original value
                     emit_neg32(dyn, ninst, rex, x1, x2, x3, x4, x6);
-                    B_NEXT_nocond;
+                    if (!ALIGNED_ATOMICxw) {
+                        B_NEXT_nocond;
 
-                    MARK3;
-                    // generic, unaligned
-                    LDxw(x1, wback, 0);
-                    emit_neg32(dyn, ninst, rex, x1, x2, x3, x4, x6);
-                    SDxw(x1, wback, 0);
+                        MARK3;
+                        // generic, unaligned
+                        LDxw(x1, wback, 0);
+                        emit_neg32(dyn, ninst, rex, x1, x2, x3, x4, x6);
+                        SDxw(x1, wback, 0);
+                    }
                     break;
                 default:
                     DEFAULT;
@@ -1482,23 +1516,27 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         INST_NAME("LOCK INC Ed");
                         SETFLAGS(X_ALL & ~X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
                         addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         ADDIxw(x4, xZR, 1);
                         AMOADDxw(x1, x4, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        ADDIxw(x4, x1, 1);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            ADDIxw(x4, x1, 1);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND)
                             emit_inc32(dyn, ninst, rex, x1, x3, x4, x5, x6);
                     }
@@ -1513,23 +1551,27 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                         INST_NAME("LOCK DEC Ed");
                         SETFLAGS(X_ALL & ~X_CF, SF_SUBSET, NAT_FLAGS_FUSION);
                         addr = geted(dyn, addr, ninst, nextop, &wback, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
-                        ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
-                        BNEZ_MARK3(x1);
+                        if (!ALIGNED_ATOMICxw) {
+                            ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
+                            BNEZ_MARK3(x1);
+                        }
                         // Aligned
                         ADDIxw(x4, xZR, -1);
                         AMOADDxw(x1, x4, wback, 1, 1);
-                        B_MARK_nocond;
-                        MARK3;
-                        // Unaligned
-                        ANDI(x5, wback, -(1 << (rex.w + 2)));
-                        MARKLOCK2;
-                        LDxw(x1, wback, 0);
-                        LRxw(x6, x5, 1, 1);
-                        ADDIxw(x4, x1, -1);
-                        SCxw(x3, x6, x5, 1, 1);
-                        BNEZ_MARKLOCK2(x3);
-                        SDxw(x4, wback, 0);
-                        MARK;
+                        if (!ALIGNED_ATOMICxw) {
+                            B_MARK_nocond;
+                            MARK3;
+                            // Unaligned
+                            ANDI(x5, wback, -(1 << (rex.w + 2)));
+                            MARKLOCK2;
+                            LDxw(x1, wback, 0);
+                            LRxw(x6, x5, 1, 1);
+                            ADDIxw(x4, x1, -1);
+                            SCxw(x3, x6, x5, 1, 1);
+                            BNEZ_MARKLOCK2(x3);
+                            SDxw(x4, wback, 0);
+                            MARK;
+                        }
                         IFXORNAT (X_ALL | X_PEND)
                             emit_dec32(dyn, ninst, rex, x1, x3, x4, x5, x6);
                     }
