@@ -271,15 +271,24 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                 ANDI(x1, wback, (1 << (rex.w + 2)) - 1);
                                 BNEZ_MARK3(x1);
                                 // Aligned
-                                MARKLOCK;
-                                LRxw(x1, wback, 1, 1);
-                                SUBxw(x3, x1, xRAX);
-                                BNEZ(x3, 4 + (rex.w ? 8 : 12));
-                                // EAX == Ed
-                                SCxw(x4, gd, wback, 1, 1);
-                                BNEZ_MARKLOCK(x4);
-                                if (!rex.w) { B_MARK_nocond; }
-                                MVxw(xRAX, x1);
+                                if (cpuext.zacas) {
+                                    MVxw(x1, xRAX);
+                                    AMOCASxw(x1, gd, wback, 1, 1);
+                                    SUBxw(x3, x1, xRAX);
+                                    BEQZ_MARK2(x3);
+                                    MVxw(xRAX, x1);
+                                    MARK2;
+                                } else {
+                                    MARKLOCK;
+                                    LRxw(x1, wback, 1, 1);
+                                    SUBxw(x3, x1, xRAX);
+                                    BNEZ(x3, 4 + (rex.w ? 8 : 12));
+                                    // EAX == Ed
+                                    SCxw(x4, gd, wback, 1, 1);
+                                    BNEZ_MARKLOCK(x4);
+                                    if (!rex.w) { B_MARK_nocond; }
+                                    MVxw(xRAX, x1);
+                                }
                                 B_MARK_nocond;
                                 MARK3;
                                 // Unaligned
@@ -523,13 +532,21 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     ANDI(x5, wback, 7);
                                     BNEZ_MARK3(x5);
                                     // Aligned
-                                    MARKLOCK;
-                                    LR_D(x2, wback, 1, 1);
-                                    BNE_MARK(x2, x3);          // edx:eax != ed, load m64 into edx:eax
-                                    SC_D(x5, x4, wback, 1, 1); // set ZF and load ecx:ebx into m64
-                                    BNEZ_MARKLOCK(x5);
-                                    ORI(xFlags, xFlags, 1 << F_ZF);
-                                    B_NEXT_nocond;
+                                    if (cpuext.zacas) {
+                                        MV(x2, x3);
+                                        AMOCAS_D(x2, x4, wback, 1, 1);
+                                        BNE_MARK(x2, x3);
+                                        ORI(xFlags, xFlags, 1 << F_ZF);
+                                        B_NEXT_nocond;
+                                    } else {
+                                        MARKLOCK;
+                                        LR_D(x2, wback, 1, 1);
+                                        BNE_MARK(x2, x3);          // edx:eax != ed, load m64 into edx:eax
+                                        SC_D(x5, x4, wback, 1, 1); // set ZF and load ecx:ebx into m64
+                                        BNEZ_MARKLOCK(x5);
+                                        ORI(xFlags, xFlags, 1 << F_ZF);
+                                        B_NEXT_nocond;
+                                    }
                                     MARK;
                                     SRLI(xRDX, x2, 32);
                                     ZEXTW2(xRAX, x2);
@@ -556,12 +573,34 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                                     MARKREGsd(xRDX);
                                     MARKREGs(xRBX);
                                     MARKREGs(xRCX);
-                                    static int warned = 0;
-                                    PASS3(if (!warned) dynarec_log(LOG_INFO, "Warning, LOCK CMPXCHG16B is not well supported on RISC-V and issues are expected.\n"));
-                                    PASS3(warned = 1);
+                                    if (!cpuext.zacas) {
+                                        static int warned = 0;
+                                        PASS3(if (!warned) dynarec_log(LOG_INFO, "Warning, LOCK CMPXCHG16B is not well supported on RISC-V and issues are expected.\n"));
+                                        PASS3(warned = 1);
+                                    }
                                     SETFLAGS(X_ZF, SF_SUBSET, NAT_FLAGS_NOFUSION);
                                     SET_DFNONE();
                                     nextop = F8;
+                                    if (cpuext.zacas) {
+                                        addr = geted(dyn, addr, ninst, nextop, &wback, x7, x2, &fixedaddress, rex, LOCK_LOCK, 0, 0);
+                                        ANDI(xFlags, xFlags, ~(1 << F_ZF));
+                                        // x3:x4 (regs 28:29) = expected RDX:RAX; x5:x6 (regs 30:31) = desired RCX:RBX
+                                        MV(x3, xRAX);
+                                        MV(x4, xRDX);
+                                        MV(x5, xRBX);
+                                        MV(x6, xRCX);
+                                        AMOCAS_Q(x3, x5, wback, 1, 1);
+                                        XOR(x1, x3, xRAX);
+                                        XOR(x2, x4, xRDX);
+                                        OR(x1, x1, x2);
+                                        BNEZ_MARK(x1);
+                                        ORI(xFlags, xFlags, 1 << F_ZF);
+                                        B_NEXT_nocond;
+                                        MARK;
+                                        MV(xRAX, x3);
+                                        MV(xRDX, x4);
+                                        break;
+                                    }
                                     addr = geted(dyn, addr, ninst, nextop, &wback, x1, x2, &fixedaddress, rex, LOCK_LOCK, 0, 0);
                                     ANDI(xFlags, xFlags, ~(1 << F_ZF));
                                     // there is no atomic 16-byte move, so implement it with a mutex

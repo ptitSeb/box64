@@ -139,6 +139,17 @@ void rv64Detect(void)
     BR(xRA);
     cpuext.zfa = Check(my_block);
 
+    // Test Zacas with AMOCAS.W on a temporary stack slot
+    block = (uint32_t*)my_block;
+    ADDI(xSP, xSP, -16);
+    SD(xZR, xSP, 0);
+    MV(A0, xZR);
+    AMOCAS_W(A0, xZR, xSP, 0, 0);
+    ADDI(xSP, xSP, 16);
+    ADDI(A0, xZR, 42);
+    BR(xRA);
+    cpuext.zacas = Check(my_block);
+
     block = (uint32_t*)my_block;
     CSRRS(xZR, xZR, 0xc22 /* vlenb */);
     ADDI(A0, xZR, 42);
@@ -334,6 +345,7 @@ int DetectHostCpuFeatures(void)
                 if (!strcasecmp(p, "zbc")) cpuext.zbc = 0;
                 if (!strcasecmp(p, "zbs")) cpuext.zbs = 0;
                 if (!strcasecmp(p, "zfa")) cpuext.zfa = 0;
+                if (!strcasecmp(p, "zacas")) cpuext.zacas = 0;
                 if (!strcasecmp(p, "vector")) {
                     cpuext.vector = 0;
                     cpuext.xtheadvector = 0;

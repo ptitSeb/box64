@@ -840,6 +840,17 @@
 // RV32A
 #define LR_W(rd, rs1, aq, rl)      EMIT(R_type(AQ_RL(0b00010, aq, rl), 0, rs1, 0b010, rd, 0b0101111))
 #define SC_W(rd, rs2, rs1, aq, rl) EMIT(R_type(AQ_RL(0b00011, aq, rl), rs2, rs1, 0b010, rd, 0b0101111))
+#define AMOCAS_W(rd, rs2, rs1, aq, rl) EMIT(R_type(AQ_RL(0b00101, aq, rl), rs2, rs1, 0b010, rd, 0b0101111))
+#define AMOCAS_D(rd, rs2, rs1, aq, rl) EMIT(R_type(AQ_RL(0b00101, aq, rl), rs2, rs1, 0b011, rd, 0b0101111))
+#define AMOCAS_Q(rd, rs2, rs1, aq, rl) EMIT(R_type(AQ_RL(0b00101, aq, rl), rs2, rs1, 0b100, rd, 0b0101111))
+#define AMOCASxw(rd, rs2, rs1, aq, rl)      \
+    do {                                    \
+        if (rex.w) {                        \
+            AMOCAS_D(rd, rs2, rs1, aq, rl); \
+        } else {                            \
+            AMOCAS_W(rd, rs2, rs1, aq, rl); \
+        }                                   \
+    } while (0)
 
 #define AMOSWAP_W(rd, rs2, rs1, aq, rl) EMIT(R_type(AQ_RL(0b00001, aq, rl), rs2, rs1, 0b010, rd, 0b0101111))
 #define AMOADD_W(rd, rs2, rs1, aq, rl)  EMIT(R_type(AQ_RL(0b00000, aq, rl), rs2, rs1, 0b010, rd, 0b0101111))
