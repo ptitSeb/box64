@@ -5218,8 +5218,92 @@ static uintptr_t x64emu_remote_find_dr(pid_t pid)
     return 0;
 }
 
+static int ptrace_read_remote(pid_t pid, uintptr_t src, void* dst, size_t len)
+{
+    uint8_t* out = (uint8_t*)dst;
+    size_t done = 0;
+    while(done < len) {
+        errno = 0;
+        long word = ptrace(PTRACE_PEEKDATA, pid, (void*)(src + done), NULL);
+        if(word == -1 && errno)
+            return -1;
+        size_t chunk = len - done;
+        if(chunk > sizeof(long)) chunk = sizeof(long);
+        memcpy(out + done, &word, chunk);
+        done += chunk;
+    }
+    return 0;
+}
+
+static int ptrace_write_remote(pid_t pid, uintptr_t dst, const void* src, size_t len)
+{
+    const uint8_t* in = (const uint8_t*)src;
+    size_t done = 0;
+    while(done < len) {
+        long word = 0;
+        size_t chunk = len - done;
+        if(chunk > sizeof(long)) chunk = sizeof(long);
+        if(chunk < sizeof(long)) {
+            errno = 0;
+            word = ptrace(PTRACE_PEEKDATA, pid, (void*)(dst + done), NULL);
+            if(word == -1 && errno)
+                return -1;
+        }
+        memcpy(&word, in + done, chunk);
+        if(ptrace(PTRACE_POKEDATA, pid, (void*)(dst + done), (void*)word) == -1)
+            return -1;
+        done += chunk;
+    }
+    return 0;
+}
+
 EXPORT long my_ptrace(x64emu_t* emu, int request, pid_t pid, void* addr, uint32_t* data)
 {
+    (void)emu;
+#if defined(PTRACE_GETREGS) || defined(PTRACE_SETREGS) || defined(PTRACE_GETFPREGS) || defined(PTRACE_SETFPREGS)
+    if(data && (
+#ifdef PTRACE_GETREGS
+        request == PTRACE_GETREGS ||
+#endif
+#ifdef PTRACE_SETREGS
+        request == PTRACE_SETREGS ||
+#endif
+#ifdef PTRACE_GETFPREGS
+        request == PTRACE_GETFPREGS ||
+#endif
+#ifdef PTRACE_SETFPREGS
+        request == PTRACE_SETFPREGS ||
+#endif
+        0)) {
+        size_t off = 0, sz = 0;
+        int is_set = 0;
+#ifdef PTRACE_GETREGS
+        if(request == PTRACE_GETREGS) { off = offsetof(my_x64_user_t, regs); sz = sizeof(userdata.private.regs); }
+#endif
+#ifdef PTRACE_SETREGS
+        if(request == PTRACE_SETREGS) { off = offsetof(my_x64_user_t, regs); sz = sizeof(userdata.private.regs); is_set = 1; }
+#endif
+#ifdef PTRACE_GETFPREGS
+        if(request == PTRACE_GETFPREGS) { off = offsetof(my_x64_user_t, i387); sz = sizeof(userdata.private.i387); }
+#endif
+#ifdef PTRACE_SETFPREGS
+        if(request == PTRACE_SETFPREGS) { off = offsetof(my_x64_user_t, i387); sz = sizeof(userdata.private.i387); is_set = 1; }
+#endif
+        if(sz && isProcessBox64(pid)) {
+            uintptr_t remote = (uintptr_t)userdata.bulk + off;
+            return is_set ? ptrace_write_remote(pid, remote, data, sz)
+                          : ptrace_read_remote(pid, remote, data, sz);
+        }
+        if(sz && off + sz <= sizeof(userdata)) {
+            if(is_set)
+                memcpy((uint8_t*)userdata.bulk + off, data, sz);
+            else
+                memcpy(data, (const uint8_t*)userdata.bulk + off, sz);
+            errno = 0;
+            return 0;
+        }
+    }
+#endif
     /* Per-thread debug register access via remote slot lookup */
     if(request == PTRACE_POKEUSER || request == PTRACE_PEEKUSER) {
         size_t dr_base = offsetof(my_x64_user_t, u_debugreg);
