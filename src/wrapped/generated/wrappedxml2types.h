@@ -23,6 +23,8 @@ typedef int32_t (*iFppp_t)(void*, void*, void*);
 typedef void* (*pFppi_t)(void*, void*, int32_t);
 typedef void* (*pFppp_t)(void*, void*, void*);
 typedef void (*vFpppp_t)(void*, void*, void*, void*);
+typedef int32_t (*iFpipV_t)(void*, int32_t, void*, ...);
+typedef int32_t (*iFpipA_t)(void*, int32_t, void*, va_list);
 typedef int32_t (*iFpppi_t)(void*, void*, void*, int32_t);
 typedef int32_t (*iFpppp_t)(void*, void*, void*, void*);
 typedef int32_t (*iFpppV_t)(void*, void*, void*, ...);
@@ -67,6 +69,8 @@ typedef void* (*pFppppppi_t)(void*, void*, void*, void*, void*, void*, int32_t);
 	GO(xmlSAXParseDTD, pFppp_t) \
 	GO(xmlSchemaSetParserErrors, vFpppp_t) \
 	GO(xmlSchemaSetValidErrors, vFpppp_t) \
+	GO(xmlStrPrintf, iFpipV_t) \
+	GO(xmlStrVPrintf, iFpipA_t) \
 	GO(xmlSAXUserParseMemory, iFpppi_t) \
 	GO(xmlHashRemoveEntry2, iFpppp_t) \
 	GO(xmlHashUpdateEntry, iFpppp_t) \

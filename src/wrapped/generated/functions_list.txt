@@ -1295,7 +1295,6 @@
 #() iFpipu
 #() iFpipL
 #() iFpipp
-#() iFpipV
 #() iFpIip
 #() iFpISp
 #() iFpCCC
@@ -8017,6 +8016,10 @@ wrappedxml2:
 - vFpppp:
   - xmlSchemaSetParserErrors
   - xmlSchemaSetValidErrors
+- iFpipV:
+  - xmlStrPrintf
+- iFpipA:
+  - xmlStrVPrintf
 - iFpppi:
   - xmlSAXUserParseMemory
 - iFpppp:

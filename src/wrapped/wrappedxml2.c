@@ -1656,4 +1656,26 @@ EXPORT int my_valuePush(x64emu_t* emu, void* a, void* b)
         return my->xmlXPathValuePush(a, b);
 }
 
+EXPORT int my_xmlStrVPrintf(x64emu_t* emu, void* buf, int len, void* msg, x64_va_list_t V)
+{
+    #ifdef CONVERT_VALIST
+    CONVERT_VALIST(V);
+    #else
+    myStackAlignValist(emu, (const char*)msg, emu->scratch, V);
+    PREPARE_VALIST;
+    #endif
+    return my->xmlStrVPrintf(buf, len, msg, VARARGS);
+}
+
+EXPORT int my_xmlStrPrintf(x64emu_t* emu, void* buf, int len, void* msg, uintptr_t* b)
+{
+    #ifdef PREFER_CONVERT_VAARG
+    CREATE_VALIST_FROM_VAARG(b, emu->scratch, 3);
+    #else
+    myStackAlign(emu, (const char*)msg, b, emu->scratch, R_EAX, 3);
+    PREPARE_VALIST;
+    #endif
+    return my->xmlStrVPrintf(buf, len, msg, VARARGS);
+}
+
 #include "wrappedlib_init.h"
