@@ -4647,7 +4647,7 @@ EXPORT int my_munmap(x64emu_t* emu, void* addr, size_t length)
     int partial_host_pages = 0;
 
     if(box64_pagesize > X86_PAGE_SIZE) {
-        if((start & (X86_PAGE_SIZE - 1)) || !length) {
+        if((start & (X86_PAGE_SIZE - 1)) || !length || length > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
             errno = EINVAL;
             return -1;
         }
@@ -4720,6 +4720,10 @@ EXPORT int my_mprotect(x64emu_t* emu, void *addr, unsigned long len, int prot)
         return -1;
     }
     if(!len) return 0;
+    if(len > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
+        errno = EINVAL;
+        return -1;
+    }
     uintptr_t end = (start + len + X86_PAGE_SIZE - 1) & ~(X86_PAGE_SIZE - 1);
     uintptr_t host_start = ALIGN_DOWN(start);
     uintptr_t host_end = ALIGN(end);
@@ -4786,16 +4790,18 @@ EXPORT int my_madvise(x64emu_t* emu, void* addr, size_t length, int advice)
     if(!(start & (box64_pagesize - 1)) && !(end & (box64_pagesize - 1)))
         return madvise(addr, end - start, advice);
 
-    if(!memExist(start) || !memExist(end - 1)) {
-        errno = ENOMEM;
-        return -1;
+    for(uintptr_t p = start; p < end; p += X86_PAGE_SIZE) {
+        if(!memExist(p)) {
+            errno = ENOMEM;
+            return -1;
+        }
     }
 
-    if(IsAddrElfOrFileMapped(start) || IsAddrElfOrFileMapped(end - 1)) return 0;
-
-    if(!(getProtection(start) & PROT_WRITE) || !(getProtection(end - 1) & PROT_WRITE)) return 0;
-
-    memset((void*)start, 0, end - start);
+    for(uintptr_t p = start; p < end; p += X86_PAGE_SIZE) {
+        if(IsAddrElfOrFileMapped(p)) continue;
+        if(!(getProtection(p) & PROT_WRITE)) continue;
+        memset((void*)p, 0, X86_PAGE_SIZE);
+    }
     return 0;
 }
 
