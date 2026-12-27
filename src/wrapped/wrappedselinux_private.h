@@ -246,3 +246,8 @@ GO(setfscreatecon_raw, iFp)
 //GO(string_to_security_class, 
 //GO(unmap_class, 
 //GO(unmap_perm, 
+GO(getpidprevcon, iFip)
+GO(getpidprevcon_raw, iFip)
+GO(selinux_flush_class_cache, vFv)
+GO(selinux_restorecon_get_skipped_errors, LFv)
+GO(selinux_restorecon_parallel, iFpuL)

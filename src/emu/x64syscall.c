@@ -608,6 +608,11 @@ void EXPORT x64Syscall_linux(x64emu_t *emu)
     }
     if(my_syscall_user_dispatch(emu, R_RIP - 2, s, 0))
         return;
+    if (s == 157 && R_EDI == PR_SET_SECCOMP) {
+        printf_log(LOG_DEBUG, "Ignoring syscall prctl(PR_SET_SECCOMP, ...)\n");
+        R_RAX = 0;
+        return;
+    }
     if (s == 157 && R_EDI == PR_SET_SYSCALL_USER_DISPATCH) {
         S_RAX = my_syscall_user_dispatch_prctl(emu, R_RSI, R_RDX, R_R10, (void*)R_R8);
         return;
@@ -1165,6 +1170,10 @@ long EXPORT my_syscall(x64emu_t *emu)
     static uint32_t warned = 0;
     uint32_t s = R_EDI;
     printf_dump(LOG_DEBUG, "%04d| %p: Calling libc syscall 0x%02X (%d) %p %p %p %p %p\n", GetTID(), (void*)R_RIP, s, s, (void*)R_RSI, (void*)R_RDX, (void*)R_RCX, (void*)R_R8, (void*)R_R9);
+    if (s == 157 && S_ESI == PR_SET_SECCOMP) {
+        printf_log(LOG_DEBUG, "Ignoring my_syscall prctl(PR_SET_SECCOMP, ...)\n");
+        return 0;
+    }
     if (s == 157 && S_ESI == PR_SET_SYSCALL_USER_DISPATCH) {
         long ret = my_syscall_user_dispatch_prctl(emu, R_RDX, R_RCX, R_R8, (void*)R_R9);
         if(ret < 0) {
@@ -1406,16 +1415,6 @@ long EXPORT my_syscall(x64emu_t *emu)
         case 133: // sys_mknod
             return mknod((void*)R_RSI, R_EDX, R_RCX);
         #endif
-        case 157: // sys_prctl
-            if (S_ESI == PR_SET_SYSCALL_USER_DISPATCH) {
-                long ret = my_syscall_user_dispatch_prctl(emu, R_RDX, R_RCX, R_R8, (void*)R_R9);
-                if(ret < 0) {
-                    errno = -ret;
-                    return -1;
-                }
-                return 0;
-            }
-            return syscall(__NR_prctl, S_ESI, R_RDX, R_RCX, R_R8, R_R9);
         case 158: // sys_arch_prctl
             return my_arch_prctl(emu, S_ESI, (void*)R_RDX);
         #ifndef __NR_setrlimit
@@ -1424,7 +1423,7 @@ long EXPORT my_syscall(x64emu_t *emu)
         #endif
         case 175: // sys_init_module
             // huh?
-            errno = -EPERM;
+            errno = EPERM;
             return -1;
         #ifndef __NR_time
         case 201: // sys_time

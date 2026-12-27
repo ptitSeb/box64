@@ -626,6 +626,7 @@
 #() iFupf
 #() iFupL
 #() iFupp
+#() iFUup
 #() iFUpp
 #() iFfff
 #() iFdpi
@@ -848,6 +849,7 @@
 #() LFEpA
 #() LFipL
 #() LFuui
+#() LFupp
 #() LFlpl
 #() LFLii
 #() LFLip
@@ -1998,6 +2000,7 @@
 #() iFiuuuu
 #() iFiuuuU
 #() iFiuuup
+#() iFiuUiu
 #() iFiuUip
 #() iFiuppi
 #() iFillLL
@@ -2356,6 +2359,7 @@
 #() pFddddu
 #() pFLuppp
 #() pFLLLiu
+#() pFLLppp
 #() pFLpppi
 #() pFpiiii
 #() pFpiiip
@@ -2737,6 +2741,7 @@
 #() iFpLIppp
 #() iFpLuipp
 #() iFpLuupp
+#() iFpLuLpp
 #() iFpLupip
 #() iFpLuppp
 #() iFpLLLLL
@@ -2792,6 +2797,7 @@
 #() iFppLiWL
 #() iFppLipp
 #() iFppLIpi
+#() iFppLuLp
 #() iFppLupp
 #() iFppLLiL
 #() iFppLLup
@@ -3183,6 +3189,7 @@
 #() vFppppppp
 #() cFppppppp
 #() iFEilpppp
+#() iFEllllll
 #() iFEpipupp
 #() iFEpupppp
 #() iFEpLiLpp
@@ -3552,6 +3559,7 @@
 #() iFiipppppp
 #() iFiuuCCuup
 #() iFiuuuupip
+#() iFiuuuuppp
 #() iFipippppp
 #() iFuiiiiuup
 #() iFuuuuuuuu
@@ -3819,6 +3827,7 @@
 #() iFpLppppppp
 #() iFppiiiiiii
 #() iFppipiiipi
+#() iFppipipipi
 #() iFppippippp
 #() iFppuLLpupp
 #() iFppupuiiii
@@ -4180,6 +4189,7 @@
 #() iFpiiuppppppppp
 #() iFpippuuuiipppp
 #() iFpupiwwWWwwWWu
+#() iFpLipipipipipi
 #() iFpLLlliiLppppp
 #() iFppppppLLLLupp
 #() iFppppppppppppp
@@ -4431,6 +4441,9 @@ wrappedcairo:
   - cairo_surface_set_mime_data
 wrappedcairogobject:
 wrappedcap:
+- iFllllll:
+  - cap_prctl
+  - cap_prctlw
 wrappedcrypto:
 - vFp:
   - CRYPTO_set_id_callback
@@ -7174,6 +7187,12 @@ wrappedmpg123:
 wrappednotify:
 wrappednsl:
 wrappednspr4:
+- iFp:
+  - _PR_x86_64_AtomicDecrement
+  - _PR_x86_64_AtomicIncrement
+- iFpi:
+  - _PR_x86_64_AtomicAdd
+  - _PR_x86_64_AtomicSet
 - iFpp:
   - PR_CallOnce
 - iFppp:

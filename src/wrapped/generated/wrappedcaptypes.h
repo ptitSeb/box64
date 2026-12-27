@@ -12,7 +12,10 @@
 #define ADDED_FUNCTIONS() 
 #endif
 
+typedef int32_t (*iFllllll_t)(intptr_t, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
 
-#define SUPER() ADDED_FUNCTIONS()
+#define SUPER() ADDED_FUNCTIONS() \
+	GO(cap_prctl, iFllllll_t) \
+	GO(cap_prctlw, iFllllll_t)
 
 #endif // __wrappedcapTYPES_H_

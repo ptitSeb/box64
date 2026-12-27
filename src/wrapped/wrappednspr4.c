@@ -87,5 +87,26 @@ EXPORT int my_PR_CallOnceWithArg(x64emu_t* emu, void* once, void* f, void* data)
     return my->PR_CallOnceWithArg(once, find_PRCallOnceWithArgFN_Fct(f), data);
 }
 
+EXPORT int32_t my__PR_x86_64_AtomicAdd(x64emu_t* emu, int32_t* ptr, int32_t val)
+{
+    (void)emu;
+    return __atomic_add_fetch(ptr, val, __ATOMIC_SEQ_CST);
+}
+EXPORT int32_t my__PR_x86_64_AtomicDecrement(x64emu_t* emu, int32_t* val)
+{
+    (void)emu;
+    return __atomic_sub_fetch(val, 1, __ATOMIC_SEQ_CST);
+}
+EXPORT int32_t my__PR_x86_64_AtomicIncrement(x64emu_t* emu, int32_t* val)
+{
+    (void)emu;
+    return __atomic_add_fetch(val, 1, __ATOMIC_SEQ_CST);
+}
+EXPORT int32_t my__PR_x86_64_AtomicSet(x64emu_t* emu, int32_t* val, int32_t newval)
+{
+    (void)emu;
+    return __atomic_exchange_n(val, newval, __ATOMIC_SEQ_CST);
+}
+
 #include "wrappedlib_init.h"
 

@@ -108,3 +108,7 @@
 //GO(SSL_VersionRangeGetSupported, 
 //GO(SSL_VersionRangeSet, 
 //GO(SSL_VersionRangeSetDefault, 
+GO(SSL_CertIsUsable, iFpp)
+GO(SSL_ClientCertCallbackComplete, iFpipp)
+GO(SSL_FilterClientCertListBySocket, iFpp)
+DATA(SSL_NumImplementedCiphers, 2)
