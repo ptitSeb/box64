@@ -1572,6 +1572,7 @@ typedef intptr_t (*lFEppL_t)(x64emu_t*, void*, void*, uintptr_t);
 typedef intptr_t (*lFEppS_t)(x64emu_t*, void*, void*, void*);
 typedef intptr_t (*lFiiLu_t)(int32_t, int32_t, uintptr_t, uint32_t);
 typedef intptr_t (*lFiipL_t)(int32_t, int32_t, void*, uintptr_t);
+typedef intptr_t (*lFiLpp_t)(int32_t, uintptr_t, void*, void*);
 typedef intptr_t (*lFipiI_t)(int32_t, void*, int32_t, int64_t);
 typedef intptr_t (*lFipil_t)(int32_t, void*, int32_t, intptr_t);
 typedef intptr_t (*lFipLi_t)(int32_t, void*, uintptr_t, int32_t);
@@ -2931,6 +2932,7 @@ typedef float (*fFlfplpl_t)(intptr_t, float, void*, intptr_t, void*, intptr_t);
 typedef float (*fFpppppL_t)(void*, void*, void*, void*, void*, uintptr_t);
 typedef double (*dFpppppL_t)(void*, void*, void*, void*, void*, uintptr_t);
 typedef intptr_t (*lFEippLL_t)(x64emu_t*, int32_t, void*, void*, uintptr_t, uintptr_t);
+typedef intptr_t (*lFiLpppi_t)(int32_t, uintptr_t, void*, void*, void*, int32_t);
 typedef intptr_t (*lFipipLu_t)(int32_t, void*, int32_t, void*, uintptr_t, uint32_t);
 typedef intptr_t (*lFipLipu_t)(int32_t, void*, uintptr_t, int32_t, void*, uint32_t);
 typedef intptr_t (*lFipLipp_t)(int32_t, void*, uintptr_t, int32_t, void*, void*);
@@ -5947,6 +5949,7 @@ void lFEppL(x64emu_t *emu, uintptr_t fcn) { lFEppL_t fn = (lFEppL_t)fcn; R_RAX=(
 void lFEppS(x64emu_t *emu, uintptr_t fcn) { lFEppS_t fn = (lFEppS_t)fcn; R_RAX=(intptr_t)fn(emu, (void*)R_RDI, (void*)R_RSI, io_convert((void*)R_RDX)); }
 void lFiiLu(x64emu_t *emu, uintptr_t fcn) { lFiiLu_t fn = (lFiiLu_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (int32_t)R_RSI, (uintptr_t)R_RDX, (uint32_t)R_RCX); }
 void lFiipL(x64emu_t *emu, uintptr_t fcn) { lFiipL_t fn = (lFiipL_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (int32_t)R_RSI, (void*)R_RDX, (uintptr_t)R_RCX); }
+void lFiLpp(x64emu_t *emu, uintptr_t fcn) { lFiLpp_t fn = (lFiLpp_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (uintptr_t)R_RSI, (void*)R_RDX, (void*)R_RCX); }
 void lFipiI(x64emu_t *emu, uintptr_t fcn) { lFipiI_t fn = (lFipiI_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (int64_t)R_RCX); }
 void lFipil(x64emu_t *emu, uintptr_t fcn) { lFipil_t fn = (lFipil_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (intptr_t)R_RCX); }
 void lFipLi(x64emu_t *emu, uintptr_t fcn) { lFipLi_t fn = (lFipLi_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (uintptr_t)R_RDX, (int32_t)R_RCX); }
@@ -7306,6 +7309,7 @@ void fFlfplpl(x64emu_t *emu, uintptr_t fcn) { fFlfplpl_t fn = (fFlfplpl_t)fcn; g
 void fFpppppL(x64emu_t *emu, uintptr_t fcn) { fFpppppL_t fn = (fFpppppL_t)fcn; getXMM(emu, 0)->f[0]=fn((void*)R_RDI, (void*)R_RSI, (void*)R_RDX, (void*)R_RCX, (void*)R_R8, (uintptr_t)R_R9); }
 void dFpppppL(x64emu_t *emu, uintptr_t fcn) { dFpppppL_t fn = (dFpppppL_t)fcn; getXMM(emu, 0)->d[0]=fn((void*)R_RDI, (void*)R_RSI, (void*)R_RDX, (void*)R_RCX, (void*)R_R8, (uintptr_t)R_R9); }
 void lFEippLL(x64emu_t *emu, uintptr_t fcn) { lFEippLL_t fn = (lFEippLL_t)fcn; R_RAX=(intptr_t)fn(emu, (int32_t)R_RDI, (void*)R_RSI, (void*)R_RDX, (uintptr_t)R_RCX, (uintptr_t)R_R8); }
+void lFiLpppi(x64emu_t *emu, uintptr_t fcn) { lFiLpppi_t fn = (lFiLpppi_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (uintptr_t)R_RSI, (void*)R_RDX, (void*)R_RCX, (void*)R_R8, (int32_t)R_R9); }
 void lFipipLu(x64emu_t *emu, uintptr_t fcn) { lFipipLu_t fn = (lFipipLu_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (int32_t)R_RDX, (void*)R_RCX, (uintptr_t)R_R8, (uint32_t)R_R9); }
 void lFipLipu(x64emu_t *emu, uintptr_t fcn) { lFipLipu_t fn = (lFipLipu_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (uintptr_t)R_RDX, (int32_t)R_RCX, (void*)R_R8, (uint32_t)R_R9); }
 void lFipLipp(x64emu_t *emu, uintptr_t fcn) { lFipLipp_t fn = (lFipLipp_t)fcn; R_RAX=(intptr_t)fn((int32_t)R_RDI, (void*)R_RSI, (uintptr_t)R_RDX, (int32_t)R_RCX, (void*)R_R8, (void*)R_R9); }
@@ -10046,6 +10050,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &dFpppp) return -1;
 	if (fun == &lFiiLu) return 1;
 	if (fun == &lFiipL) return 1;
+	if (fun == &lFiLpp) return 1;
 	if (fun == &lFipiI) return 1;
 	if (fun == &lFipil) return 1;
 	if (fun == &lFipLi) return 1;
@@ -11163,6 +11168,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &fFlfplpl) return -2;
 	if (fun == &fFpppppL) return -1;
 	if (fun == &dFpppppL) return -1;
+	if (fun == &lFiLpppi) return 1;
 	if (fun == &lFipipLu) return 1;
 	if (fun == &lFipLipu) return 1;
 	if (fun == &lFipLipp) return 1;
@@ -12538,6 +12544,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &dFpppp) return -1;
 	if (fun == &lFiiLu) return 177;
 	if (fun == &lFiipL) return 49;
+	if (fun == &lFiLpp) return 17;
 	if (fun == &lFipiI) return 81;
 	if (fun == &lFipil) return 81;
 	if (fun == &lFipLi) return 145;
@@ -13655,6 +13662,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &fFlfplpl) return -2;
 	if (fun == &fFpppppL) return -1;
 	if (fun == &dFpppppL) return -1;
+	if (fun == &lFiLpppi) return 529;
 	if (fun == &lFipipLu) return 593;
 	if (fun == &lFipLipu) return 657;
 	if (fun == &lFipLipp) return 145;
@@ -15030,6 +15038,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &dFpppp) return -1;
 	if (fun == &lFiiLu) return 177;
 	if (fun == &lFiipL) return 49;
+	if (fun == &lFiLpp) return 17;
 	if (fun == &lFipiI) return 81;
 	if (fun == &lFipil) return 81;
 	if (fun == &lFipLi) return 145;
@@ -16147,6 +16156,7 @@ int isSimpleWrapper(wrapper_t fun) {
 	if (fun == &fFlfplpl) return -2;
 	if (fun == &fFpppppL) return -1;
 	if (fun == &dFpppppL) return -1;
+	if (fun == &lFiLpppi) return 529;
 	if (fun == &lFipipLu) return 593;
 	if (fun == &lFipLipu) return 657;
 	if (fun == &lFipLipp) return 145;

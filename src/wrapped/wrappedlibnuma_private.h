@@ -8,8 +8,8 @@ GO(copy_bitmask_to_nodemask, vFpp)
 GO(copy_nodemask_to_bitmask, vFpp)
 GOW(get_mempolicy, lFppLpL)
 GOW(mbind, iFpLipLu)
-//GOW(migrate_pages, 
-//GOW(move_pages, 
+GOW(migrate_pages, lFiLpp)
+GOW(move_pages, lFiLpppi)
 DATAB(numa_all_cpus_ptr, sizeof(void*))
 //DATAB(numa_all_nodes, 
 DATAB(numa_all_nodes_ptr, sizeof(void*))
@@ -47,7 +47,7 @@ GO(numa_get_membind, pFv)
 GO(numa_get_mems_allowed, pFv)
 //GO2(numa_get_run_node_mask@libnuma_1.1, 
 GO(numa_get_run_node_mask, pFv)
-//GO(numa_has_preferred_many, 
+GO(numa_has_preferred_many, iFv)
 //GO2(numa_interleave_memory@libnuma_1.1, 
 GO(numa_interleave_memory, vFpLp)
 GO(numa_max_node, iFv)
@@ -60,32 +60,32 @@ GO(numa_node_size64, IFip)
 //DATAB(numa_nodes_ptr, 
 //GO2(numa_node_to_cpus@libnuma_1.1, 
 GO(numa_node_to_cpus, iFip)
-//GO(numa_node_to_cpu_update, 
+GO(numa_node_to_cpu_update, vFv)
 //DATAB(numa_no_nodes, 
 DATAB(numa_no_nodes_ptr, sizeof(void*))
 GO(numa_num_configured_cpus, iFv)
 GO(numa_num_configured_nodes, iFv)
-//GO(numa_num_possible_cpus, 
+GO(numa_num_possible_cpus, iFv)
 GO(numa_num_possible_nodes, iFv)
 GO(numa_num_task_cpus, iFv)
 GO(numa_num_task_nodes, iFv)
-//GO(numa_num_thread_cpus, 
-//GO(numa_num_thread_nodes, 
-//GO(numa_pagesize, 
+GO(numa_num_thread_cpus, iFv)
+GO(numa_num_thread_nodes, iFv)
+GO(numa_pagesize, iFv)
 GO(numa_parse_bitmap, iFpp)
 //GO2(numa_parse_bitmap@libnuma_1.1, 
 GO(numa_parse_cpustring, pFp)
-//GO(numa_parse_cpustring_all, 
+GO(numa_parse_cpustring_all, pFp)
 GO(numa_parse_nodestring, pFp)
-//GO(numa_parse_nodestring_all, 
+GO(numa_parse_nodestring_all, pFp)
 GO(numa_police_memory, vFpL)
 GO(numa_preferred, iFv)
-//GO(numa_preferred_many, 
+GO(numa_preferred_many, pFv)
 GO(numa_realloc, pFpLL)
 GO(numa_run_on_node, iFi)
 GO(numa_run_on_node_mask, iFp)
 //GO2(numa_run_on_node_mask@libnuma_1.1, 
-//GO(numa_run_on_node_mask_all, 
+GO(numa_run_on_node_mask_all, iFp)
 GO(numa_sched_getaffinity, iFip)
 //GO2(numa_sched_getaffinity@libnuma_1.1, 
 GO(numa_sched_setaffinity, iFip)
@@ -97,12 +97,12 @@ GO(numa_set_localalloc, vFv)
 GO(numa_setlocal_memory, vFpL)
 GO(numa_set_membind, vFp)
 //GO2(numa_set_membind@libnuma_1.1, 
-//GO(numa_set_membind_balancing, 
+GO(numa_set_membind_balancing, vFp)
 GO(numa_set_preferred, vFi)
-//GO(numa_set_preferred_many, 
+GO(numa_set_preferred_many, vFp)
 GO(numa_set_strict, vFi)
 GO(numa_tonodemask_memory, vFpLp)
 //GO2(numa_tonodemask_memory@libnuma_1.1, 
 GO(numa_tonode_memory, vFpLi)
 GOW(numa_warn, vFippppppppppppp)    //use VAARG with printf style, should wrap if used
-//GOW(set_mempolicy, 
+GOW(set_mempolicy, lFipL)
