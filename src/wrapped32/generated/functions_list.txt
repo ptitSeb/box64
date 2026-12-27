@@ -759,6 +759,7 @@
 #() pFupi -> pFupi
 #() pFupL -> pFupL
 #() pFupp -> pFupp
+#() pFuXp -> pFuXp
 #() pFUpi -> pFUpi
 #() pFddd -> pFddd
 #() pFlpi -> pFlpi
