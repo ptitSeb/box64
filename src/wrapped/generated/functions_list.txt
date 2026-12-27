@@ -524,7 +524,9 @@
 #() vFpiL
 #() vFpip
 #() vFpiS
+#() vFpII
 #() vFpCu
+#() vFpWp
 #() vFpui
 #() vFpuI
 #() vFpuC
@@ -564,6 +566,8 @@
 #() vFSpL
 #() vFSpp
 #() cFpdp
+#() wFpWp
+#() wFppl
 #() wFppp
 #() iFEiw
 #() iFEiu
@@ -720,6 +724,7 @@
 #() IFpIu
 #() IFppi
 #() IFppI
+#() IFppp
 #() IFSIi
 #() CFipp
 #() CFuUu
@@ -791,6 +796,7 @@
 #() UFpup
 #() UFpUU
 #() UFppi
+#() UFppp
 #() UFbCC
 #() UFbCu
 #() UFbCp
@@ -953,8 +959,10 @@
 #() pFpul
 #() pFpuL
 #() pFpup
+#() pFpUp
 #() pFpdu
 #() pFpdd
+#() pFpdp
 #() pFplc
 #() pFpli
 #() pFplu
@@ -966,6 +974,7 @@
 #() pFpLp
 #() pFppc
 #() pFppi
+#() pFppW
 #() pFppu
 #() pFppf
 #() pFppd
@@ -1113,7 +1122,9 @@
 #() vFpiLL
 #() vFpipi
 #() vFpipu
+#() vFpipL
 #() vFpipp
+#() vFpIII
 #() vFpCuW
 #() vFpuii
 #() vFpuip
@@ -1140,6 +1151,7 @@
 #() vFpldi
 #() vFplll
 #() vFpllL
+#() vFpllp
 #() vFplpl
 #() vFplpp
 #() vFpLii
@@ -1158,6 +1170,7 @@
 #() vFppil
 #() vFppiL
 #() vFppip
+#() vFppIp
 #() vFppui
 #() vFppuu
 #() vFppup
@@ -1296,6 +1309,7 @@
 #() iFpipp
 #() iFpipV
 #() iFpIip
+#() iFpIpp
 #() iFpISp
 #() iFpCCC
 #() iFpCCp
@@ -1616,6 +1630,7 @@
 #() pFEpup
 #() pFEplp
 #() pFEpLL
+#() pFEpLV
 #() pFEppi
 #() pFEppu
 #() pFEppp
@@ -1668,7 +1683,9 @@
 #() pFpiUL
 #() pFpiLi
 #() pFpiLu
+#() pFpiLl
 #() pFpiLL
+#() pFpiLp
 #() pFpipc
 #() pFpipi
 #() pFpipu
@@ -1919,11 +1936,13 @@
 #() vFppiiL
 #() vFppiip
 #() vFppiui
+#() vFppiuu
 #() vFppiup
 #() vFppiff
 #() vFppidd
 #() vFppipi
 #() vFppipu
+#() vFppipL
 #() vFppipp
 #() vFppWui
 #() vFppuii
@@ -2284,6 +2303,7 @@
 #() lFpplpl
 #() lFppLpL
 #() lFppLpp
+#() lFpppip
 #() LFELppu
 #() LFEpLpV
 #() LFEppLL
@@ -2328,6 +2348,7 @@
 #() pFEppip
 #() pFEppdd
 #() pFEppLp
+#() pFEppLV
 #() pFEpppi
 #() pFEpppu
 #() pFEpppL
@@ -2415,9 +2436,11 @@
 #() pFppupu
 #() pFppupp
 #() pFppddu
+#() pFpplpu
 #() pFppLui
 #() pFppLuu
 #() pFppLLi
+#() pFppLpi
 #() pFppLpp
 #() pFpppii
 #() pFpppip
@@ -2578,6 +2601,7 @@
 #() vFppiiiu
 #() vFppiiuu
 #() vFppiipi
+#() vFppiipl
 #() vFppiipp
 #() vFppilpp
 #() vFppipup
@@ -2614,6 +2638,7 @@
 #() vFpppuup
 #() vFpppLpp
 #() vFppppii
+#() vFppppip
 #() vFpppppi
 #() vFpppppu
 #() vFpppppU
@@ -2640,6 +2665,7 @@
 #() iFEppipi
 #() iFEppipp
 #() iFEppupp
+#() iFEpppip
 #() iFEppppi
 #() iFEppppp
 #() iFEppppV
@@ -2841,6 +2867,7 @@
 #() uFEpCppp
 #() uFEpuppp
 #() uFEppiUp
+#() uFEppupp
 #() uFEpppuu
 #() uFEpppLp
 #() uFEppppp
@@ -2855,6 +2882,7 @@
 #() uFUpUpLp
 #() uFpiippp
 #() uFpiuppu
+#() uFpipppp
 #() uFpWuipp
 #() uFpWuuCp
 #() uFpuippp
@@ -2942,6 +2970,7 @@
 #() pFEppiip
 #() pFEppupi
 #() pFEppLLp
+#() pFEppLpp
 #() pFEpppip
 #() pFEpppLp
 #() pFEppppi
@@ -2974,6 +3003,7 @@
 #() pFpipipL
 #() pFpipipp
 #() pFpipuii
+#() pFpipLLp
 #() pFpippip
 #() pFpipppp
 #() pFpuuiip
@@ -3022,8 +3052,11 @@
 #() pFpppupp
 #() pFpppLii
 #() pFpppLui
+#() pFpppLpp
 #() pFppppii
 #() pFppppiL
+#() pFppppip
+#() pFppppWp
 #() pFpppppi
 #() pFpppppu
 #() pFpppppp
@@ -3040,6 +3073,8 @@
 #() iWpppppu
 #() vFEiipupV
 #() vFEpiippp
+#() vFEpiIppp
+#() vFEpipppp
 #() vFEpuipuV
 #() vFEpuuipp
 #() vFEpuLppp
@@ -3049,6 +3084,7 @@
 #() vFEpppLpp
 #() vFEppppup
 #() vFEppppLp
+#() vFEpppppL
 #() vFEpppppp
 #() vFiiiiiip
 #() vFiiiiuup
@@ -3282,6 +3318,7 @@
 #() iFppupppp
 #() iFppUUUUu
 #() iFppliupp
+#() iFpplipup
 #() iFppLiipp
 #() iFppLiWwL
 #() iFppLippp
@@ -3367,8 +3404,10 @@
 #() pFEpLiiiI
 #() pFEpLiiil
 #() pFEppLipp
+#() pFEppLppp
 #() pFEppppip
 #() pFEpppppi
+#() pFEpppppL
 #() pFEpppppp
 #() pFiiiipip
 #() pFiiippip
@@ -3455,11 +3494,13 @@
 #() vFEppupppp
 #() vFEppLippp
 #() vFEppLpLpp
+#() vFEppLpppp
 #() vFEpppippp
 #() vFEpppuipV
 #() vFEpppLLpp
 #() vFEppppLpp
 #() vFEpppppuu
+#() vFEppppppp
 #() vFiiiiuuip
 #() vFiilliilp
 #() vFiilluulp
@@ -3596,6 +3637,7 @@
 #() iFpLppLpip
 #() iFpLpppupu
 #() iFpLpppppp
+#() iFppiiiiii
 #() iFppillppp
 #() iFppipiipi
 #() iFppuiiuuu
@@ -3666,6 +3708,7 @@
 #() pFEpiipupp
 #() pFEpiipppp
 #() pFEpiuCppp
+#() pFEpipLppp
 #() pFEpuLpupp
 #() pFEppLiiup
 #() pFEpppuipV
@@ -3696,6 +3739,8 @@
 #() pFpLppLLiL
 #() pFppiiiiii
 #() pFppipppip
+#() pFppupppip
+#() pFpplpppup
 #() pFpppipipi
 #() pFpppuuiip
 #() pFppplippp
@@ -3710,10 +3755,15 @@
 #() vFEpuuuippp
 #() vFEpuppippV
 #() vFEpuppippA
+#() vFEppiLpppp
 #() vFEppuipppp
+#() vFEpplppppp
+#() vFEpppiippp
 #() vFEpppuippp
 #() vFEpppLLpLp
 #() vFEppppippp
+#() vFEpppppLup
+#() vFEpppppLuV
 #() vFiiiiiiiii
 #() vFiiiiiiill
 #() vFiiiiillli
@@ -3867,6 +3917,8 @@
 #() pFEpLiiuuLi
 #() pFEppuippuu
 #() pFEpppppiiV
+#() pFEpppppLup
+#() pFEpppppLuV
 #() pFEpppppppi
 #() pFEpppppppp
 #() pFiiiiiiipp
@@ -3891,6 +3943,7 @@
 #() iWppppupiii
 #() vFEiuppppppp
 #() vFEpuppppppp
+#() vFEpplpppppp
 #() vFEpppuipppp
 #() vFEppplliupi
 #() vFEpppLuLpLp
@@ -4118,9 +4171,11 @@
 #() vFpiLLpLiiiipi
 #() vFpiLpLiiiipui
 #() vFpupppppppppp
+#() vFpllplllliiii
 #() vFpLiiuuuiupLp
 #() vFppiiiiiiiiuu
 #() vFppiiiiddddui
+#() vFppiippLiiiii
 #() vFppiipppiiiii
 #() vFppuuppuiiiii
 #() vFppuupppiiiiu
@@ -4232,6 +4287,7 @@
 #() pFppupppppppppppp
 #() pFppppppppppppppp
 #() vFuppppppppppppplp
+#() vFppiipllllliiiiWp
 #() vFpppppppppppLLLLL
 #() vFpppppppppppppLLL
 #() vFppppppppppppppLL
@@ -5576,6 +5632,62 @@ wrappedicuuc74:
 wrappedicuuc75:
 wrappedicuuc76:
 wrappedidn2:
+wrappedjavascriptcoregtk41:
+- pFp:
+  - JSClassCreate
+- vFpp:
+  - jsc_options_foreach
+- vFppV:
+  - jsc_context_throw_printf
+- pFpLV:
+  - jsc_value_constructor_call
+  - jsc_value_function_call
+  - jsc_value_new_array
+- pFppp:
+  - JSObjectMakeConstructor
+  - JSObjectMakeFunctionWithCallback
+  - jsc_value_new_promise
+- pFppV:
+  - jsc_exception_new_printf
+- pFppA:
+  - jsc_exception_new_vprintf
+- vFpppp:
+  - jsc_context_push_exception_handler
+- vFpppV:
+  - jsc_context_throw_with_name_printf
+- pFppLV:
+  - jsc_value_object_invoke_method
+- pFpppV:
+  - jsc_exception_new_with_name_printf
+- pFpppA:
+  - jsc_exception_new_with_name_vprintf
+- pFppLpp:
+  - jsc_value_new_array_buffer
+- pFppppp:
+  - jsc_context_register_class
+- vFpppppL:
+  - jsc_class_add_method_variadic
+- pFppLppp:
+  - JSObjectMakeArrayBufferWithBytesNoCopy
+- pFpppppL:
+  - jsc_class_add_constructor_variadic
+  - jsc_value_new_function_variadic
+- vFppLpppp:
+  - jsc_class_add_property
+- pFpipLppp:
+  - JSObjectMakeTypedArrayWithBytesNoCopy
+- vFppiLpppp:
+  - jsc_value_object_define_property_accessor
+- vFpppppLup:
+  - jsc_class_add_methodv
+- vFpppppLuV:
+  - jsc_class_add_method
+- pFpppppLup:
+  - jsc_class_add_constructorv
+  - jsc_value_new_functionv
+- pFpppppLuV:
+  - jsc_class_add_constructor
+  - jsc_value_new_function
 wrappedkrb5:
 - iFppppppipp:
   - krb5_get_init_creds_password
@@ -6799,6 +6911,46 @@ wrappedlibsndfile:
   - sf_close
 - pFpipp:
   - sf_open_virtual
+wrappedlibsoup3:
+- pFpV:
+  - soup_auth_domain_basic_new
+  - soup_auth_domain_digest_new
+  - soup_form_encode
+  - soup_server_new
+  - soup_session_new_with_options
+- pFpA:
+  - soup_form_encode_valist
+- vFppp:
+  - soup_message_headers_foreach
+- pFpiV:
+  - soup_uri_copy
+- vFpppp:
+  - soup_auth_domain_basic_set_auth_callback
+  - soup_auth_domain_digest_set_auth_callback
+  - soup_auth_domain_set_filter
+  - soup_auth_domain_set_generic_auth_callback
+  - soup_logger_set_printer
+  - soup_logger_set_request_filter
+  - soup_logger_set_response_filter
+- vFpippp:
+  - soup_multipart_input_stream_next_part_async
+- vFppppp:
+  - soup_server_add_early_handler
+  - soup_server_add_handler
+- uFppupp:
+  - soup_message_add_status_code_handler
+- uFppppp:
+  - soup_message_add_header_handler
+- vFppippp:
+  - soup_session_preconnect_async
+  - soup_session_send_and_read_async
+  - soup_session_send_async
+- vFppppppp:
+  - soup_server_add_websocket_handler
+- vFpppiippp:
+  - soup_session_send_and_splice_async
+- vFppppippp:
+  - soup_session_websocket_connect_async
 wrappedlibsqlite3:
 - pFp:
   - sqlite3_database_file_object
@@ -7972,6 +8124,62 @@ wrappedwaylandclient:
   - wl_proxy_add_dispatcher
 wrappedwaylandcursor:
 wrappedwaylandegl:
+wrappedwebkit2gtk41:
+- pFpV:
+  - webkit_settings_new_with_settings
+  - webkit_website_data_manager_new
+  - webkit_website_policies_new_with_policies
+- vFppV:
+  - webkit_dom_dom_token_list_add
+  - webkit_dom_dom_token_list_remove
+- vFpppp:
+  - webkit_cookie_manager_get_accept_policy
+  - webkit_cookie_manager_get_all_cookies
+  - webkit_cookie_manager_get_domains_with_cookies
+  - webkit_user_content_filter_store_fetch_identifiers
+  - webkit_web_context_get_plugins
+  - webkit_web_resource_get_data
+  - webkit_website_data_manager_get_itp_summary
+- iFpppi:
+  - webkit_dom_event_target_remove_event_listener
+- vFpippp:
+  - webkit_web_view_save
+  - webkit_website_data_manager_fetch
+- vFppppp:
+  - webkit_cookie_manager_add_cookie
+  - webkit_cookie_manager_delete_cookie
+  - webkit_cookie_manager_get_cookies
+  - webkit_cookie_manager_replace_cookies
+  - webkit_favicon_database_get_favicon
+  - webkit_user_content_filter_store_load
+  - webkit_user_content_filter_store_remove
+  - webkit_web_context_register_uri_scheme
+  - webkit_web_extension_send_message_to_context
+  - webkit_web_page_send_message_to_view
+  - webkit_web_view_can_execute_editing_command
+  - webkit_web_view_run_javascript
+  - webkit_web_view_run_javascript_from_gresource
+  - webkit_web_view_send_message_to_page
+- iFpppip:
+  - webkit_dom_event_target_add_event_listener
+- vFpiippp:
+  - webkit_web_view_get_snapshot
+- vFpiIppp:
+  - webkit_website_data_manager_clear
+- vFpipppp:
+  - webkit_website_data_manager_remove
+- vFppippp:
+  - webkit_web_view_save_to_file
+- vFpppppp:
+  - webkit_user_content_filter_store_save
+  - webkit_user_content_filter_store_save_from_file
+  - webkit_web_view_run_javascript_in_world
+- vFppppppp:
+  - webkit_web_view_run_async_javascript_function_in_world
+- vFpplppppp:
+  - webkit_web_view_evaluate_javascript
+- vFpplpppppp:
+  - webkit_web_view_call_async_javascript_function
 wrappedxinerama:
 wrappedxkbcommon:
 - vFppp:
