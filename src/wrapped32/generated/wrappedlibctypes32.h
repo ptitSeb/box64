@@ -69,7 +69,6 @@ typedef void* (*pEpL_t)(void*, uintptr_t);
 typedef void* (*pEpp_t)(void*, void*);
 typedef void* (*SEpp_t)(void*, void*);
 typedef double (*KEpBp__t)(void*, struct_p_t*);
-typedef void* (*pEpBp__t)(void*, struct_p_t*);
 typedef int32_t (*iErLL_BLL__t)(struct_LL_t*, struct_LL_t*);
 typedef int32_t (*iEiBUUUULLLLLLLLLLLLLL__t)(int32_t, struct_UUUULLLLLLLLLLLLLL_t*);
 typedef void (*vEipp_t)(int32_t, void*, void*);
@@ -106,6 +105,7 @@ typedef uint64_t (*UEpBp_i_t)(void*, struct_p_t*, int32_t);
 typedef double (*KEpBp_a_t)(void*, struct_p_t*, void*);
 typedef intptr_t (*lEpBp_i_t)(void*, struct_p_t*, int32_t);
 typedef uintptr_t (*LEpBp_i_t)(void*, struct_p_t*, int32_t);
+typedef void* (*pEppBp__t)(void*, void*, struct_p_t*);
 typedef void (*vEiipp_t)(int32_t, int32_t, void*, void*);
 typedef void (*vEiipV_t)(int32_t, int32_t, void*, ...);
 typedef void (*vEpLLp_t)(void*, uintptr_t, uintptr_t, void*);
@@ -133,6 +133,7 @@ typedef uint32_t (*uEippu_t)(int32_t, void*, void*, uint32_t);
 typedef int64_t (*IEpBp_ia_t)(void*, struct_p_t*, int32_t, void*);
 typedef uint64_t (*UEpBp_ia_t)(void*, struct_p_t*, int32_t, void*);
 typedef uintptr_t (*LEpBp_ii_t)(void*, struct_p_t*, int32_t, int32_t);
+typedef void* (*pEppBp_a_t)(void*, void*, struct_p_t*, void*);
 typedef int32_t (*iEiiipu_t)(int32_t, int32_t, int32_t, void*, uint32_t);
 typedef int32_t (*iEiiipp_t)(int32_t, int32_t, int32_t, void*, void*);
 typedef int32_t (*iEiippi_t)(int32_t, int32_t, void*, void*, int32_t);
@@ -253,6 +254,7 @@ typedef int32_t (*iEpupuuuuu_t)(void*, uint32_t, void*, uint32_t, uint32_t, uint
 	GO(backtrace_symbols, pEpi_t) \
 	GO(__libc_realloc, pEpL_t) \
 	GO(__cmsg_nxthdr, pEpp_t) \
+	GO(__ctime64_r, pEpp_t) \
 	GO(__gmtime_r, pEpp_t) \
 	GO(getservbyname, pEpp_t) \
 	GO(gmtime_r, pEpp_t) \

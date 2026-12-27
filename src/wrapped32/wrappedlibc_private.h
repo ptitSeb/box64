@@ -185,6 +185,7 @@ GO(ctermid, tEp)
 GOM(ctime, pErl_)   //%noE
 GO2(__ctime64, pEp, my32_ctime)
 GO(ctime_r, pErl_p)
+GO2(__ctime64_r, pEpp, ctime_r)
 DATAM(__ctype_b, 4)
 GOM(__ctype_b_loc, pEEv)
 GOW(__ctype_get_mb_cur_max, LEv)
@@ -1762,7 +1763,8 @@ GO(__strtod_l, dEpBp_a)
 GOW(strtod_l, dEpBp_a)
 GO(strtof, fEpBp_)
 GO(__strtof_internal, fEpBp_p)
-GOS(strtof128, pEEpBp_)    //%% return a __float128, so its address is on the stack, as a shadow 1st element
+GOS(strtof128, pEEppBp_)   //%% return a __float128, so its address is on the stack, as a shadow 1st element
+GOS(strtof128_l, pEEppBp_a) //%% return a __float128, so its address is on the stack, as a shadow 1st element
 GO(__strtof_l, fEpBp_a)
 //GOW(strtof_l, fEppu)
 //GO(strtoimax, IEppi)
@@ -1772,7 +1774,7 @@ GOW(strtok_r, pEppbp_)
 // __strtok_r_1c
 GOM(strtol, lEpBp_i)    //%%,noE
 #ifdef HAVE_LD80BITS
-//GO(strtold, DEpp)
+GO(strtold, DEpBp_)
 //GO(__strtold_internal, DEppi)
 GO(__strtold_l, DEpBp_a)
 GOW(strtold_l, DEpBp_a)
