@@ -226,6 +226,7 @@
 #() iFEv -> iFEv
 #() iEEi -> iEEi
 #() iFEi -> iFEi
+#() iEEu -> iEEu
 #() iEEL -> iEEL
 #() iEEp -> iEEp
 #() iFEp -> iFEp
@@ -3141,6 +3142,8 @@ wrappedlibpthread:
   - __pthread_unwind_next
 - iEv:
   - pthread_yield
+- iEu:
+  - pthread_key_delete
 - iEp:
   - __pthread_mutex_destroy
   - __pthread_mutex_lock

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <errno.h>
+#include <limits.h>
 #include <setjmp.h>
 
 #include "x64_signals.h"
@@ -799,29 +800,6 @@ static void* findcleanup_routineFct(void* fct)
     return NULL;
 }
 
-// key_dtor
-#define GO(A)   \
-static uintptr_t my_key_dtor_fct_##A = 0;  		\
-static void my_key_dtor_##A(void* a)    		\
-{                                       		\
-    RunFunction(my_key_dtor_fct_##A, 1, a);		\
-}
-SUPER()
-#undef GO
-static void* findkey_dtorFct(void* fct)
-{
-    if(!fct) return fct;
-    if(GetNativeFnc((uintptr_t)fct))  return GetNativeFnc((uintptr_t)fct);
-    #define GO(A) if(my_key_dtor_fct_##A == (uintptr_t)fct) return my_key_dtor_##A;
-    SUPER()
-    #undef GO
-    #define GO(A) if(my_key_dtor_fct_##A == 0) {my_key_dtor_fct_##A = (uintptr_t)fct; return my_key_dtor_##A; }
-    SUPER()
-    #undef GO
-    printf_log(LOG_NONE, "Warning, no more slot for pthread key_dtor callback\n");
-    return NULL;
-}
-
 #undef SUPER
 
 // custom implementation of pthread_once...
@@ -861,17 +839,87 @@ int EXPORT my_pthread_once(x64emu_t* emu, int* once, void* cb)
 }
 EXPORT int my___pthread_once(x64emu_t* emu, void* once, void* cb) __attribute__((alias("my_pthread_once")));
 
+typedef void (*key_dtor_t)(void*);
+
+#define KEY_ROW(block, row) \
+	GO(block, row, 0) GO(block, row, 1) GO(block, row, 2) GO(block, row, 3) \
+	GO(block, row, 4) GO(block, row, 5) GO(block, row, 6) GO(block, row, 7)
+#define KEY_BLOCK(block) \
+	KEY_ROW(block, 0) KEY_ROW(block, 1) KEY_ROW(block, 2) KEY_ROW(block, 3) \
+	KEY_ROW(block, 4) KEY_ROW(block, 5) KEY_ROW(block, 6) KEY_ROW(block, 7)
+#if defined(PTHREAD_KEYS_MAX) && PTHREAD_KEYS_MAX <= 128
+#define KEY_CALLBACKS KEY_BLOCK(0) KEY_BLOCK(1)
+#else
+#define KEY_CALLBACKS \
+	KEY_BLOCK(0)  KEY_BLOCK(1)  KEY_BLOCK(2)  KEY_BLOCK(3) \
+	KEY_BLOCK(4)  KEY_BLOCK(5)  KEY_BLOCK(6)  KEY_BLOCK(7) \
+	KEY_BLOCK(8)  KEY_BLOCK(9)  KEY_BLOCK(10) KEY_BLOCK(11) \
+	KEY_BLOCK(12) KEY_BLOCK(13) KEY_BLOCK(14) KEY_BLOCK(15)
+#endif
+
+static void run_key_dtor(size_t slot, void* value);
+#define GO(block, row, col) \
+	static void key_dtor_##block##_##row##_##col(void* value) \
+	{ run_key_dtor((block * 8 + row) * 8 + col, value); }
+KEY_CALLBACKS
+#undef GO
+#define GO(block, row, col) key_dtor_##block##_##row##_##col,
+static const key_dtor_t key_callbacks[] = { KEY_CALLBACKS };
+#undef GO
+#undef KEY_CALLBACKS
+#undef KEY_BLOCK
+#undef KEY_ROW
+
+enum { key_slot_count = sizeof(key_callbacks) / sizeof(key_callbacks[0]) };
+static struct {
+	pthread_key_t key;
+	_Atomic uintptr_t dtor;
+} key_slots[key_slot_count];
+
+static void run_key_dtor(size_t slot, void* value)
+{
+	uintptr_t dtor = atomic_load(&key_slots[slot].dtor);
+	if(dtor)
+		RunFunction(dtor, 1, (uintptr_t)value);
+}
+
 EXPORT int my_pthread_key_create(x64emu_t* emu, pthread_key_t* key, void* dtor)
 {
 	(void)emu;
-	int ret = pthread_key_create(key, findkey_dtorFct(dtor));
+	key_dtor_t native = GetNativeFnc((uintptr_t)dtor);
+	if(!dtor || native)
+		return pthread_key_create(key, native);
+
+	int ret = EAGAIN;
+	mutex_lock(&my_context->mutex_thread);
+	for(size_t slot = 0; slot < key_slot_count; ++slot) {
+		if(key_slots[slot].dtor)
+			continue;
+		ret = pthread_key_create(key, key_callbacks[slot]);
+		if(!ret) {
+			key_slots[slot].key = *key;
+			atomic_store(&key_slots[slot].dtor, (uintptr_t)dtor);
+		}
+		break;
+	}
+	mutex_unlock(&my_context->mutex_thread);
 	return ret;
 }
 EXPORT int my___pthread_key_create(x64emu_t* emu, pthread_key_t* key, void* dtor) __attribute__((alias("my_pthread_key_create")));
 
 EXPORT int my_pthread_key_delete(x64emu_t* emu, pthread_key_t key)
 {
+	(void)emu;
+	mutex_lock(&my_context->mutex_thread);
 	int ret = pthread_key_delete(key);
+	if(!ret)
+		for(size_t slot = 0; slot < key_slot_count; ++slot) {
+			if(key_slots[slot].key == key && key_slots[slot].dtor) {
+				atomic_store(&key_slots[slot].dtor, 0);
+				break;
+			}
+		}
+	mutex_unlock(&my_context->mutex_thread);
 	return ret;
 }
 

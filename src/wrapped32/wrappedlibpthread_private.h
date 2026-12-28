@@ -91,7 +91,7 @@ GOM(__pthread_initialize, vEv)  //%noE doesn't exist anymore...
 GO(pthread_join, iEHBp_)
 GOM(__pthread_key_create, iEEpp)
 GOM(pthread_key_create, iEEpp)
-GO(pthread_key_delete, iEu)
+GOM(pthread_key_delete, iEEu)
 GOM(pthread_kill, iEEhi)
 GO2(pthread_kill@GLIBC_2.0, iEEhi, my32_pthread_kill_old)
 // pthread_kill_other_threads_np
