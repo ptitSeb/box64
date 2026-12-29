@@ -866,6 +866,9 @@ static void* findXNGeometryCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNGeometryCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNGeometryCallback_fct_##A == (uintptr_t)fct) return my_XNGeometryCallback_##A;
     SUPER()
     #undef GO
@@ -889,6 +892,9 @@ static void* findXNDestroyCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNDestroyCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNDestroyCallback_fct_##A == (uintptr_t)fct) return my_XNDestroyCallback_##A;
     SUPER()
     #undef GO
@@ -912,6 +918,9 @@ static void* findXNPreeditStartCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNPreeditStartCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNPreeditStartCallback_fct_##A == (uintptr_t)fct) return my_XNPreeditStartCallback_##A;
     SUPER()
     #undef GO
@@ -935,6 +944,9 @@ static void* findXNPreeditDoneCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNPreeditDoneCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNPreeditDoneCallback_fct_##A == (uintptr_t)fct) return my_XNPreeditDoneCallback_##A;
     SUPER()
     #undef GO
@@ -958,6 +970,9 @@ static void* findXNPreeditDrawCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNPreeditDrawCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNPreeditDrawCallback_fct_##A == (uintptr_t)fct) return my_XNPreeditDrawCallback_##A;
     SUPER()
     #undef GO
@@ -981,6 +996,9 @@ static void* findXNPreeditCaretCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNPreeditCaretCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNPreeditCaretCallback_fct_##A == (uintptr_t)fct) return my_XNPreeditCaretCallback_##A;
     SUPER()
     #undef GO
@@ -1004,6 +1022,9 @@ static void* findXNPreeditStateNotifyCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNPreeditStateNotifyCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNPreeditStateNotifyCallback_fct_##A == (uintptr_t)fct) return my_XNPreeditStateNotifyCallback_##A;
     SUPER()
     #undef GO
@@ -1027,6 +1048,9 @@ static void* findXNStatusStartCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNStatusStartCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNStatusStartCallback_fct_##A == (uintptr_t)fct) return my_XNStatusStartCallback_##A;
     SUPER()
     #undef GO
@@ -1050,6 +1074,9 @@ static void* findXNStatusDoneCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNStatusDoneCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNStatusDoneCallback_fct_##A == (uintptr_t)fct) return my_XNStatusDoneCallback_##A;
     SUPER()
     #undef GO
@@ -1073,6 +1100,9 @@ static void* findXNStatusDrawCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNStatusDrawCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNStatusDrawCallback_fct_##A == (uintptr_t)fct) return my_XNStatusDrawCallback_##A;
     SUPER()
     #undef GO
@@ -1096,6 +1126,9 @@ static void* findXNR6PreeditCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNR6PreeditCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNR6PreeditCallback_fct_##A == (uintptr_t)fct) return my_XNR6PreeditCallback_##A;
     SUPER()
     #undef GO
@@ -1119,6 +1152,9 @@ static void* findXNStringConversionCallbackFct(void* fct)
     if(!fct) return NULL;
     void* p;
     if((p = GetNativeFnc((uintptr_t)fct))) return p;
+    #define GO(A) if((void*)my_XNStringConversionCallback_##A == fct) return fct;
+    SUPER()
+    #undef GO
     #define GO(A) if(my_XNStringConversionCallback_fct_##A == (uintptr_t)fct) return my_XNStringConversionCallback_##A;
     SUPER()
     #undef GO
@@ -1186,7 +1222,7 @@ default:                                                                        
 #define GO(A)                                                                       \
 if (getVArgs(emu, 1, va, i) && strcmp((char*)getVArgs(emu, 1, va, i), A) == 0) {    \
     XICCallback* origin = (XICCallback*)getVArgs(emu, 1, va, i+1);                  \
-    setVArgs(emu, 1, va, i+1, (uintptr_t)find##A##Fct(origin));                     \
+    if(origin) origin->callback = (XICProc)find##A##Fct(origin->callback);          \
 }
 
 EXPORT void* my_XVaCreateNestedList(x64emu_t* emu, int unused, uintptr_t* va) {
@@ -1236,7 +1272,7 @@ EXPORT void* my_XSetIMValues(x64emu_t* emu, void* xim, uintptr_t* va) {
     #define GO(A)                                                                       \
     if (getVArgs(emu, 1, va, i) && strcmp((char*)getVArgs(emu, 1, va, i), A) == 0) {    \
         XIMCallback* origin = (XIMCallback*)getVArgs(emu, 1, va, i+1);                  \
-        setVArgs(emu, 1, va, i+1, (uintptr_t)find##A##Fct(origin));                     \
+        if(origin) origin->callback = (XIMProc)find##A##Fct(origin->callback);          \
     }
     for (int i = 0; i < n; i += 2) {
         SUPER()
