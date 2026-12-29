@@ -126,11 +126,12 @@ uintptr_t RunAVX_F20F(x64emu_t *emu, vex_t vex, uintptr_t addr, int *step)
                 } else
                     GD->sq[0] = EX->d[0];
             } else {
-                if(isnan(EX->d[0]) || isinf(EX->d[0]) || EX->d[0]>(double)0x7fffffff) {
+                double tmpd = trunc(EX->d[0]);
+                if(!isfinite(tmpd) || tmpd>(double)0x7fffffff || tmpd<-(double)0x80000000LL) {
                     mxcsr_raise_invalid(emu);
                     GD->dword[0] = 0x80000000;
                 } else
-                    GD->sdword[0] = EX->d[0];
+                    GD->sdword[0] = tmpd;
                 GD->dword[1] = 0;
             }
             break;
@@ -162,28 +163,30 @@ uintptr_t RunAVX_F20F(x64emu_t *emu, vex_t vex, uintptr_t addr, int *step)
                             break;
                     }
             } else {
-                if(isnan(EX->d[0]) || isinf(EX->d[0]) || EX->d[0]>(double)0x7fffffff) {
+                double tmpd = EX->d[0];
+                switch(emu->mxcsr.f.MXCSR_RC) {
+                    case ROUND_Nearest: {
+                        int round = fegetround();
+                        fesetround(FE_TONEAREST);
+                        tmpd = nearbyint(tmpd);
+                        fesetround(round);
+                        break;
+                    }
+                    case ROUND_Down:
+                        tmpd = floor(tmpd);
+                        break;
+                    case ROUND_Up:
+                        tmpd = ceil(tmpd);
+                        break;
+                    case ROUND_Chop:
+                        tmpd = trunc(tmpd);
+                        break;
+                }
+                if(!isfinite(tmpd) || tmpd>(double)0x7fffffff || tmpd<-(double)0x80000000LL) {
                     mxcsr_raise_invalid(emu);
                     GD->dword[0] = 0x80000000;
                 } else
-                    switch(emu->mxcsr.f.MXCSR_RC) {
-                        case ROUND_Nearest: {
-                            int round = fegetround();
-                            fesetround(FE_TONEAREST);
-                            GD->sdword[0] = nearbyint(EX->d[0]);
-                            fesetround(round);
-                            break;
-                        }
-                        case ROUND_Down:
-                            GD->sdword[0] = floor(EX->d[0]);
-                            break;
-                        case ROUND_Up:
-                            GD->sdword[0] = ceil(EX->d[0]);
-                            break;
-                        case ROUND_Chop:
-                            GD->sdword[0] = EX->d[0];
-                            break;
-                    }
+                    GD->sdword[0] = tmpd;
                 GD->dword[1] = 0;
             }
             break;
