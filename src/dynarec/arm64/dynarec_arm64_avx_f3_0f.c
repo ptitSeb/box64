@@ -177,6 +177,13 @@ uintptr_t dynarec64_AVX_F3_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             FMOVS_8(d0, 0b01110000);
             FSQRTS(d1, v1);
             FDIVS(d0, d0, d1);
+            if(!BOX64ENV(dynarec_fastnan)) {
+                FCMPZS(v1);
+                B_MARK(cPL);
+                MOV32w(x1, 0xffc00000);
+                FMOVWS(d0, x1);
+                MARK;
+            }
             if(v0!=v2) {
                 VMOVQ(v0, v2);
             }
