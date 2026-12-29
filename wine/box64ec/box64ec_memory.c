@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <ntstatus.h>
 #include <winternl.h>
+#include <psapi.h>
 #include "box64ec_private.h"
 #include "box64context.h"
 #include "custommem.h"
@@ -38,12 +39,22 @@ int Box64EC_IsEcCode(uintptr_t address)
 
 int Box64EC_IsExecutable(uintptr_t address)
 {
+    PSAPI_WORKING_SET_EX_INFORMATION page = { .VirtualAddress = (void*)address };
     MEMORY_BASIC_INFORMATION info;
+    ULONG protect;
 
-    if (NtQueryVirtualMemory(NtCurrentProcess(), (void*)address, MemoryBasicInformation, &info, sizeof(info), NULL) ||
-        info.State != MEM_COMMIT || (info.Protect & PAGE_GUARD))
+    // MemoryBasicInformation walks to the end of the region: it takes milliseconds in a big image, for each new block
+    if (!NtQueryVirtualMemory(NtCurrentProcess(), NULL, MemoryWorkingSetExInformation, &page, sizeof(page), NULL) &&
+        page.VirtualAttributes.Valid)
+        protect = page.VirtualAttributes.Win32Protection;
+    else if (NtQueryVirtualMemory(NtCurrentProcess(), (void*)address, MemoryBasicInformation, &info, sizeof(info), NULL) ||
+             info.State != MEM_COMMIT)
         return 0;
-    switch (info.Protect & 0xff) {
+    else
+        protect = info.Protect;
+    if (protect & PAGE_GUARD)
+        return 0;
+    switch (protect & 0xff) {
         case PAGE_EXECUTE_READ:
         case PAGE_EXECUTE_READWRITE:
         case PAGE_EXECUTE_WRITECOPY:
