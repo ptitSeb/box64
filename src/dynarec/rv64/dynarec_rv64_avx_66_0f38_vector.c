@@ -844,10 +844,12 @@ uintptr_t dynarec64_AVX_66_0F38_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
                 SMWRITE2();
             }
             break;
+        case 0x90:
         case 0x92: {
-            INST_NAME("VGATHERDPS Gx, VSIB, Vx");
+            INST_NAME(opcode == 0x90 ? (rex.w ? "VPGATHERDQ Gx, VSIB, Vx" : "VPGATHERDD Gx, VSIB, Vx")
+                                     : (rex.w ? "VGATHERDPD Gx, VSIB, Vx" : "VGATHERDPS Gx, VSIB, Vx"));
             nextop = F8;
-            if (rex.w || ((nextop & 7) != 4) || MODREG) return 0;
+            if (((nextop & 7) != 4) || MODREG) return 0;
             u8 = F8;
             gd = ((nextop & 0x38) >> 3) + (rex.r << 3);
             int index = ((u8 >> 3) & 7) + (rex.x << 3);
@@ -877,24 +879,27 @@ uintptr_t dynarec64_AVX_66_0F38_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
             SMREAD();
             unsigned width = 16 << vex.l;
             unsigned regions = vex.l ? SIMD_YMM : SIMD_XMM;
-            unsigned grouping = cpuext.vlen >= 2 * width ? VECTOR_LMULF2 : VECTOR_LMUL1;
-            unsigned index_grouping = grouping == VECTOR_LMULF2 ? VECTOR_LMUL1 : VECTOR_LMUL2;
+            unsigned index_bytes = width >> rex.w;
+            sew = rex.w ? VECTOR_SEW64 : VECTOR_SEW32;
+            unsigned grouping = (!rex.w && cpuext.vlen >= 2 * width) ? VECTOR_LMULF2 : VECTOR_LMUL1;
+            unsigned index_grouping = cpuext.vlen >= 2 * index_bytes ? VECTOR_LMUL1 : VECTOR_LMUL2;
             q0 = simd_access(dyn, ninst, x1, vex.v, regions, 0);
-            q1 = simd_access(dyn, ninst, x1, index, regions, 0);
+            q1 = simd_access(dyn, ninst, x1, index, rex.w ? SIMD_XMM : regions, 0);
             q2 = simd_access(dyn, ninst, x1, gd, regions, 0);
             int offsets = vpu_get_scratch_lmul(dyn, index_grouping);
             if (u8 >> 6) {
-                rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW32, grouping, width);
+                rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW32,
+                    index_grouping == VECTOR_LMUL1 ? VECTOR_LMULF2 : VECTOR_LMUL1, index_bytes);
                 ADDI(x4, xZR, 1 << (u8 >> 6));
                 VWMUL_VX(offsets, q1, x4, VECTOR_UNMASKED);
             } else {
-                rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW64, index_grouping, 2 * width);
+                rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW64, index_grouping, 2 * index_bytes);
                 VSEXT_VF2(offsets, q1, VECTOR_UNMASKED);
             }
-            rvv_set_vl_for_width(dyn, ninst, x1, VECTOR_SEW32, grouping, width);
+            rvv_set_vl_for_width(dyn, ninst, x1, sew, grouping, width);
             VMSLT_VX(VMASK, q0, xZR, VECTOR_UNMASKED);
             VLUXEI64_V(q2, offsets, x5, VECTOR_MASKED, VECTOR_NFIELD1);
-            PUTGY_vector(q2, VECTOR_SEW32);
+            PUTGY_vector(q2, sew);
             simd_commit(dyn, ninst, vex.v, 0, SIMD_YMM);
             break;
         }
