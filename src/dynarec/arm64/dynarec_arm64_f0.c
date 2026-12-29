@@ -424,7 +424,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                             }
                             // Fetch only 1 byte to avoid alignment issues
                             addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 1);
-                            u8 = F8;
+                            u8 = (F8)&(rex.w?63:31);
                             if(u8>>3) {
                                 ADDx_U12(x3, wback, u8>>3);
                                 wback = x3;
@@ -463,7 +463,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                                 SETFLAGS(X_CF, SF_SUBSET);
                             }
                             addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 1);
-                            u8 = F8;
+                            u8 = (F8)&(rex.w?63:31);
                             if(u8>>3) {
                                 ADDx_U12(x3, wback, u8>>3);
                                 wback = x3;
@@ -501,7 +501,7 @@ uintptr_t dynarec64_F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
                                 SETFLAGS(X_CF, SF_SUBSET);
                             }
                             addr = geted(dyn, addr, ninst, nextop, &wback, x3, &fixedaddress, NULL, 0, 0, rex, LOCK_LOCK, 0, 1);
-                            u8 = F8;
+                            u8 = (F8)&(rex.w?63:31);
                             if(u8>>3) {
                                 ADDx_U12(x3, wback, u8>>3);
                                 wback = x3;
