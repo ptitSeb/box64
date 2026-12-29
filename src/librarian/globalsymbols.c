@@ -74,7 +74,8 @@ void my_checkGlobalGdkDisplay()
     GLOB(p_gdk_display, NULL)
     // also check referenced addresses
     for(size_t i=0; i<gdk_display_size; ++i)
-        memcpy(gdk_display_refs[i], &p_gdk_display, sizeof(p_gdk_display));
+        if(*(void**)gdk_display_refs[i] != p_gdk_display)
+            memcpy(gdk_display_refs[i], &p_gdk_display, sizeof(p_gdk_display));
 }
 
 void addGlobalGdkDisplayRef(void* p)
