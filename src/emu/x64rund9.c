@@ -309,10 +309,14 @@ uintptr_t RunD9(x64emu_t *emu, rex_t rex, uintptr_t addr)
             fesetround(oldround);
             break;
         case 0xFE:  /* FSIN */
-            oldround = fpu_setround(emu);
-            ST0.d = sin(ST0.d);
-            fesetround(oldround);
-            emu->sw.f.F87_C2 = 0;
+            if(isfinite(ST0.d) && fabs(ST0.d) >= 9223372036854775808.0) {
+                emu->sw.f.F87_C2 = 1;
+            } else {
+                oldround = fpu_setround(emu);
+                ST0.d = sin(ST0.d);
+                fesetround(oldround);
+                emu->sw.f.F87_C2 = 0;
+            }
             break;
         case 0xFF:  /* FCOS */
             oldround = fpu_setround(emu);

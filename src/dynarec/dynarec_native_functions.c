@@ -159,6 +159,10 @@ void native_fscale(x64emu_t* emu)
 void native_fsin(x64emu_t* emu)
 {
 #pragma STDC FENV_ACCESS ON
+    if(isfinite(ST0.d) && fabs(ST0.d) >= 9223372036854775808.0) {
+        emu->sw.f.F87_C2 = 1;
+        return;
+    }
     // seems that sin of glib doesn't follow the rounding direction mode
     ST0.d = sin(ST0.d);
     emu->sw.f.F87_C2 = 0;
@@ -191,6 +195,10 @@ double direct_fpatan(x64emu_t* emu, double a, double b)
 double direct_fsin(x64emu_t* emu, double a)
 {
 #pragma STDC FENV_ACCESS ON
+    if(isfinite(a) && fabs(a) >= 9223372036854775808.0) {
+        emu->sw.f.F87_C2 = 1;
+        return a;
+    }
     // seems that sin of glib doesn't follow the rounding direction mode
     emu->sw.f.F87_C2 = 0;
     return sin(a);
