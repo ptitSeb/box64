@@ -42,6 +42,9 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
     MAYUSE(wb2);
     MAYUSE(j64);
 
+    if (rex.w)
+        return dynarec64_F0(dyn, addr - 1, ip, ninst, rex, ok, need_epilog);
+
     switch (opcode) {
         case 0x0F:
             opcode = F8;

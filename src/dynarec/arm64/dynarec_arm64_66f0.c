@@ -40,6 +40,9 @@ uintptr_t dynarec64_66F0(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
     MAYUSE(wb2);
     MAYUSE(j64);
 
+    if(rex.w)
+        return dynarec64_F0(dyn, addr-1, ip, ninst, rex, ok, need_epilog);
+
     switch(opcode) {
 
         case 0x01:
