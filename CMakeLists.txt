@@ -521,6 +521,14 @@ if(NOT STATICBUILD)
         "${BOX64_ROOT}/src/libtools/sdl1rwops.c"
         "${BOX64_ROOT}/src/libtools/sdl2rwops.c"
         "${BOX64_ROOT}/src/tools/gtkclass.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gobject.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gst.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gst_base.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gst_media.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gtk2_base.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gtk3_base.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gtk_controls.c"
+        "${BOX64_ROOT}/src/tools/gtkclass_gtk_widgets.c"
         "${BOX64_ROOT}/src/librarian/globalsymbols.c"
         )
 endif()
