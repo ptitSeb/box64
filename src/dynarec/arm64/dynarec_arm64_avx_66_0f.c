@@ -1747,7 +1747,7 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
             nextop = F8;
             int upper_limit, lower_limit, below_max, valid, negative_infinity;
             if(vex.l) d0 = fpu_get_scratch(dyn, ninst);
-            if(!BOX64ENV(dynarec_fastround) && !cpuext.frintts) {
+            if(BOX64ENV(dynarec_fastround)!=1 && !cpuext.frintts) {
                 upper_limit = fpu_get_scratch(dyn, ninst);
                 lower_limit = fpu_get_scratch(dyn, ninst);
                 below_max = fpu_get_scratch(dyn, ninst);
@@ -1768,7 +1768,7 @@ uintptr_t dynarec64_AVX_66_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, 
                     GETEY(v1);
                 }
                 int converted = l ? d0 : v0;
-                if(BOX64ENV(dynarec_fastround)) {
+                if(BOX64ENV(dynarec_fastround)==1) {
                     VFCVTZSQD(converted, v1);
                 } else if(cpuext.frintts) {
                     VFRINT32ZDQ(converted, v1);

@@ -3369,7 +3369,7 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETEX(v1, 0, 0);
             GETGX_empty(v0);
-            if(BOX64ENV(dynarec_fastround)) {
+            if(BOX64ENV(dynarec_fastround)==1) {
                 VFCVTZSQD(v0, v1);
             } else if(cpuext.frintts) {
                 VFRINT32ZDQ(v0, v1);

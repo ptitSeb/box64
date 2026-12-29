@@ -574,7 +574,7 @@ uintptr_t dynarec64_F20F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             nextop = F8;
             GETEX(v1, 0, 0);
             GETGX_empty(v0);
-            if(BOX64ENV(dynarec_fastround)) {
+            if(BOX64ENV(dynarec_fastround)==1) {
                 VFRINTIDQ(v0, v1);
             } else if(cpuext.frintts) {
                 VFRINT32XDQ(v0, v1);
