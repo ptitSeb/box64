@@ -173,6 +173,35 @@ static uintptr_t ga_resolve_guest(const char* name)
     return start;
 }
 
+// Follow direct unconditional tail-jumps (e.g. LTO/CFI free -> shared thunk)
+// so a single addAlternate() covers both the exported symbol and direct callers
+// without triggering dual-hook recursion under one-shot RunFunctionFmtNoAlt().
+static uintptr_t ga_unwrap_jmp(uintptr_t addr)
+{
+    for(int depth = 0; addr && depth < 8; ++depth) {
+        if(!(getProtection(addr) & PROT_READ) || !(getProtection(addr + 8) & PROT_READ))
+            break;
+        const uint8_t* p = (const uint8_t*)addr;
+        if(p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x1E && p[3] == 0xFA) // ENDBR64
+            p += 4;
+        uintptr_t next = 0;
+        if(p[0] == 0xE9) {
+            int32_t rel;
+            memcpy(&rel, p + 1, sizeof(rel));
+            next = (uintptr_t)(p + 5) + (intptr_t)rel;
+        } else if(p[0] == 0xEB) {
+            int8_t rel = (int8_t)p[1];
+            next = (uintptr_t)(p + 2) + (intptr_t)rel;
+        } else {
+            break;
+        }
+        if(!next || next == addr || (getProtection(next) & (PROT_READ | PROT_EXEC)) != (PROT_READ | PROT_EXEC))
+            break;
+        addr = next;
+    }
+    return addr;
+}
+
 void guest_alloc_refresh(void)
 {
     if(box64_is32bits || box64_quit)
@@ -189,15 +218,16 @@ void guest_alloc_refresh(void)
         ga_memalign_f = ga_posix_memalign_f = ga_aligned_alloc_f = ga_usable_f = 0;
         return;
     }
+    f = ga_unwrap_jmp(f);
     int changed = (!ga_active || ga_malloc_f!=m || ga_free_f!=f);
     ga_malloc_f = m;
     ga_free_f = f;
     ga_calloc_f = ga_resolve_guest("calloc");
-    ga_realloc_f = ga_resolve_guest("realloc");
+    ga_realloc_f = ga_unwrap_jmp(ga_resolve_guest("realloc"));
     ga_memalign_f = ga_resolve_guest("memalign");
     ga_posix_memalign_f = ga_resolve_guest("posix_memalign");
     ga_aligned_alloc_f = ga_resolve_guest("aligned_alloc");
-    ga_usable_f = ga_resolve_guest("malloc_usable_size");
+    ga_usable_f = ga_unwrap_jmp(ga_resolve_guest("malloc_usable_size"));
     ga_active = 1;
     ga_install_hooks();
     if(changed)
