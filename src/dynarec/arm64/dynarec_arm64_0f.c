@@ -1334,21 +1334,42 @@ uintptr_t dynarec64_0F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int nin
             INST_NAME("PUNPCKLBW Gm,Em");
             nextop = F8;
             GETGM(d0);
-            GETEM(d1, 0);
+            if(MODREG) {
+                d1 = mmx_get_reg(dyn, ninst, x1, x2, x3, (nextop&7));
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+                d1 = fpu_get_scratch(dyn, ninst);
+                VLDR32_U12(d1, ed, fixedaddress);
+            }
             VZIP1_8(d0, d0, d1);
             break;
         case 0x61:
             INST_NAME("PUNPCKLWD Gm,Em");
             nextop = F8;
             GETGM(d0);
-            GETEM(d1, 0);
+            if(MODREG) {
+                d1 = mmx_get_reg(dyn, ninst, x1, x2, x3, (nextop&7));
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+                d1 = fpu_get_scratch(dyn, ninst);
+                VLDR32_U12(d1, ed, fixedaddress);
+            }
             VZIP1_16(d0, d0, d1);
             break;
         case 0x62:
             INST_NAME("PUNPCKLDQ Gm,Em");
             nextop = F8;
             GETGM(d0);
-            GETEM(d1, 0);
+            if(MODREG) {
+                d1 = mmx_get_reg(dyn, ninst, x1, x2, x3, (nextop&7));
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x1, &fixedaddress, &unscaled, 0xfff<<2, 3, rex, NULL, 0, 0);
+                d1 = fpu_get_scratch(dyn, ninst);
+                VLDR32_U12(d1, ed, fixedaddress);
+            }
             VZIP1_32(d0, d0, d1);
             break;
         case 0x63:
