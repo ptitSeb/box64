@@ -800,6 +800,60 @@ EXPORT int my32_2_SDL_GetCPUCount(x64emu_t* emu)
 
 
 
+// Hint
+#define GO(A) \
+static uintptr_t my_Hint_fct_##A = 0; \
+static void my_Hint_##A(void* userdata, const char* name, const char* oldValue, const char* newValue) \
+{ \
+    RunFunctionFmt(my_Hint_fct_##A, "pppp", userdata, name, oldValue, newValue); \
+}
+SUPER()
+#undef GO
+static void* find_Hint_Fct(void* fct)
+{
+    if(!fct) return fct;
+    if(GetNativeFnc((uintptr_t)fct)) return GetNativeFnc((uintptr_t)fct);
+    #define GO(A) if(my_Hint_fct_##A == (uintptr_t)fct) return my_Hint_##A;
+    SUPER()
+    #undef GO
+    #define GO(A) if(my_Hint_fct_##A == 0) {my_Hint_fct_##A = (uintptr_t)fct; return my_Hint_##A; }
+    SUPER()
+    #undef GO
+    printf_log(LOG_NONE, "Warning, no more slot for 32bits SDL2 Hint callback\n");
+    return NULL;
+}
+
+EXPORT void my32_2_SDL_AddHintCallback(x64emu_t* emu, char* name, void* callback, void* userdata)
+{
+    (void)emu;
+    my->SDL_AddHintCallback(name, find_Hint_Fct(callback), userdata);
+}
+EXPORT void my32_2_SDL_DelHintCallback(x64emu_t* emu, char* name, void* callback, void* userdata)
+{
+    (void)emu;
+    my->SDL_DelHintCallback(name, find_Hint_Fct(callback), userdata);
+}
+
+struct my_FilterEvents_data {
+    uintptr_t callback;
+    void* userdata;
+};
+static int my_FilterEvents_callback(struct my_FilterEvents_data* data, void* event)
+{
+    my_SDL2_Event_32_t event_32 = {0};
+    convert_SDL2_Event_to_32(&event_32, event);
+    return (int)RunFunctionFmt(data->callback, "pp", data->userdata, &event_32);
+}
+EXPORT void my32_2_SDL_FilterEvents(x64emu_t* emu, void* filter, void* userdata)
+{
+    (void)emu;
+    struct my_FilterEvents_data data = {
+        .callback = (uintptr_t)filter,
+        .userdata = userdata,
+    };
+    my->SDL_FilterEvents(my_FilterEvents_callback, &data);
+}
+
 #define ALTMY my32_2_
 
 #define CUSTOM_INIT                       \
