@@ -1441,20 +1441,15 @@ int x87_setround(dynarec_rv64_t* dyn, int ninst, int s1, int s2)
     MAYUSE(s1);
     MAYUSE(s2);
     dyn->x87round_active = 1;
+    // MMX/x87 Round mode (cw[11:10]): 0..3 = Nearest, Down, Up, Chop
+    // RV64 frm: 0=RNE, 1=RTZ(Chop), 2=RDN, 3=RUP => 0->0, 1->2, 2->3, 3->1 (0b01_11_10_00 = 0x78)
     LW(s1, xEmu, offsetof(x64emu_t, cw));
-    SRLI(s1, s1, 10);
-    ANDI(s1, s1, 0b11);
-    // MMX/x87 Round mode: 0..3: Nearest, Down, Up, Chop
-    // RV64: 0..7: Nearest, Toward Zero (Chop), Down, Up, Nearest tie to Max, invalid, invalid, dynamic (invalid here)
-    // 0->0, 1->2, 2->3, 3->1
-    BEQ(s1, xZR, 24);
-    ADDI(s2, xZR, 3);
-    BEQ(s1, s2, 12);
-    ADDI(s1, s1, 1);
-    J(8);
-    ADDI(s1, xZR, 1);
-    // transform done (is there a faster way?)
-    FSRM(s1, s1); // exchange RM with current
+    SRLI(s1, s1, 9);
+    ANDI(s1, s1, 6);
+    ADDI(s2, xZR, 0x78);
+    SRL(s2, s2, s1);
+    ANDI(s2, s2, 3);
+    FSRM(s1, s2); // exchange RM with current
     return s1;
 }
 
