@@ -387,8 +387,10 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 ANDI(x7, xFlags, 1 << F_CF);
                 ADD(x7, x7, x6);
 
-                ANDI(x1, wback, 1);
-                BNEZ_MARK2(x1);
+                if (!ALIGNED_ATOMICH) {
+                    ANDI(x1, wback, 1);
+                    BNEZ_MARK2(x1);
+                }
                 ANDI(x3, wback, 0b10);
                 BNEZ_MARK(x3);
 
@@ -417,12 +419,14 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 OR(x4, x4, x3);
                 SC_W(x3, x4, x2, 1, 1);
                 BNEZ_MARKLOCK2(x3);
-                B_MARK3_nocond;
+                if (!ALIGNED_ATOMICH) {
+                    B_MARK3_nocond;
 
-                MARK2;
-                LHU(x1, wback, 0);
-                ADD(x4, x1, x7);
-                SH(x4, wback, 0);
+                    MARK2;
+                    LHU(x1, wback, 0);
+                    ADD(x4, x1, x7);
+                    SH(x4, wback, 0);
+                }
 
                 MARK3;
                 IFXORNAT (X_ALL | X_PEND) {
@@ -707,8 +711,10 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         ANDI(x6, xFlags, 1 << F_CF); // carry-in, read once
                         ADD(x6, x6, x5);             // imm + carry
 
-                        ANDI(x1, wback, 1);
-                        BNEZ_MARK2(x1);
+                        if (!ALIGNED_ATOMICH) {
+                            ANDI(x1, wback, 1);
+                            BNEZ_MARK2(x1);
+                        }
                         ANDI(x3, wback, 0b10);
                         BNEZ_MARK(x3);
 
@@ -739,13 +745,15 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         OR(x4, x4, x3);
                         SC_W(x3, x4, x2, 1, 1);
                         BNEZ_MARKLOCK2(x3);
-                        B_MARK3_nocond;
+                        if (!ALIGNED_ATOMICH) {
+                            B_MARK3_nocond;
 
-                        MARK2;
-                        // generic, unaligned
-                        LHU(x1, wback, 0);
-                        ADD(x4, x1, x6);
-                        SH(x4, wback, 0);
+                            MARK2;
+                            // generic, unaligned
+                            LHU(x1, wback, 0);
+                            ADD(x4, x1, x6);
+                            SH(x4, wback, 0);
+                        }
 
                         MARK3;
                         // final
@@ -831,8 +839,10 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             u64 = (uint16_t)(int16_t)F8S;
                         MOV64x(x5, u64);
 
-                        ANDI(x1, wback, 1);
-                        BNEZ_MARK2(x1);
+                        if (!ALIGNED_ATOMICH) {
+                            ANDI(x1, wback, 1);
+                            BNEZ_MARK2(x1);
+                        }
                         ANDI(x3, wback, 0b10);
                         BNEZ_MARK(x3);
 
@@ -863,13 +873,15 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         OR(x4, x4, x3);
                         SC_W(x3, x4, x2, 1, 1);
                         BNEZ_MARKLOCK2(x3);
-                        B_MARK3_nocond;
+                        if (!ALIGNED_ATOMICH) {
+                            B_MARK3_nocond;
 
-                        MARK2;
-                        // generic, unaligned
-                        LHU(x1, wback, 0);
-                        SUB(x4, x1, x5);
-                        SH(x4, wback, 0);
+                            MARK2;
+                            // generic, unaligned
+                            LHU(x1, wback, 0);
+                            SUB(x4, x1, x5);
+                            SH(x4, wback, 0);
+                        }
 
                         MARK3;
                         // final
@@ -898,8 +910,10 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                             u64 = (uint16_t)(int16_t)F8S;
                         MOV64x(x5, u64);
 
-                        ANDI(x1, wback, 1);
-                        BNEZ_MARK2(x1);
+                        if (!ALIGNED_ATOMICH) {
+                            ANDI(x1, wback, 1);
+                            BNEZ_MARK2(x1);
+                        }
                         ANDI(x3, wback, 0b10);
                         BNEZ_MARK(x3);
 
@@ -930,13 +944,15 @@ uintptr_t dynarec64_66F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         OR(x4, x4, x3);
                         SC_W(x3, x4, x2, 1, 1);
                         BNEZ_MARKLOCK2(x3);
-                        B_MARK3_nocond;
+                        if (!ALIGNED_ATOMICH) {
+                            B_MARK3_nocond;
 
-                        MARK2;
-                        // generic, unaligned
-                        LHU(x1, wback, 0);
-                        XOR(x4, x1, x5);
-                        SH(x4, wback, 0);
+                            MARK2;
+                            // generic, unaligned
+                            LHU(x1, wback, 0);
+                            XOR(x4, x1, x5);
+                            SH(x4, wback, 0);
+                        }
 
                         MARK3;
                         // final

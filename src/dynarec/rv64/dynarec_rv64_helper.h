@@ -2652,4 +2652,8 @@ uintptr_t dynarec64_AVX_F3_0F_vector(dynarec_rv64_t* dyn, uintptr_t addr, uintpt
     } while (0)
 
 
+#define ALIGNED_ATOMICxw ((fixedaddress && !(fixedaddress & (((1 << (2 + rex.w)) - 1)))) || BOX64ENV(dynarec_aligned_atomics))
+#define ALIGNED_ATOMICH  ((fixedaddress && !(fixedaddress & 1)) || BOX64ENV(dynarec_aligned_atomics))
+#define ALIGNED_ATOMIC64 ((fixedaddress && !(fixedaddress & 7)) || BOX64ENV(dynarec_aligned_atomics))
+
 #endif //__DYNAREC_RV64_HELPER_H__
