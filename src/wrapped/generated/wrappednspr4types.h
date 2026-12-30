@@ -12,10 +12,16 @@
 #define ADDED_FUNCTIONS() 
 #endif
 
+typedef int32_t (*iFp_t)(void*);
+typedef int32_t (*iFpi_t)(void*, int32_t);
 typedef int32_t (*iFpp_t)(void*, void*);
 typedef int32_t (*iFppp_t)(void*, void*, void*);
 
 #define SUPER() ADDED_FUNCTIONS() \
+	GO(_PR_x86_64_AtomicDecrement, iFp_t) \
+	GO(_PR_x86_64_AtomicIncrement, iFp_t) \
+	GO(_PR_x86_64_AtomicAdd, iFpi_t) \
+	GO(_PR_x86_64_AtomicSet, iFpi_t) \
 	GO(PR_CallOnce, iFpp_t) \
 	GO(PR_CallOnceWithArg, iFppp_t)
 

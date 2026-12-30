@@ -23,8 +23,13 @@ GO(PR_AssertCurrentThreadInMonitor, vFp)
 GO(PR_AssertCurrentThreadOwnsLock, vFp)
 GO(PR_AtomicAdd, iFpi)
 GO(PR_AtomicDecrement, iFp)
-//GO(PR_AtomicIncrement, 
-//GO(PR_AtomicSet, 
+GO(PR_AtomicIncrement, iFp)
+GO(PR_AtomicSet, iFpi)
+GO(PR_GetPrefLoopbackAddrInfo, iFpW)
+GOM(_PR_x86_64_AtomicAdd, iFEpi)
+GOM(_PR_x86_64_AtomicDecrement, iFEp)
+GOM(_PR_x86_64_AtomicIncrement, iFEp)
+GOM(_PR_x86_64_AtomicSet, iFEpi)
 GO(PR_AttachSharedMemory, pFpi)
 //GO(PR_AttachThread, 
 //GO(PR_Available, 

@@ -583,9 +583,38 @@ static int my_dlinfo_internal(x64emu_t* emu, void* handle, int request, void* in
     library_t *lib = dl->dllibs[nlib].lib;
     //elfheader_t *h = (GetElfIndex(lib)>-1)?my_context->elfs[GetElfIndex(lib)]:NULL;
     switch(request) {
+        case 1: // RTLD_DI_LMID
+            *(long*)info = 0; // LM_ID_BASE
+            return 0;
         case 2: // RTLD_DI_LINKMAP
             {
                 *(linkmap_t**)info = getLinkMapLib(lib);
+            }
+            return 0;
+        case 6: // RTLD_DI_ORIGIN
+            {
+                const char* path = lib ? GetPathLib(lib) : my_context->fullpath;
+                if(!path || !path[0]) {
+                    strcpy((char*)info, ".");
+                } else {
+                    const char* slash = strrchr(path, '/');
+                    if(!slash) {
+                        strcpy((char*)info, ".");
+                    } else if(slash == path) {
+                        strcpy((char*)info, "/");
+                    } else {
+                        size_t len = (size_t)(slash - path);
+                        memcpy(info, path, len);
+                        ((char*)info)[len] = '\0';
+                    }
+                }
+            }
+            return 0;
+        case 9: // RTLD_DI_TLS_MODID
+            {
+                int idx = lib ? GetElfIndex(lib) : (my_context->elfsize ? 0 : -1);
+                elfheader_t* h = (idx > -1) ? my_context->elfs[idx] : NULL;
+                *(size_t*)info = (h && h->tlssize) ? (size_t)(idx + 1) : 0;
             }
             return 0;
         default:
