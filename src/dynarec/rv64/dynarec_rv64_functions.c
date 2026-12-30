@@ -901,6 +901,33 @@ void updateNativeFlags(dynarec_rv64_t* dyn)
             }
             if (!found) dyn->insts[i].nat_flags_fusion = 0;
         }
+    for (int i = 0; i < dyn->size; ++i) {
+        int8_t fusion = dyn->insts[i].comis_fusion;
+        if (fusion < 0)
+            continue;
+        int found = 0;
+        if (hasLinearPredecessor(dyn, i)) {
+            int j = i - 1;
+            while (j >= 0) {
+                instruction_rv64_t* inst = &dyn->insts[j];
+                if (inst->comis_mark && inst->comis_fusion < 0) {
+                    inst->comis_fusion = fusion;
+                    dyn->insts[i].x64.use_flags = 0;
+                    for (int k = j + 1; k <= i; ++k)
+                        dyn->insts[k].nat_flags_live |= (1u << COMIS_REG);
+                    found = 1;
+                    break;
+                }
+                if (!hasLinearPredecessor(dyn, j) || !inst->no_scratch_usage
+                    || inst->x64.jmp || inst->x64.barrier || inst->x64.has_callret
+                    || inst->x64.set_flags || inst->x64.use_flags)
+                    break;
+                --j;
+            }
+        }
+        if (!found)
+            dyn->insts[i].comis_fusion = -1;
+    }
 }
 
 void get_free_scratch(dynarec_rv64_t* dyn, int ninst, uint8_t* tmp1, uint8_t* tmp2, uint8_t* tmp3, uint8_t s1, uint8_t s2, uint8_t s3, uint8_t s4, uint8_t s5)

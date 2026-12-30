@@ -69,6 +69,7 @@
 #define NEW_INST                                                                                             \
     ++dyn->size;                                                                                             \
     memset(&dyn->insts[ninst], 0, sizeof(instruction_native_t));                                             \
+    dyn->insts[ninst].comis_fusion = -1;                                                                     \
     dyn->insts[ninst].x64.addr = ip;                                                                         \
     dyn->e.simd_saved = 0;                                                                                   \
     dyn->e.combined1 = dyn->e.combined2 = 0;                                                                 \
