@@ -5919,11 +5919,13 @@ wrappedlibc:
   - __madvise
   - madvise
   - mprotect
+  - msync
   - posix_madvise
 - iFpLL:
   - posix_memalign
 - iFpLp:
   - init_module
+  - mincore
 - iFppi:
   - fts64_set
   - fts_set

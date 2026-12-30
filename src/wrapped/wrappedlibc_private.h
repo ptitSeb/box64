@@ -1341,7 +1341,7 @@ GO(memset, pFpiL)
 GO(__memset_chk, pFpiLL)
 //GO(__mempcpy_small, 
 //GO(__merge_grp, 
-GO(mincore, iFpLp)
+GOM(mincore, iFEpLp)
 GOW(mkdir, iFpu)
 GO(mkdirat, iFipu)
 GO(mkdtemp, pFp)
@@ -1401,7 +1401,7 @@ GO(msgctl, iFiip)
 GO(msgget, iFii)
 GOW(msgrcv, lFipLli)
 GOW(msgsnd, iFipLi)
-GO(msync, iFpLi)
+GOM(msync, iFEpLi)
 GO(mtrace, vFv)
 #ifdef STATICBUILD
 //GO(mtx_destroy,

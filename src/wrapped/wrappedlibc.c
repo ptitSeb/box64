@@ -4647,7 +4647,7 @@ EXPORT int my_munmap(x64emu_t* emu, void* addr, size_t length)
     int partial_host_pages = 0;
 
     if(box64_pagesize > X86_PAGE_SIZE) {
-        if((start & (X86_PAGE_SIZE - 1)) || !length) {
+        if((start & (X86_PAGE_SIZE - 1)) || !length || length > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
             errno = EINVAL;
             return -1;
         }
@@ -4720,6 +4720,10 @@ EXPORT int my_mprotect(x64emu_t* emu, void *addr, unsigned long len, int prot)
         return -1;
     }
     if(!len) return 0;
+    if(len > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
+        errno = EINVAL;
+        return -1;
+    }
     uintptr_t end = (start + len + X86_PAGE_SIZE - 1) & ~(X86_PAGE_SIZE - 1);
     uintptr_t host_start = ALIGN_DOWN(start);
     uintptr_t host_end = ALIGN(end);
@@ -4786,16 +4790,18 @@ EXPORT int my_madvise(x64emu_t* emu, void* addr, size_t length, int advice)
     if(!(start & (box64_pagesize - 1)) && !(end & (box64_pagesize - 1)))
         return madvise(addr, end - start, advice);
 
-    if(!memExist(start) || !memExist(end - 1)) {
-        errno = ENOMEM;
-        return -1;
+    for(uintptr_t p = start; p < end; p += X86_PAGE_SIZE) {
+        if(!memExist(p)) {
+            errno = ENOMEM;
+            return -1;
+        }
     }
 
-    if(IsAddrElfOrFileMapped(start) || IsAddrElfOrFileMapped(end - 1)) return 0;
-
-    if(!(getProtection(start) & PROT_WRITE) || !(getProtection(end - 1) & PROT_WRITE)) return 0;
-
-    memset((void*)start, 0, end - start);
+    for(uintptr_t p = start; p < end; p += X86_PAGE_SIZE) {
+        if(IsAddrElfOrFileMapped(p)) continue;
+        if(!(getProtection(p) & PROT_WRITE)) continue;
+        memset((void*)p, 0, X86_PAGE_SIZE);
+    }
     return 0;
 }
 
@@ -4814,6 +4820,76 @@ EXPORT int my_posix_madvise(x64emu_t* emu, void* addr, size_t length, int advice
         return posix_madvise((void*)host_start, host_end - host_start, advice);
     }
     return posix_madvise(addr, length, advice);
+}
+
+EXPORT int my_msync(x64emu_t* emu, void* addr, size_t length, int flags)
+{
+    (void)emu;
+    if(box64_pagesize == X86_PAGE_SIZE)
+        return msync(addr, length, flags);
+    uintptr_t start = (uintptr_t)addr;
+    if(start & (X86_PAGE_SIZE - 1)) {
+        errno = EINVAL;
+        return -1;
+    }
+    if(!length)
+        return msync((void*)ALIGN_DOWN(start), 0, flags);
+    if(length > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
+        errno = ENOMEM;
+        return -1;
+    }
+    uintptr_t end = (start + length + X86_PAGE_SIZE - 1) & ~(X86_PAGE_SIZE - 1);
+    uintptr_t host_start = ALIGN_DOWN(start);
+    uintptr_t host_end = ALIGN(end);
+    if(host_end < host_start) {
+        errno = ENOMEM;
+        return -1;
+    }
+    return msync((void*)host_start, host_end - host_start, flags);
+}
+
+EXPORT int my_mincore(x64emu_t* emu, void* addr, size_t length, unsigned char* vec)
+{
+    (void)emu;
+    if(box64_pagesize == X86_PAGE_SIZE)
+        return mincore(addr, length, vec);
+    uintptr_t start = (uintptr_t)addr;
+    if(start & (X86_PAGE_SIZE - 1)) {
+        errno = EINVAL;
+        return -1;
+    }
+    if(!length) return 0;
+    if(length > (UINTPTR_MAX - start - (X86_PAGE_SIZE - 1))) {
+        errno = ENOMEM;
+        return -1;
+    }
+    uintptr_t end = (start + length + X86_PAGE_SIZE - 1) & ~(X86_PAGE_SIZE - 1);
+    uintptr_t host_start = ALIGN_DOWN(start);
+    uintptr_t host_end = ALIGN(end);
+    if(host_end < host_start) {
+        errno = ENOMEM;
+        return -1;
+    }
+    size_t host_pages = (host_end - host_start) / box64_pagesize;
+    size_t guest_pages = (end - start) / X86_PAGE_SIZE;
+    unsigned char stack_vec[256];
+    unsigned char* host_vec = (host_pages <= sizeof(stack_vec)) ? stack_vec : (unsigned char*)box_malloc(host_pages);
+    if(!host_vec) {
+        errno = ENOMEM;
+        return -1;
+    }
+    int ret = mincore((void*)host_start, host_end - host_start, host_vec);
+    int saved_errno = errno;
+    if(!ret) {
+        for(size_t i = 0; i < guest_pages; ++i) {
+            uintptr_t p = start + i * X86_PAGE_SIZE;
+            vec[i] = host_vec[(ALIGN_DOWN(p) - host_start) / box64_pagesize];
+        }
+    }
+    if(host_vec != stack_vec)
+        box_free(host_vec);
+    errno = saved_errno;
+    return ret;
 }
 
 typedef struct mallinfo (*mallinfo_fnc)(void);
