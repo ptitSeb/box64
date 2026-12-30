@@ -491,12 +491,14 @@ uintptr_t dynarec64_AVX_66_0F3A_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
                 u8 = F8;
                 d1 = fpu_get_scratch(dyn);
                 FROUNDS(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
-                FEQS(x4, d0, d0);
-                BNEZ_MARK(x4);
-                FMVXW(x4, d0);
-                BSETI(x4, x4, 22, x5);
-                FMVWX(d1, x4);
-                MARK;
+                if (!BOX64ENV(dynarec_fastnan)) {
+                    FEQS(x4, d0, d0);
+                    BNEZ_MARK(x4);
+                    FMVXW(x4, d0);
+                    BSETI(x4, x4, 22, x5);
+                    FMVWX(d1, x4);
+                    MARK;
+                }
                 v0 = simd_seed_scalar(dyn, ninst, x1, gd, vex.v, VECTOR_SEW32);
                 VFMV_S_F(v0, d1);
                 break;
@@ -575,12 +577,14 @@ uintptr_t dynarec64_AVX_66_0F3A_vector(dynarec_rv64_t* dyn, uintptr_t addr, uint
                 u8 = F8;
                 d1 = fpu_get_scratch(dyn);
                 FROUNDD(d1, d0, (u8 & 4) ? RD_DYN : round_round[u8 & 3], !(u8 & 8));
-                FEQD(x4, d0, d0);
-                BNEZ_MARK(x4);
-                FMVXD(x4, d0);
-                BSETI(x4, x4, 51, x5);
-                FMVDX(d1, x4);
-                MARK;
+                if (!BOX64ENV(dynarec_fastnan)) {
+                    FEQD(x4, d0, d0);
+                    BNEZ_MARK(x4);
+                    FMVXD(x4, d0);
+                    BSETI(x4, x4, 51, x5);
+                    FMVDX(d1, x4);
+                    MARK;
+                }
                 v0 = simd_seed_scalar(dyn, ninst, x1, gd, vex.v, VECTOR_SEW64);
                 VFMV_S_F(v0, d1);
                 break;
