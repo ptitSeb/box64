@@ -133,7 +133,7 @@ typedef struct instruction_rv64_s {
     int                 pred_sz;    // size of predecessor list
     int                 *pred;      // predecessor array
     uintptr_t           mark[6];
-    uintptr_t           markf[2];
+    uintptr_t           markf[3];
     uintptr_t           markfnan;
     uintptr_t           markseg;
     uintptr_t           marklock;

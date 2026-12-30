@@ -479,9 +479,25 @@ void doLeaveBlock(dynarec_rv64_t* dyn, int ninst, int s1, int s2, int s3)
 #error TODO!
 #endif
 
-static int indirect_lookup(dynarec_rv64_t* dyn, int ninst, int is32bits, int s1, int s2)
+static int indirect_lookup(dynarec_rv64_t* dyn, int ninst, int is32bits, int s1, int s2, int s3)
 {
     MAYUSE(dyn);
+    // 4-entry direct-mapped per-emu L0 jump-table cache (16 KiB pages, 64B = 1 cache line).
+    // Tag = (xRIP >> JMPTABL_SHIFT0) + 1 (always >= 1, never collides with zero-init tag == 0
+    // or non-canonical addresses since cache is only populated after xRIP >> 48 == 0).
+    // Always reads live slot from L0 table, preserving 100% SMC / invalidation soundness.
+    SRLI(s1, xRIP, JMPTABL_SHIFT0);
+    ANDI(s3, s1, 3);
+    SLLI(s3, s3, 4);
+    ADD(s3, xEmu, s3);
+    ADDI(s1, s1, 1);
+    LD(s2, s3, offsetof(x64emu_t, jmptbl_l0_cache[0].tag));
+    BNE(s1, s2, 3 * 4);
+    LD(s2, s3, offsetof(x64emu_t, jmptbl_l0_cache[0].ptr));
+    {
+        int64_t j64 = (GETMARKF3) - (dyn->native_size);
+        B(j64);
+    }
     if (!is32bits) {
         SRLI(s1, xRIP, 48);
         BNEZ_safe(s1, (intptr_t)dyn->jmp_next - (intptr_t)dyn->block);
@@ -500,8 +516,6 @@ static int indirect_lookup(dynarec_rv64_t* dyn, int ninst, int is32bits, int s1,
         }
         TH_EXTU(s1, xRIP, JMPTABL_START1 + JMPTABL_SHIFT1 - 1, JMPTABL_START1);
         TH_LRD(s2, s2, s1, 3);
-        TH_EXTU(s1, xRIP, JMPTABL_START0 + JMPTABL_SHIFT0 - 1, JMPTABL_START0);
-        TH_LRD(s1, s2, s1, 3);
     } else {
         if (!is32bits) {
             SRLI(s1, xRIP, JMPTABL_START2);
@@ -512,6 +526,16 @@ static int indirect_lookup(dynarec_rv64_t* dyn, int ninst, int is32bits, int s1,
         SRLI(s1, s1, 64 - JMPTABL_SHIFT1);
         ADDSL(s2, s2, s1, 3, s1);
         LD(s2, s2, 0);
+    }
+    SRLI(s1, xRIP, JMPTABL_SHIFT0);
+    ADDI(s1, s1, 1);
+    SD(s1, s3, offsetof(x64emu_t, jmptbl_l0_cache[0].tag));
+    SD(s2, s3, offsetof(x64emu_t, jmptbl_l0_cache[0].ptr));
+    MARKF3;
+    if (cpuext.xtheadbb && cpuext.xtheadmemidx) {
+        TH_EXTU(s1, xRIP, JMPTABL_START0 + JMPTABL_SHIFT0 - 1, JMPTABL_START0);
+        TH_LRD(s1, s2, s1, 3);
+    } else {
         if (JMPTABLE_MASK0 < 2048) {
             ANDI(s1, xRIP, JMPTABLE_MASK0);
             ADDSL(s2, s2, s1, 3, s1);
@@ -542,7 +566,7 @@ void jump_to_next(dynarec_rv64_t* dyn, uintptr_t ip, int reg, int ninst, int is3
             MV(xRIP, reg);
         }
         NOTEST(x2);
-        dest = indirect_lookup(dyn, ninst, is32bits, x2, x3);
+        dest = indirect_lookup(dyn, ninst, is32bits, x2, x3, x4);
     } else {
         uintptr_t p = getJumpTableAddress64(ip);
         MAYUSE(p);
@@ -588,7 +612,7 @@ void ret_to_next(dynarec_rv64_t* dyn, uintptr_t ip, int ninst, rex_t rex)
         ADDI(xSP, xSP, -16);
     }
     NOTEST(x2);
-    int dest = indirect_lookup(dyn, ninst, rex.is32bits, x2, x3);
+    int dest = indirect_lookup(dyn, ninst, rex.is32bits, x2, x3, x4);
     BR(dest);
     CLEARIP();
 }

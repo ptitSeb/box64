@@ -40,6 +40,9 @@ extern void arm64_ec_native_exit_direct(void);
 #endif
 void* LinkNext(x64emu_t* emu, uintptr_t addr, void* x2, uintptr_t* x3)
 {
+    #ifdef RV64
+    emu->jmptbl_l0_cache[(addr >> JMPTABL_SHIFT0) & 3].tag = 0;
+    #endif
     int is32bits = (R_CS == 0x23);
     if(!running32bits && is32bits) running32bits=1;
     #ifndef HAVE_ALTJUMP
