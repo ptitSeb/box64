@@ -1275,3 +1275,155 @@ void updateRspMerge(dynarec_rv64_t* dyn, int is32bits)
     }
     if (pending) dyn->insts[last_pushpop].rsp_flush = pending;
 }
+
+typedef struct stack_sm_state_s {
+    uint8_t visited;
+    uint8_t known;
+    uint8_t rbp_known;
+    int64_t rsp_off;
+    int64_t rbp_off;
+    int64_t escaped_floor;
+} stack_sm_state_t;
+
+static int stack_sm_merge_edge(stack_sm_state_t* dst, const stack_sm_state_t* src)
+{
+    if (!dst->visited) {
+        *dst = *src;
+        dst->visited = 1;
+        return 1;
+    }
+    if (!dst->known)
+        return 0;
+    if (!src->known || dst->rsp_off != src->rsp_off) {
+        dst->known = 0;
+        dst->rbp_known = 0;
+        return 1;
+    }
+    int changed = 0;
+    if (dst->rbp_known && (!src->rbp_known || dst->rbp_off != src->rbp_off)) {
+        dst->rbp_known = 0;
+        changed = 1;
+    }
+    if (src->escaped_floor < dst->escaped_floor) {
+        dst->escaped_floor = src->escaped_floor;
+        changed = 1;
+    }
+    return changed;
+}
+
+void updateStackStrongmem(dynarec_rv64_t* dyn, int is32bits)
+{
+    const int n = dyn->size;
+    if (is32bits || n <= 0 || !BOX64DRENV(dynarec_strongmem) || BOX64ENV(dynarec_test))
+        return;
+
+    static int work[MAX_INSTS];
+    static uint8_t on_list[MAX_INSTS];
+    static stack_sm_state_t in_state[MAX_INSTS];
+    memset(on_list, 0, (size_t)n * sizeof(*on_list));
+    memset(in_state, 0, (size_t)n * sizeof(*in_state));
+
+    in_state[0].visited = 1;
+    in_state[0].known = 1;
+    in_state[0].rbp_known = 0;
+    in_state[0].rsp_off = 0;
+    in_state[0].rbp_off = 0;
+    in_state[0].escaped_floor = 0;
+
+    int sp = 0;
+    work[sp++] = 0;
+    on_list[0] = 1;
+
+    while (sp > 0) {
+        int i = work[--sp];
+        on_list[i] = 0;
+        const instruction_rv64_t* inst = &dyn->insts[i];
+        if (!inst->x64.alive || !in_state[i].visited)
+            continue;
+
+        stack_sm_state_t out = in_state[i];
+        if (out.known) {
+            int64_t pre_rsp_off = out.rsp_off;
+            uint8_t pre_rbp_known = out.rbp_known;
+            int64_t pre_rbp_off = out.rbp_off;
+            int escaped = inst->rsp_escape || (pre_rbp_known && inst->rbp_escape)
+                || (inst->rbp_from_rsp && inst->rbp_writes_other)
+                || inst->lock || inst->x64.volatile_fence
+                || inst->x64.has_callret || (inst->x64.barrier == BARRIER_FULL);
+            if (escaped && out.rsp_off < out.escaped_floor)
+                out.escaped_floor = out.rsp_off;
+
+            if (inst->rsp_const_adj) {
+                out.rsp_off += (int64_t)inst->rsp_const_delta;
+            } else if (inst->rsp_class == RSP_CLASS_PUSH) {
+                out.rsp_off -= (int64_t)(inst->rsp_span ? inst->rsp_span : 8);
+            } else if (inst->rsp_class == RSP_CLASS_POP) {
+                out.rsp_off += (int64_t)(inst->rsp_span ? inst->rsp_span : 8);
+            } else if (inst->rsp_addi_adj && !inst->rsp_writes_other) {
+                out.rsp_off += (int64_t)inst->rsp_const_delta;
+            } else if (inst->rsp_from_rbp && !inst->rsp_writes_other) {
+                if (pre_rbp_known)
+                    out.rsp_off = pre_rbp_off + (int64_t)inst->rsp_const_delta;
+                else
+                    out.known = 0;
+            } else if (inst->rsp_writes_rsp || (inst->up32_write64 & (uint16_t)(1u << _SP))) {
+                out.known = 0;
+            }
+
+            if (out.known) {
+                if (inst->rbp_from_rsp && !inst->rbp_writes_other) {
+                    out.rbp_known = 1;
+                    out.rbp_off = pre_rsp_off + (int64_t)inst->rbp_from_rsp_off;
+                } else if (inst->rbp_writes_other || (inst->up32_write64 & (uint16_t)(1u << _BP))) {
+                    out.rbp_known = 0;
+                }
+                if (escaped && out.rsp_off < out.escaped_floor)
+                    out.escaped_floor = out.rsp_off;
+            } else {
+                out.rbp_known = 0;
+            }
+        }
+
+        if (inst->x64.has_next && i + 1 < n && dyn->insts[i + 1].x64.alive) {
+            if (stack_sm_merge_edge(&in_state[i + 1], &out) && !on_list[i + 1]) {
+                work[sp++] = i + 1;
+                on_list[i + 1] = 1;
+            }
+        }
+        if (inst->x64.jmp && inst->x64.jmp_insts >= 0 && inst->x64.jmp_insts < n) {
+            int j = inst->x64.jmp_insts;
+            if (dyn->insts[j].x64.alive && stack_sm_merge_edge(&in_state[j], &out) && !on_list[j]) {
+                work[sp++] = j;
+                on_list[j] = 1;
+            }
+        }
+    }
+
+    for (int i = 0; i < n; ++i) {
+        instruction_rv64_t* inst = &dyn->insts[i];
+        inst->strongmem_elided = 0;
+        if (!inst->x64.alive || !in_state[i].visited || !in_state[i].known)
+            continue;
+        if (!inst->stack_sz)
+            continue;
+        int64_t base_off;
+        if (inst->stack_acc == STACK_ACC_PURE_RSP) {
+            base_off = in_state[i].rsp_off;
+        } else if (inst->stack_acc == STACK_ACC_PURE_RBP && in_state[i].rbp_known) {
+            base_off = in_state[i].rbp_off;
+        } else {
+            continue;
+        }
+        if (inst->rsp_escape || (in_state[i].rbp_known && inst->rbp_escape)
+            || inst->rsp_writes_rsp || inst->lock || inst->x64.volatile_fence
+            || inst->x64.jmp || !inst->x64.has_next || inst->x64.has_callret
+            || inst->x64.barrier == BARRIER_FULL)
+            continue;
+
+        int64_t acc_start = base_off + (int64_t)inst->stack_off;
+        int64_t acc_end = acc_start + (int64_t)inst->stack_sz;
+        if (acc_start >= in_state[i].rsp_off && acc_end <= in_state[i].escaped_floor)
+            inst->strongmem_elided = 1;
+    }
+}
+

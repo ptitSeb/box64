@@ -182,6 +182,12 @@ uintptr_t dynarec64_00_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         i64 = F32S;
                     else
                         i64 = F8S;
+#if STEP == 0
+                    if (MODREG && rex.w && !rex.is32bits && ed == xRSP) {
+                        dyn->insts[ninst].rsp_const_adj = 1;
+                        dyn->insts[ninst].rsp_const_delta = (int32_t)i64;
+                    }
+#endif
                     emit_add32c(dyn, ninst, rex, ed, i64, x3, x4, x5, x6);
                     WBACK;
                     break;
@@ -261,6 +267,12 @@ uintptr_t dynarec64_00_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                         i64 = F32S;
                     else
                         i64 = F8S;
+#if STEP == 0
+                    if (MODREG && rex.w && !rex.is32bits && ed == xRSP && i64 != INT32_MIN) {
+                        dyn->insts[ninst].rsp_const_adj = 1;
+                        dyn->insts[ninst].rsp_const_delta = -(int32_t)i64;
+                    }
+#endif
                     emit_sub32c(dyn, ninst, rex, ed, i64, x3, x4, x5, x6);
                     WBACK;
                     break;
@@ -561,6 +573,31 @@ uintptr_t dynarec64_00_2(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
                 rex.seg = 0; // to be safe
                 SCRATCH_USAGE(0);
                 addr = geted(dyn, addr, ninst, nextop, &ed, gd, x1, &fixedaddress, rex, NULL, 0, 0);
+#if STEP == 0
+                if (dyn->insts[ninst].rsp_used_in_geted) {
+                    if (gd == xRSP && dyn->insts[ninst].stack_acc == STACK_ACC_PURE_RSP
+                        && rex.w && !rex.is32bits && !rex.is67) {
+                        dyn->insts[ninst].rsp_const_adj = 1;
+                        dyn->insts[ninst].rsp_const_delta = dyn->insts[ninst].stack_off;
+                    } else if (gd == xRBP && dyn->insts[ninst].stack_acc == STACK_ACC_PURE_RSP
+                        && rex.w && !rex.is32bits && !rex.is67) {
+                        dyn->insts[ninst].rbp_from_rsp = 1;
+                        dyn->insts[ninst].rbp_from_rsp_off = dyn->insts[ninst].stack_off;
+                    } else {
+                        dyn->insts[ninst].rsp_escape = 1;
+                    }
+                }
+                if (dyn->insts[ninst].rbp_used_in_geted) {
+                    if (gd == xRSP && dyn->insts[ninst].stack_acc == STACK_ACC_PURE_RBP
+                        && rex.w && !rex.is32bits && !rex.is67) {
+                        dyn->insts[ninst].rsp_from_rbp = 1;
+                        dyn->insts[ninst].rsp_const_delta = dyn->insts[ninst].stack_off;
+                    } else if (gd != xRBP) {
+                        dyn->insts[ninst].rbp_escape = 1;
+                    }
+                }
+                dyn->insts[ninst].stack_acc = STACK_ACC_OTHER;
+#endif
                 if (gd != ed) {
                     if (rex.w && rex.is67)
                         ZEXTW2(gd, ed);

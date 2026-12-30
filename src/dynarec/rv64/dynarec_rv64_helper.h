@@ -20,6 +20,127 @@
 #include "../emu/x64primop.h"
 #include "dynarec_rv64_consts.h"
 
+#if STEP == 0
+static inline void rv64_pass0_observe_insn(dynarec_rv64_t* dyn, int ninst, uint32_t insn)
+{
+    if (!dyn || !dyn->insts || ninst < 0 || ninst >= dyn->size)
+        return;
+    instruction_rv64_t* inst = &dyn->insts[ninst];
+    uint32_t op = insn & 0x7fu;
+    uint32_t rd = (insn >> 7) & 0x1fu;
+    uint32_t f3 = (insn >> 12) & 0x7u;
+    uint32_t rs1 = (insn >> 15) & 0x1fu;
+    uint32_t rs2 = (insn >> 20) & 0x1fu;
+
+    // 1. Detect any write to xRSP or xRBP so no stack/frame-modifying opcode can be missed.
+    if (rd == xRSP) {
+        if (op == 0x13u && f3 == 0u && rs1 == xRSP) {
+            inst->rsp_writes_rsp = 1;
+            if (!inst->rsp_const_adj && !inst->rsp_from_rbp) {
+                inst->rsp_addi_adj = 1;
+                inst->rsp_const_delta += ((int32_t)insn >> 20);
+            }
+        } else if (op == 0x13u && f3 == 0u && rs1 == xRBP && !inst->rsp_writes_rsp && !inst->rsp_const_adj) {
+            inst->rsp_writes_rsp = 1;
+            inst->rsp_from_rbp = 1;
+            inst->rsp_const_delta = ((int32_t)insn >> 20);
+        } else if (op == 0x03u || op == 0x13u || op == 0x17u || op == 0x1Bu || op == 0x2Fu
+            || op == 0x33u || op == 0x37u || op == 0x3Bu || op == 0x67u || op == 0x6Fu
+            || op == 0x73u || op == 0x0Bu
+            || (op == 0x53u && (insn >> 25) >= 0x50u)
+            || (op == 0x57u && (f3 == 7u || f3 == 2u))) {
+            inst->rsp_writes_rsp = 1;
+            inst->rsp_writes_other = 1;
+        }
+    } else if (rd == xRBP) {
+        if (op == 0x13u && f3 == 0u && rs1 == xRSP && !inst->rbp_from_rsp && !inst->rbp_writes_other) {
+            inst->rbp_from_rsp = 1;
+            inst->rbp_from_rsp_off = ((int32_t)insn >> 20);
+        } else if (op == 0x03u || op == 0x13u || op == 0x17u || op == 0x1Bu || op == 0x2Fu
+            || op == 0x33u || op == 0x37u || op == 0x3Bu || op == 0x67u || op == 0x6Fu
+            || op == 0x73u || op == 0x0Bu
+            || (op == 0x53u && (insn >> 25) >= 0x50u)
+            || (op == 0x57u && (f3 == 7u || f3 == 2u))) {
+            inst->rbp_writes_other = 1;
+        }
+    }
+    if (op == 0x0Bu && rs1 == xRSP) {
+        // XThead pre/post-increment load/store updates rs1 in place.
+        inst->rsp_writes_rsp = 1;
+        inst->rsp_writes_other = 1;
+    } else if (op == 0x0Bu && rs1 == xRBP) {
+        inst->rbp_writes_other = 1;
+    }
+
+    // 2. Detect any escape of the RSP or RBP value (call, syscall, atomic, store, copy to GPR/FP/Vec).
+    if (op == 0x67u || (op == 0x73u && f3 == 0u) || op == 0x2Fu) {
+        inst->rsp_escape = 1;
+    } else if (op == 0x23u) {
+        if (rs2 == xRSP && rs1 != xEmu)
+            inst->rsp_escape = 1;
+        if (rs2 == xRBP && rs1 != xEmu)
+            inst->rbp_escape = 1;
+    } else if (op == 0x13u || op == 0x1Bu) {
+        if (rs1 == xRSP && IS_GPR(rd) && rd != xRSP
+            && !(op == 0x13u && f3 == 0u && rd == xRBP))
+            inst->rsp_escape = 1;
+        if (rs1 == xRBP && IS_GPR(rd) && rd != xRBP
+            && !(op == 0x13u && f3 == 0u && rd == xRSP))
+            inst->rbp_escape = 1;
+    } else if (op == 0x33u || op == 0x3Bu || op == 0x0Bu) {
+        if ((rs1 == xRSP || rs2 == xRSP) && IS_GPR(rd) && rd != xRSP)
+            inst->rsp_escape = 1;
+        if ((rs1 == xRBP || rs2 == xRBP) && IS_GPR(rd) && rd != xRBP)
+            inst->rbp_escape = 1;
+    } else if (op == 0x53u) {
+        if (rs1 == xRSP)
+            inst->rsp_escape = 1;
+        if (rs1 == xRBP)
+            inst->rbp_escape = 1;
+    } else if (op == 0x57u && (f3 == 4u || f3 == 6u)) {
+        if (rs1 == xRSP)
+            inst->rsp_escape = 1;
+        if (rs1 == xRBP)
+            inst->rbp_escape = 1;
+    }
+
+    // 3. Measure conservative byte span of guest memory accesses (excluding xEmu state).
+    if (rs1 == xEmu)
+        return;
+    uint32_t span = 0;
+    if (op == 0x03u || op == 0x23u) {
+        uint32_t sz = 1u << (f3 & 3u);
+        int32_t imm = (op == 0x03u)
+            ? ((int32_t)insn >> 20)
+            : (((int32_t)(insn & 0xfe000000u) >> 20) | (int32_t)((insn >> 7) & 0x1fu));
+        int32_t rel = ((rs1 == xRSP && inst->stack_acc == STACK_ACC_PURE_RSP)
+                       || (rs1 == xRBP && inst->stack_acc == STACK_ACC_PURE_RBP))
+            ? (imm - inst->stack_off)
+            : imm;
+        span = (rel >= 0 ? (uint32_t)rel : 0u) + sz;
+    } else if (op == 0x07u || op == 0x27u) {
+        if (f3 == 1u || f3 == 2u || f3 == 3u) {
+            uint32_t sz = (f3 == 1u) ? 2u : (f3 == 2u ? 4u : 8u);
+            int32_t imm = (op == 0x07u)
+                ? ((int32_t)insn >> 20)
+                : (((int32_t)(insn & 0xfe000000u) >> 20) | (int32_t)((insn >> 7) & 0x1fu));
+            int32_t rel = ((rs1 == xRSP && inst->stack_acc == STACK_ACC_PURE_RSP)
+                           || (rs1 == xRBP && inst->stack_acc == STACK_ACC_PURE_RBP))
+                ? (imm - inst->stack_off)
+                : imm;
+            span = (rel >= 0 ? (uint32_t)rel : 0u) + sz;
+        } else {
+            // RVV unit-stride / strided vector load or store.
+            span = (dyn->rvv.vl && dyn->rvv.sew <= 3u) ? ((uint32_t)dyn->rvv.vl << dyn->rvv.sew) : 32u;
+        }
+    }
+    if (span > 64u)
+        span = 64u;
+    if (span > inst->stack_sz)
+        inst->stack_sz = (uint8_t)span;
+}
+#endif
+
 #ifndef ENDPREFIX
 #define ENDPREFIX
 #endif
