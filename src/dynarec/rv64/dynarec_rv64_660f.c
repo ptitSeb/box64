@@ -1565,6 +1565,23 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             AND(gd, gd, x5);
             OR(gd, gd, x1);
             break;
+        case 0xB7:
+            if (rex.w) return dynarec64_00(dyn, addr - 1, ip, ninst, rex, ok, need_epilog);
+            INST_NAME("MOVZX Gw, Ew");
+            nextop = F8;
+            gd = TO_NAT(((nextop & 0x38) >> 3) + (rex.r << 3));
+            if (MODREG) {
+                ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                ZEXTH(x1, ed);
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x2, x4, &fixedaddress, rex, NULL, 1, 0);
+                LHU(x1, ed, fixedaddress);
+            }
+            MOV64x(x5, 0xFFFFFFFFFFFF0000);
+            AND(gd, gd, x5);
+            OR(gd, gd, x1);
+            break;
         case 0xBA:
             if (rex.w) return dynarec64_00(dyn, addr - 1, ip, ninst, rex, ok, need_epilog);
             nextop = F8;
@@ -1804,6 +1821,23 @@ uintptr_t dynarec64_660F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             MOV64x(x5, 0xFFFFFFFFFFFF0000);
             AND(gd, gd, x5);
             ANDN(x1, x1, x5, x5);
+            OR(gd, gd, x1);
+            break;
+        case 0xBF:
+            if (rex.w) return dynarec64_00(dyn, addr - 1, ip, ninst, rex, ok, need_epilog);
+            INST_NAME("MOVSX Gw, Ew");
+            nextop = F8;
+            gd = TO_NAT(((nextop & 0x38) >> 3) + (rex.r << 3));
+            if (MODREG) {
+                ed = TO_NAT((nextop & 7) + (rex.b << 3));
+                ZEXTH(x1, ed);
+            } else {
+                SMREAD();
+                addr = geted(dyn, addr, ninst, nextop, &ed, x2, x4, &fixedaddress, rex, NULL, 1, 0);
+                LHU(x1, ed, fixedaddress);
+            }
+            MOV64x(x5, 0xFFFFFFFFFFFF0000);
+            AND(gd, gd, x5);
             OR(gd, gd, x1);
             break;
         case 0xC1:

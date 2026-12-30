@@ -1296,6 +1296,35 @@ uintptr_t dynarec64_F0(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int ni
                 default: DEFAULT;
             }
             break;
+        case 0x86:
+            nextop = F8;
+            if (MODREG) {
+                INST_NAME("Invalid LOCK");
+                UDF();
+                *need_epilog = 1;
+                *ok = 0;
+            } else {
+                INST_NAME("LOCK XCHG Eb, Gb");
+                GETGB(x3);
+                addr = geted(dyn, addr, ninst, nextop, &ed, x2, x1, &fixedaddress, rex, LOCK_LOCK, 0, 0);
+                ANDI(x1, ed, 0x3);
+                SLLI(x1, x1, 3);
+                ANDI(x6, ed, ~3);
+                ADDI(x4, xZR, 0xff);
+                SLL(x4, x4, x1);
+                NOT(x4, x4);
+                SLL(x7, gd, x1);
+                MARKLOCK;
+                LR_W(x2, x6, 1, 1);
+                AND(x5, x2, x4);
+                OR(x5, x5, x7);
+                SC_W(x5, x5, x6, 1, 1);
+                BNEZ_MARKLOCK(x5);
+                SRL(gd, x2, x1);
+                ANDI(gd, gd, 0xff);
+                GBBACK(x5);
+            }
+            break;
         case 0x87:
             nextop = F8;
             if (MODREG) {

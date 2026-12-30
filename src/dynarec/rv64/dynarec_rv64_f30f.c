@@ -852,6 +852,18 @@ uintptr_t dynarec64_F30F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             }
             break;
 
+        case 0xC7:
+            nextop = F8;
+            if (MODREG && ((nextop >> 3) & 7) == 7) {
+                INST_NAME("RDPID Ed");
+                GETED(0);
+                CALL(const_helper_getcpu, x1, 0, 0);
+                ZEXTW2(ed, x1);
+            } else {
+                DEFAULT;
+            }
+            break;
+
         default:
             DEFAULT;
     }

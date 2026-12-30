@@ -794,6 +794,10 @@ uintptr_t dynarec64_F20F(dynarec_rv64_t* dyn, uintptr_t addr, uintptr_t ip, int 
             GETEX(x2, 0, 8);
             SSE_LOOP_MV_Q(x3);
             break;
+        case 0x80 ... 0x8F:
+            // BND Jcc (F2 prefix ignored on Jcc)
+            rex.rep = 0;
+            return dynarec64_0F(dyn, addr - 1, ip, ninst, rex, ok, need_epilog);
         default:
             DEFAULT;
     }
