@@ -1,3 +1,75 @@
+v0.4.6
+======
+
+Highlights:
+This version added a lot of new features and optimisations.
+  => Big refactors in RV64 and LA64 Dynarec backends
+  => Big improvements to non-4K pagesize handing, allowing Steam & many other games to run as-is on 16k pagesize for example
+  => Many stability fixes, new handling of some rarely used functions, allowing for more DRM protected games to run
+  => The ability to build Box64 as a new Box64EC DLL, an ARM64EC build of Box64 usable in Wine to run x64 code
+  => The ability to build both wowbox64.dll and box64ec.dll for Windows on ARM to replace Prism
+  => The ability to build box64 as a library (libbox64.so), which allows to run native programs using libraries meant for x64 systems (usable to run AI frontends using emulated CUDA on RV64 for example)
+
+Version summary:
+
+* CMAKE: Added NOBOX64 to avoid building main box64 binary (to build only a dll for example)
+* CMAKE: Box32: Enable Box32 by default, including BINFMT integration
+* RCFILE: Added more profiles
+* ELF: Improved non-4k pagesize handling
+* ELF: Added handling of a few more relocations type
+* ELF: Better handling of TLS
+* ELF: Various fixes on symbol resolution
+* CORE: Many optimisation and improvements of the memory tracking
+* CORE: Improved the non-4k pagesize memory tracking
+* CORE: Improved signal and hardware breakpoint handling
+* CORE: Improved handling of div by 0 and other edge cases
+* CORE: Fixed denormal handling on 80bits long double handling
+* CORE: Removed BOX64_MALLOC_HACK and used an improved automatic handling instead
+* CORE: Added XSAVEOPT/XSAVEC support
+* CORE: Improved BOX64_MAXCPU handling
+* Wrapping: More fixes to some functions signatures
+* Wrapping: Added more wrapped functions
+* Wrapping: Added some more wrapped libraries
+* Wrapping: Redone Vulkan wrapper to use an automatic generator
+* Wrapping: Added libpython wrapping, using generation tools and supporting multiple versions and revisions
+* Wrapping: Box32: Some fixes and improvement on some wrapped functions
+* Bundle: More libraries added
+* Interpreter: Optimized SSE register handling
+* Interpreter: Better MXCSR handling
+* Dynarec: Many small fixes, in all backends
+* Dynarec: Some more improvements to STRONGMEM handling
+* Dynarec: ARM64: Optimized SSE register handling
+* Dynarec: ARM64: Improved ARM64 opcode printer
+* Dynarec: ARM64: Added support for LRCPC2 and LRCPC3 CPU extensions
+* dynarec: ARM64: Various optimisation on many opcodes
+* Dynarec: LA64: Optimized CRC handling
+* Dynarec: LA64: Optimized handling of SSE/AVX opcode and the tracking of upper zero'd part
+* Dynarec: LA64: Optimized the zeroing of the upper 32bits of general registers 
+* Dynarec: LA64: Inlined some commonly used C functions
+* Dynarec: LA64: Added SSE/AVX register preload (for hot loops)
+* Dynarec: LA64: Optimized more SSE4.2 and AVX opcodes
+* Dynarec: RV64: Improved NaN generation and handling
+* Dynarec: RV64: Optimized rotations opcodes
+* Dynarec: RV64: Refined safeflags and deferred flags handling
+* Dynarec: RV64: Added support of RVV (with vlen>=256bits only)
+* Dynarec: RV64: Added more AVX opcodes
+* Dynarec: RV64: Use FastHash for dynablock health status
+* Dynarec: RV64: Optimized handling of SSE/AVX opcode and the tracking of upper zero'd part
+* Dynarec: RV64: Optimized the zeroing of the upper 32bits of general registers 
+* WoWBox64: Improved emulated CPU feature list
+* WoWBox64: Improved RCFile handling 
+* WoWBox64: Improved Exception handling
+* WoWBox64: WoA: Added an option to build wowbox64.dll for Windows on ARM
+* Box64EC: Added an option to build box64ec.dll for wine
+* Box64EC: Emulated CPU feature list now the same as WowBox64
+* Box64EC: Can use both interpreter and dynarec
+* Box64EC: Added RCFile handling
+* Box64EC: Use LRCPC2 and LRCPC3 if available, with optional quick fallback on sigbus
+* Box64EC: Handling of Volatile Metadata if present in binaries
+* Box64EC: WoA: Added an option to build box64ec.dll for Windows on ARM
+* Box64EC: WoA: Improved performances on WoA build
+* libBox64: Added the ability to build box64 as a library (used to run natives apps with x64 cuda for example)
+
 v0.4.4
 ======
 

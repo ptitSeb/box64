@@ -1,3 +1,15 @@
+box64 (0.4.6) unstable; urgency=low
+
+  * This version added a lot of new features and optimisations.
+  *    => Big refactors in RV64 and LA64 Dynarec backends
+  *    => Big improvements to non-4K pagesize handing, allowing Steam & many other games to run as-is on 16k pagesize for example
+  *    => Many stability fixes, new handling of some rarely used functions, allowing for more DRM protected games to run
+  *    => The ability to build Box64 as a new Box64EC DLL, an ARM64EC build of Box64 usable in Wine to run x64 code
+  *    => The ability to build both wowbox64.dll and box64ec.dll for Windows on ARM to replace Prism
+  *    => The ability to build box64 as a library (libbox64.so), which allows to run native programs using libraries meant for x64 systems (usable to run AI frontends using emulated CUDA on RV64 for example)
+
+ -- Sebastien Chevalier <ptitseb@box86.org>  Mon, 30 Dec 2026 10:30:33 -0100
+
 box64 (0.4.4) unstable; urgency=low
 
   * This version adds a lot of refactor and speed improvements to the LoongArch backend, so more opcodes on the RISC-V backend, and many QoL new features!
