@@ -211,6 +211,8 @@ int AllocLoadElfMemory32(box64context_t* context, elfheader_t* head, int mainbin
 
     head->multiblocks = (multiblock_t*)box_calloc(head->multiblock_n, sizeof(multiblock_t));
     head->tlsbase = AddTLSPartition(context, head->tlssize);
+    if(head->tlsbase > 0)
+        return 1;
     // and now, create all individual blocks
     head->memory = (char*)0xffffffff;
     int n = 0;

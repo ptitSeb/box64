@@ -69,6 +69,9 @@ typedef struct tlsdatasize_s {
     int         n_elfs;
     void*       data;
     void*       ptr;
+    size_t      mapping_size;
+    size_t      tls_committed;
+    size_t      dtv_committed;
 } tlsdatasize_t;
 
 void free_tlsdatasize(void* p);
@@ -300,7 +303,12 @@ int AddElfHeader(box64context_t* ctx, elfheader_t* head);
 // remove an elf from list (but list is never reduced, so there can be holes)
 void RemoveElfHeader(box64context_t* ctx, elfheader_t* head);
 
-// return the tlsbase (negative) for the new TLS partition created (no partition index is stored in the context)
+#ifndef _WIN32
+// return non-zero if the TLS reservation cannot hold tlssize bytes of TLS and n_elfs DTV entries
+int CheckTLSReservation(int64_t tlssize, int n_elfs);
+#endif
+
+// return the tlsbase (negative) for the new TLS partition created (no partition index is stored in the context), or a positive value on failure
 int AddTLSPartition(box64context_t* context, int tlssize);
 
 // defined in fact in threads.c

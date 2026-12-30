@@ -516,6 +516,12 @@ void RemoveElfHeader(box64context_t* ctx, elfheader_t* head) {
 
 int AddTLSPartition(box64context_t* context, int tlssize) {
     mutex_lock(&context->mutex_tls);
+#ifndef _WIN32
+    if(CheckTLSReservation(context->tlssize + tlssize, context->elfsize + 1)) {
+        mutex_unlock(&context->mutex_tls);
+        return 1;
+    }
+#endif
     int oldsize = context->tlssize;
     // should in fact first try to map a hole, but rewinding all elfs and checking filled space, like with the mapmem utilities
     context->tlssize += tlssize;

@@ -14,6 +14,7 @@
 #include "x64emu_private.h"
 #include "x64tls.h"
 #include "elfloader.h"
+#include "custommem.h"
 #ifdef BOX32
 #include "box32.h"
 #endif
@@ -267,9 +268,9 @@ int EXPORT my_arch_prctl(x64emu_t *emu, int code, void* addr)
 */
 #define NELFSIZE_MASK 0x3FF
 #define NELFSIZE (NELFSIZE_MASK+1)
-static int sizeDTS(box64context_t* context)
+static int sizeDTS(int elfsize)
 {
-    return ((context->elfsize+NELFSIZE_MASK)&~NELFSIZE_MASK)*16;
+    return ((elfsize+NELFSIZE_MASK)&~NELFSIZE_MASK)*16;
 }
 static int sizeTLSData(int s)
 {
@@ -277,15 +278,72 @@ static int sizeTLSData(int s)
     return (s+mask)&~mask;
 }
 
+#ifndef _WIN32
+#define TLS_RESERVE_SIZE ((size_t)7 << 20)
+#define DTV_RESERVE_SIZE ((size_t)1 << 20)
+
+int CheckTLSReservation(int64_t tlssize, int n_elfs)
+{
+    if(box64_is32bits) return 0;
+    size_t tls_size = ALIGN((size_t)tlssize);
+    size_t dtv_size = ALIGN(POS_TLS + sizeDTS(n_elfs));
+    if(tls_size > TLS_RESERVE_SIZE || dtv_size > DTV_RESERVE_SIZE) {
+        printf_log(LOG_NONE, "Error: TLS reservation exhausted (TLS=%zu, TCB/DTV=%zu)\n", tls_size, dtv_size);
+        return 1;
+    }
+    return 0;
+}
+
+static void commitTLSData(tlsdatasize_t* data, box64context_t* context)
+{
+    size_t tls_size = ALIGN((size_t)context->tlssize);
+    size_t dtv_size = ALIGN(POS_TLS + sizeDTS(context->elfsize));
+    if(tls_size > data->tls_committed) {
+        void* start = (char*)data->data - tls_size;
+        size_t length = tls_size - data->tls_committed;
+        if(mprotect(start, length, PROT_READ | PROT_WRITE)) {
+            printf_log(LOG_NONE, "Error: cannot enable TLS pages: %s\n", strerror(errno));
+            abort();
+        }
+        setProtection_box((uintptr_t)start, length, PROT_READ | PROT_WRITE);
+        data->tls_committed = tls_size;
+    }
+    if(dtv_size > data->dtv_committed) {
+        void* start = (char*)data->data + data->dtv_committed;
+        size_t length = dtv_size - data->dtv_committed;
+        if(mprotect(start, length, PROT_READ | PROT_WRITE)) {
+            printf_log(LOG_NONE, "Error: cannot enable TCB/DTV pages: %s\n", strerror(errno));
+            abort();
+        }
+        setProtection_box((uintptr_t)start, length, PROT_READ | PROT_WRITE);
+        data->dtv_committed = dtv_size;
+    }
+}
+#endif
+
 static tlsdatasize_t* setupTLSData(box64context_t* context)
 {
     // Setup the GS segment:
-    int dtssize = sizeDTS(context);
+    int dtssize = sizeDTS(context->elfsize);
     int datasize = sizeTLSData(context->tlssize);
-    void *ptr_oversized = (char*)actual_malloc(dtssize+(box64_is32bits?POS_TLS_32:POS_TLS)+datasize);
-    void *ptr = (void*)((uintptr_t)ptr_oversized + datasize);
-    memcpy((void*)((uintptr_t)ptr-context->tlssize), context->tlsdata, context->tlssize);
     tlsdatasize_t *data = (tlsdatasize_t*)actual_calloc(1, sizeof(tlsdatasize_t));
+    void* ptr_oversized;
+    void* ptr;
+    #ifndef _WIN32
+    if(!box64_is32bits) {
+        data->mapping_size = TLS_RESERVE_SIZE + DTV_RESERVE_SIZE;
+        ptr_oversized = box_mmap(NULL, data->mapping_size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        ptr = (char*)ptr_oversized + TLS_RESERVE_SIZE;
+        data->data = ptr;
+        setProtection_box((uintptr_t)ptr_oversized, data->mapping_size, 0);
+        commitTLSData(data, context);
+    } else
+    #endif
+    {
+        ptr_oversized = actual_malloc(dtssize+(box64_is32bits?POS_TLS_32:POS_TLS)+datasize);
+        ptr = (char*)ptr_oversized + datasize;
+    }
+    memcpy((void*)((uintptr_t)ptr-context->tlssize), context->tlsdata, context->tlssize);
     data->data = ptr;
     data->tlssize = context->tlssize;
     data->ptr = ptr_oversized;
@@ -346,7 +404,11 @@ static void* resizeTLSData(box64context_t *context, void* oldptr)
 {
         mutex_lock(&context->mutex_tls);
         tlsdatasize_t* oldata = (tlsdatasize_t*)oldptr;
-        if(sizeTLSData(oldata->tlssize)!=sizeTLSData(context->tlssize) || (oldata->n_elfs/NELFSIZE)!=(context->elfsize/NELFSIZE)) {
+        #ifndef _WIN32
+        if(oldata->mapping_size)
+            commitTLSData(oldata, context);
+        #endif
+        if(!oldata->mapping_size && (sizeTLSData(oldata->tlssize)!=sizeTLSData(context->tlssize) || sizeDTS(oldata->n_elfs)!=sizeDTS(context->elfsize))) {
             if(sizeTLSData(oldata->tlssize)) {
                 printf_log(LOG_INFO, "Warning, resizing of TLS occurred! size: %d->%d / n_elfs: %d->%d\n", sizeTLSData(oldata->tlssize), sizeTLSData(context->tlssize), 1+(oldata->n_elfs/NELFSIZE), 1+(context->elfsize/NELFSIZE));
             }
