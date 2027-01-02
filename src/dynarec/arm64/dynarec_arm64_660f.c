@@ -676,8 +676,8 @@ uintptr_t dynarec64_660F(dynarec_arm_t* dyn, uintptr_t addr, uintptr_t ip, int n
             GETEX(v1, 0, 0);
             if(BOX64ENV(dynarec_fastround)) {
                 VFRINTIDQ(q0, v1);
-                FCVTXN(q0, q0);
-                VFCVTZSS(q0, q0);
+                VFCVTZSQD(q0, q0);
+                SQXTN_32(q0, q0);
             } else {
                 if(cpuext.frintts) {
                     VFRINT32XDQ(q0, v1);
