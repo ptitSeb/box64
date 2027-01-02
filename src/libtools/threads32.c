@@ -7,6 +7,7 @@
 #include <stdatomic.h>
 #include <signal.h>
 #include <errno.h>
+#include <limits.h>
 #include <setjmp.h>
 #include <sys/mman.h>
 #include <dlfcn.h>
@@ -505,29 +506,6 @@ static void* findcleanup_routineFct(void* fct)
     return NULL;
 }
 
-// key_destructor
-#define GO(A)   										 \
-static uintptr_t my32_key_destructor_fct_##A = 0;        \
-static void my32_key_destructor_##A(void* a)             \
-{                                                        \
-    RunFunctionFmt(my32_key_destructor_fct_##A, "p", a); \
-}
-SUPER()
-#undef GO
-static void* findkey_destructorFct(void* fct)
-{
-    if(!fct) return fct;
-    if(GetNativeFnc((uintptr_t)fct))  return GetNativeFnc((uintptr_t)fct);
-    #define GO(A) if(my32_key_destructor_fct_##A == (uintptr_t)fct) return my32_key_destructor_##A;
-    SUPER()
-    #undef GO
-    #define GO(A) if(my32_key_destructor_fct_##A == 0) {my32_key_destructor_fct_##A = (uintptr_t)fct; return my32_key_destructor_##A; }
-    SUPER()
-    #undef GO
-    printf_log(LOG_NONE, "Warning, no more slot for pthread key_destructor callback\n");
-    return NULL;
-}
-
 #undef SUPER
 
 
@@ -564,11 +542,89 @@ int EXPORT my32_pthread_once(x64emu_t* emu, int* once, void* cb)
 }
 EXPORT int my32___pthread_once(x64emu_t* emu, void* once, void* cb) __attribute__((alias("my32_pthread_once")));
 
-EXPORT int my32_pthread_key_create(x64emu_t* emu, void* key, void* dtor)
+typedef void (*key_dtor32_t)(void*);
+
+#define KEY32_ROW(block, row) \
+    GO(block, row, 0) GO(block, row, 1) GO(block, row, 2) GO(block, row, 3) \
+    GO(block, row, 4) GO(block, row, 5) GO(block, row, 6) GO(block, row, 7)
+#define KEY32_BLOCK(block) \
+    KEY32_ROW(block, 0) KEY32_ROW(block, 1) KEY32_ROW(block, 2) KEY32_ROW(block, 3) \
+    KEY32_ROW(block, 4) KEY32_ROW(block, 5) KEY32_ROW(block, 6) KEY32_ROW(block, 7)
+#if defined(PTHREAD_KEYS_MAX) && PTHREAD_KEYS_MAX <= 128
+#define KEY32_CALLBACKS KEY32_BLOCK(0) KEY32_BLOCK(1)
+#else
+#define KEY32_CALLBACKS \
+    KEY32_BLOCK(0)  KEY32_BLOCK(1)  KEY32_BLOCK(2)  KEY32_BLOCK(3) \
+    KEY32_BLOCK(4)  KEY32_BLOCK(5)  KEY32_BLOCK(6)  KEY32_BLOCK(7) \
+    KEY32_BLOCK(8)  KEY32_BLOCK(9)  KEY32_BLOCK(10) KEY32_BLOCK(11) \
+    KEY32_BLOCK(12) KEY32_BLOCK(13) KEY32_BLOCK(14) KEY32_BLOCK(15)
+#endif
+
+static void run_key_dtor32(size_t slot, void* value);
+#define GO(block, row, col) \
+    static void key_dtor32_##block##_##row##_##col(void* value) \
+    { run_key_dtor32((block * 8 + row) * 8 + col, value); }
+KEY32_CALLBACKS
+#undef GO
+#define GO(block, row, col) key_dtor32_##block##_##row##_##col,
+static const key_dtor32_t key_callbacks32[] = { KEY32_CALLBACKS };
+#undef GO
+#undef KEY32_CALLBACKS
+#undef KEY32_BLOCK
+#undef KEY32_ROW
+
+enum { key_slot_count32 = sizeof(key_callbacks32) / sizeof(key_callbacks32[0]) };
+static struct {
+    pthread_key_t key;
+    _Atomic uintptr_t dtor;
+} key_slots32[key_slot_count32];
+
+static void run_key_dtor32(size_t slot, void* value)
 {
-    return pthread_key_create(key, findkey_destructorFct(dtor));
+    uintptr_t dtor = atomic_load(&key_slots32[slot].dtor);
+    if(dtor)
+        RunFunctionFmt(dtor, "p", value);
 }
-EXPORT int my32___pthread_key_create(x64emu_t* emu, void* key, void* dtor) __attribute__((alias("my32_pthread_key_create")));
+
+EXPORT int my32_pthread_key_create(x64emu_t* emu, pthread_key_t* key, void* dtor)
+{
+    (void)emu;
+    key_dtor32_t native = GetNativeFnc((uintptr_t)dtor);
+    if(!dtor || native)
+        return pthread_key_create(key, native);
+
+    int ret = EAGAIN;
+    mutex_lock(&my_context->mutex_thread);
+    for(size_t slot = 0; slot < key_slot_count32; ++slot) {
+        if(key_slots32[slot].dtor)
+            continue;
+        ret = pthread_key_create(key, key_callbacks32[slot]);
+        if(!ret) {
+            key_slots32[slot].key = *key;
+            atomic_store(&key_slots32[slot].dtor, (uintptr_t)dtor);
+        }
+        break;
+    }
+    mutex_unlock(&my_context->mutex_thread);
+    return ret;
+}
+EXPORT int my32___pthread_key_create(x64emu_t* emu, pthread_key_t* key, void* dtor) __attribute__((alias("my32_pthread_key_create")));
+
+EXPORT int my32_pthread_key_delete(x64emu_t* emu, pthread_key_t key)
+{
+    (void)emu;
+    mutex_lock(&my_context->mutex_thread);
+    int ret = pthread_key_delete(key);
+    if(!ret)
+        for(size_t slot = 0; slot < key_slot_count32; ++slot) {
+            if(key_slots32[slot].key == key && key_slots32[slot].dtor) {
+                atomic_store(&key_slots32[slot].dtor, 0);
+                break;
+            }
+        }
+    mutex_unlock(&my_context->mutex_thread);
+    return ret;
+}
 
 // phtread_cond_init with null attr seems to only write 1 (NULL) dword on x64, while it's 48 bytes on ARM. 
 // Not sure why as sizeof(pthread_cond_init) is 48 on both platform... But Neverwinter Night init seems to rely on that

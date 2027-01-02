@@ -268,6 +268,7 @@ void iEEv_32(x64emu_t *emu, uintptr_t fnc);
 void iFEv_32(x64emu_t *emu, uintptr_t fnc);
 void iEEi_32(x64emu_t *emu, uintptr_t fnc);
 void iFEi_32(x64emu_t *emu, uintptr_t fnc);
+void iEEu_32(x64emu_t *emu, uintptr_t fnc);
 void iEEL_32(x64emu_t *emu, uintptr_t fnc);
 void iEEp_32(x64emu_t *emu, uintptr_t fnc);
 void iFEp_32(x64emu_t *emu, uintptr_t fnc);
