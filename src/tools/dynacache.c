@@ -85,23 +85,33 @@ done:
 }
 
 /*
-    There are 3 compatibility values for DynaCache:
+    There are 4 compatibility values for DynaCache:
     1. FILE_VERSION for the DynaCache infrastructure and file format
     2. DYNAREC_VERSION as the generated hash of common dynarec sources
     3. ARCH_VERSION as the generated hash of the active backend sources
+    4. JMPTABLE_SIGNATURE as a composite of the JMPTABL_SHIFT0..3 build-time values
 
-    Dynacache will ignore any DynaCache file not exactly matching those 3 version.
+    Dynacache will ignore any DynaCache file not exactly matching those 4 versions.
     `box64 --dynacache-clean` can be used from command line to purge obsolete DyaCache files
 */
 
-#define FILE_VERSION 7
+#define FILE_VERSION 8
 #define HEADER_SIGN  "DynaCache"
+
+// Composite signature of the JumpTable shift configuration, so caches built
+// with different JMPTABL_SHIFT values (including SAVE_MEM on/off) are rejected.
+#define JMPTABLE_SIGNATURE ((uint64_t)( \
+        ((uint64_t)(JMPTABL_SHIFT0)      ) | \
+        ((uint64_t)(JMPTABL_SHIFT1) <<  8) | \
+        ((uint64_t)(JMPTABL_SHIFT2) << 16) | \
+        ((uint64_t)(JMPTABL_SHIFT3) << 24)))
 
 typedef struct DynaCacheHeader_s {
     char sign[10];  //"DynaCache\0"
     uint64_t    file_version:16;
     uint64_t    dynarec_version:24;
     uint64_t    arch_version:24;
+    uint64_t    jmptable_signature;
     uint64_t    cpuext;
     uint64_t    dynarec_settings;
     size_t      pagesize;
@@ -485,6 +495,7 @@ void SerializeMmaplist(mapping_t* mapping)
     header->file_version = FILE_VERSION;
     header->dynarec_version = DYNAREC_VERSION;
     header->arch_version = ARCH_VERSION;
+    header->jmptable_signature = JMPTABLE_SIGNATURE;
     header->dynarec_settings = GetDynSetting(mapping);
     header->cpuext = cpuext.x;
     header->pagesize = box64_pagesize;
@@ -639,6 +650,7 @@ void SerializeMmaplist(mapping_t* mapping)
 #define DCERR_BADNAME       12
 #define DCERR_CPUEXT        13
 #define DCERR_CHECKSUM      14
+#define DCERR_JMPTABLE      15
 
 #ifndef WIN32
 int ReadDynaCache(const char* folder, const char* name, mapping_t* mapping, int verbose)
@@ -693,6 +705,11 @@ int ReadDynaCache(const char* folder, const char* name, mapping_t* mapping, int 
         if(verbose) printf_log_prefix(0, LOG_NONE, "Incompatible Dynarec Arch Version\n");
         fclose(f);
         return DCERR_DYNARCHVER;
+    }
+    if(header.jmptable_signature!=JMPTABLE_SIGNATURE) {
+        if(verbose) printf_log_prefix(0, LOG_NONE, "Incompatible JumpTable configuration\n");
+        fclose(f);
+        return DCERR_JMPTABLE;
     }
     if(header.pagesize!=box64_pagesize) {
         if(verbose) printf_log_prefix(0, LOG_NONE, "Bad pagesize\n");
